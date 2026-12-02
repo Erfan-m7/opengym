@@ -63,7 +63,7 @@ function dayScore(k, n) { const p = dayPlan(n, k); const c = p.items.filter(x =>
 const M2S = {wake: "wake", bed: "bed", sleep7: "bed", phone: "phone", caf: "caf", drinks4: "drinks", dry: "drinks", crea: "breakfast", protein: "dinner", blocks: "focus", out: "out", social: "social", skin: "skin", train3: "train"};
 function ruleFor(id, k) { for (const kind of ["wont", "rules"]) for (const r of state.char[kind] || []) if (M2S[r.m] === id) { const h = held(r.m, k); return {t: cfill(r.t, nums()).replace(/\.$/, ""), h, wont: kind === "wont"}; } return null; }
 function stepRow(x, k) { const st = x.st, lab = st === "d" ? "Done" : st === "s" ? "Skipped" : "Mark done";
-  return `<div class="srow ${st}${x.adj ? " adj" : ""}" data-key="s-${x.id}"><span class="t num">${tclock(x.m)}</span><span class="dot" aria-hidden="true"></span><span class="slab">${esc(x.label)}${x.adj ? `<span class="skip"> (adjusted)</span>` : ""}${ruleFor(x.id, k) ? `<span class="rtag" title="${esc(ruleFor(x.id, k).t)}">rule</span>` : ""}</span><button class="chk" data-act="tick" data-id="${x.id}" data-k="${k}" aria-pressed="${st === "d"}" aria-label="${esc(x.label)}: ${lab}">${st === "s" ? icon("close", "ic xs") : icon("check", "ic xs")}</button></div>`; }
+  return `<div class="srow ${st}${x.adj ? " adj" : ""}" data-key="s-${x.id}"><span class="t num">${tclock(x.m)}</span><span class="dot" aria-hidden="true"></span><span class="slab">${esc(x.label)}${x.adj ? `<span class="skip"> (adjusted)</span>` : ""}${ruleFor(x.id, k) ? `<span class="rtag" title="${esc(ruleFor(x.id, k).t)}">rule</span>` : ""}</span><button class="chk" data-act="tick" data-id="${x.id}" data-k="${k}" aria-pressed="${st === "d"}" aria-label="${esc(x.label)}: ${lab}">${st === "s" ? icon("close", "ic xs") : icon("check", "ic xs")}</button></div>` + (x.id === "train" && x.st === "d" && state.lifts[k] ? (ui.liftFix ? `<div class="lfix" data-key="lfix">${liftQuick(k)}</div>` : `<div class="lfix0" data-key="lfix0"><button class="link sm" data-act="liftfix">Edit what you lifted</button></div>`) : ""); }
 
 
 // the current step, opened up inside the timeline
@@ -71,7 +71,7 @@ function curStep(R, k, n) {
   const x = R.hero, now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
   if (!x) return `<div class="now cur done" data-key="hero"><span class="eyebrow">Day complete</span><h2>${R.done} of ${R.items.length} done</h2><p class="do">Close the day below, then in bed by ${esc(tclock(R.p.bedM))}.</p></div>`;
   if (R.mode === "missed") return `<div class="now cur miss" data-key="hero" role="group" aria-label="Missed: training"><span class="eyebrow">Missed · ${tclock(x.m)}</span><h2>Training</h2>
-    <p class="do">Still time for a short one: squat, push and pull, 2 sets each. Or move it to tomorrow.</p>
+    <p class="do">Still time for a short one: the first two lifts of ${PROG[sessionFor(k)].t}, 2 sets each. Or move it to tomorrow.</p>
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="train" data-k="${k}" data-how="d">Doing it now</button><button class="btn quiet" data-act="movetrain" data-k="${k}">Move to tomorrow</button></div>
     <details class="why"><summary>Why</summary><p class="small muted">Three sessions a week is the target. A short session keeps the habit; moving it keeps the week.</p></details></div>`;
   const mins = R.mode === "next" ? ((x.m - nm + 1440) % 1440) : 0, inTxt = mins < 60 ? `in ${mins} min` : `at ${tclock(x.m)}`;
@@ -82,7 +82,7 @@ function curStep(R, k, n) {
     ${x.id === "train" ? tgtList(k, 1) : ""}
     ${k === key(new Date()) && L(k).energy === undefined && R.pos < 300 ? `<div class="feel" role="group" aria-label="How do you feel this morning?"><span class="small">How do you feel?</span><div class="feelc">${[[1, "Drained"], [2, "Low"], [3, "OK"], [4, "Good"], [5, "Sharp"]].map(([v, t]) => `<button class="fc2" data-act="energy" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="d">${x.id === "train" ? "Done, as planned" : "Done"}</button><button class="btn quiet" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="s">${x.id === "train" ? "Rest today" : "Skip"}</button></div>
-    <details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details></div>`;
+    <div class="nowl2"><details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details>${x.id === "train" ? `<button class="link sm" data-act="trainadj" data-k="${k}">Log different numbers</button>` : ""}</div></div>`;
 }
 
 function vRun(n, today) {

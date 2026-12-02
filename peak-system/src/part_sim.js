@@ -20,7 +20,7 @@ function simBase() {
   const e1 = (id, ex, f) => { const h = liftHist(id).filter(r => !ex || r.ex === ex), r = h[h.length - 1]; return r && r.kg ? {v: r.kg * (1 + r.reps / 30), est: 0} : {v: kg * f * 1.25, est: 1}; };
   const lifts = {squat: e1("squat", "Back squat", .5), bench: e1("push", "Bench press", .4), dead: e1("hinge", "Romanian deadlift", .5), ohp: e1("press", "Overhead press", .25)};
   const novice = Object.keys(state.lifts).length < 24;
-  return {sleep: sl.n ? sl.avg : 7, sleepN: sl.n, energy: en.length ? avg(en) : 3, mood: mo.length ? avg(mo) : 3.3, drinksWk: dr.length ? sum(dr) / dr.length * 7 : 0, lateCaf: cf.length ? cf.filter(v => v === 2).length / cf.length : .2, kg, sessions, lifts, novice, sys: sysScores(e).total};
+  return {sleep: sl.n ? sl.avg : 7, sleepN: sl.n, energy: en.length ? avg(en) : 3, enN: en.length, mood: mo.length ? avg(mo) : 3.3, moN: mo.length, drinksWk: dr.length ? sum(dr) / dr.length * 7 : 0, lateCaf: cf.length ? cf.filter(v => v === 2).length / cf.length : .2, kg, sessions, lifts, novice, sys: sysScores(e).total};
 }
 // projected change at day t: {metric: [lo, hi]} plus the plain-language lines
 function simRun(sel, T) {
@@ -43,9 +43,9 @@ function simRun(sel, T) {
   // what each choice does, in words
   const tr = sel.has("train3") || sel.has("train30");
   if (sel.has("train3")) lines.push(["train3", B.sessions >= 2.5 ? (B.novice ? "You already train about 3 times a week. This is what keeping it up looks like: early-stage gains stay fast for the first few months, then slow." : "You already train about 3 times a week, so the gain is steady progress on the same plan: a few percent a month.") : `Strength on the main lifts typically rises fastest in the first 3 months, about ${B.novice ? "8 to 13%" : "5 to 10%"} in the first month. Mood and energy lift within 2 to 3 weeks.`]);
-  if (sel.has("train30")) lines.push(["train30", "Lifting hard every day does not build strength faster than 3 to 4 days a week, and raises injury and burnout risk. The model counts 4 lifting days plus walking or easy cardio on the rest: you get the mood boost of daily movement without the cost."]);
+  if (sel.has("train30")) lines.push(["train30", (T > 30 ? `After the first 30 days the model assumes 4 lifting days a week. ` : "") + "Lifting hard every day does not build strength faster than 3 to 4 days a week, and raises injury and burnout risk. The model counts 4 lifting days plus walking or easy cardio on the rest: you get the mood boost of daily movement without the cost."]);
   if (sel.has("creatine")) lines.push(["creatine", `${VERDICTS.find(v => v[0] === "Creatine monohydrate")[3]} Expect 1 to 2 kg on the scale in 2 to 4 weeks: water in muscle, not fat.${tr ? "" : " Without training it does very little."}`]);
-  if (sel.has("sleep8")) { const p = personal("sleep", "energy"); lines.push(["sleep8", p ? `In your own days, 7+ hours goes with ${linkTxt(p)}. The projection uses that.` : "Going from under 7 to about 8 hours usually lifts energy, mood and training recovery within 2 weeks. Even one short night cut muscle building by 18% in a study."]); }
+  if (sel.has("sleep8")) { const p = personal("sleep", "energy"); lines.push(["sleep8", B.sleep >= 7.5 ? `You already average ${hm(B.sleep)}, so more sleep changes little. Keep the times regular.` : p ? `In your own days, 7+ hours goes with ${linkTxt(p)}. The projection uses that.` : "Going from under 7 to about 8 hours usually lifts energy, mood and training recovery within 2 weeks. Even one short night cut muscle building by 18% in a study."]); }
   if (sel.has("protein")) lines.push(["protein", tr ? `About ${nums().protein} g a day adds a little more muscle and strength on top of training. On its own it changes little.` : "Without training, extra protein changes little. Pair it with Train 3× a week."]);
   if (sel.has("nodrink")) lines.push(["nodrink", B.drinksWk ? `You average about ${Math.round(B.drinksWk)} drinks a week. Dropping them saves about ${Math.round(B.drinksWk * 100)} kcal a week and improves sleep quality, especially after heavier nights.` : "You log almost no drinks, so the model shows little change."]);
   if (sel.has("cafnoon")) lines.push(["cafnoon", B.lateCaf ? `Late caffeine on ${Math.round(B.lateCaf * 100)}% of your logged days. Caffeine costs about 45 minutes of sleep on average.` : "You rarely have late caffeine, so little changes."]);
@@ -62,7 +62,7 @@ function simChart(R, metric, T) {
   const band = `<polygon class="sb" points="${hi.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).concat(lo.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).reverse()).join(" ")}"/>`;
   const line = `<polyline class="sm" points="${mid.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`, bl = `<line class="sbl" x1="${P}" x2="${W - 8}" y1="${Y(base).toFixed(1)}" y2="${Y(base).toFixed(1)}"/>`;
   const fmt = v => metric === "strength" ? Math.round(v - 100) + "%" : metric === "kg" ? v.toFixed(1) : metric === "sleep" ? hm(v) : v.toFixed(1);
-  return `<svg class="simc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected ${metric} over ${T} days">${bl}${band}${line}<text x="${P}" y="${H - 4}">Now</text><text x="${W - 8}" y="${H - 4}" text-anchor="end">Day ${T}</text><text x="${W - 8}" y="${(Y(mid[n]) - 8).toFixed(1)}" text-anchor="end" class="sv">${fmt(mid[n])}</text></svg>`;
+  return `<svg class="simc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Projected ${metric} over ${T} days">${bl}${band}${line}<text x="${P}" y="${H - 4}">Now</text><text x="${W - 8}" y="${H - 4}" text-anchor="end">Day ${T}</text><text x="${W - 8}" y="${(Y(mid[n]) - 8).toFixed(1)}" text-anchor="end" class="sv">${({strength: "Strength ", kg: "", sleep: "Sleep ", energy: "Energy ", mood: "Mood "})[metric]}${metric === "strength" ? "+" : ""}${fmt(mid[n])}${metric === "kg" ? " kg" : ""}</text></svg>`;
 }
 function vSim() {
   if (!state.setup) return vSetup();
@@ -71,11 +71,11 @@ function vSim() {
   const pct = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%", kgf = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " kg", hmf = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 60)) + " min", sc = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1);
   const sq = B.lifts.squat, bn = B.lifts.bench;
   const tiles = [
-    ["strength", "Strength", `${pct(d.strength[0])} to ${pct(d.strength[1])}`, `Squat ${Math.round(sq.v)} → ${Math.round(sq.v * (1 + mid(d.strength)))} kg, bench ${Math.round(bn.v)} → ${Math.round(bn.v * (1 + mid(d.strength)))} kg (estimated max)${sq.est ? ", from body weight" : ""}`],
+    ["strength", "Strength", `${pct(d.strength[0])} to ${pct(d.strength[1])}`, `${B.sessions >= 2.5 && (sel.has("train3") || sel.has("train30")) ? "If you keep training: " : ""}Squat ${Math.round(sq.v)} → ${Math.round(sq.v * (1 + mid(d.strength)))} kg, bench ${Math.round(bn.v)} → ${Math.round(bn.v * (1 + mid(d.strength)))} kg (estimated max)${sq.est ? ", from body weight" : ""}`],
     ["kg", "Body weight", rng(d.kg, kgf), `${B.kg.toFixed(1)} kg now`],
     ["sleep", "Sleep", rng(d.sleep, hmf), `${hm(B.sleep)} now${B.sleepN ? "" : " (assumed)"}`],
-    ["energy", "Energy", rng(d.energy, sc), `${B.energy.toFixed(1)} of 5 now`],
-    ["mood", "Mood", rng(d.mood, sc), `${B.mood.toFixed(1)} of 5 now`]];
+    ["energy", "Energy", rng(d.energy, sc), `${B.energy.toFixed(1)} of 5 now${B.enN ? "" : " (assumed)"}`],
+    ["mood", "Mood", rng(d.mood, sc), `${B.mood.toFixed(1)} of 5 now${B.moN ? "" : " (assumed)"}`]];
   let h = sysNav("simulate") + `<div class="head"><h1>Simulate</h1><p class="sub">Pick changes and see where they could take you. Ranges from research, starting from your numbers.</p></div>`;
   h += `<section class="sec" data-key="pick"><header><h2>Changes</h2><span class="tiny">${sel.size} chosen</span></header><div class="simchips" role="group" aria-label="Changes to simulate">${SIMS.map(s => `<button class="c" data-act="simtog" data-s="${s.id}" aria-pressed="${sel.has(s.id)}">${esc(s.t)}</button>`).join("")}</div>
     <div class="simrow"><div class="seg2" role="group" aria-label="How long">${[30, 90, 180].map(v => `<button data-act="simh" data-v="${v}" aria-pressed="${T === v}">${v} days</button>`).join("")}</div>

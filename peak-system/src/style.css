@@ -1099,3 +1099,4 @@ i.st.running{background:#6BEA2A;box-shadow:0 0 0 3px rgba(107,234,42,.2)} i.st.w
 .snr.snh{border-top:0;padding-bottom:0}
 .snr b.up{color:var(--go-ink)} .snr b.dn{color:var(--mid)}
 .snr .muted{color:var(--ink3)}
+.nowl2{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.nowl2 .why[open]{flex-basis:100%}.nowl2 .link{min-height:44px;color:var(--ink2);font-size:.875rem;font-weight:500}

@@ -19,8 +19,8 @@ function exTarget(m, k, mode) {
   let t;
   if (!r) t = m.bw ? {kg: Math.max(20, r25(kg0 * m.bw)), reps: m.lo, start: 1, note: `Starting estimate. If 3+ reps are left in the tank, add ${m.inc} kg next time.`} : {kg: 0, reps: m.lo, start: 1, note: "Can't do 5? Use a band, or lat pulldown at about 40% of body weight."};
   else {
-    const fails = h.slice(-2).filter(x => +x.reps < m.lo).length, stall = h.length >= 3 && !h.slice(-3).some(x => x.dl) && score(r) <= score(h[h.length - 3]);
-    if (r.kg && (fails >= 2 || stall)) t = {kg: r25(r.kg * .9), reps: m.lo, adj: fails >= 2 ? `Below ${m.lo} reps twice, so 10% lighter to build back.` : `Stalled 3 sessions at ${liftTxt(r, 1)}, so 10% lighter.`};
+    const fails = h.slice(-2).filter(x => +x.reps < m.lo).length, stall = liftStalled(h);
+    if (r.kg && (fails >= 2 || stall)) t = {kg: r25(r.kg * .9), reps: fails >= 2 ? m.lo : Math.min(m.hi, +r.reps), adj: fails >= 2 ? `Below ${m.lo} reps twice, so 10% lighter to build back.` : `Stalled 3 sessions at ${liftTxt(r, 1)}, so 10% lighter.`};
     else if (+r.reps >= m.hi) t = r.kg || m.bw ? {kg: +r.kg + m.inc, reps: m.lo, up: 1} : {kg: 2.5, reps: m.lo, up: 1, note: "Top of the range: add 2.5 kg with a belt or a dumbbell."};
     else t = {kg: +r.kg || 0, reps: Math.max(m.lo, +r.reps + 1)};
   }
@@ -44,7 +44,7 @@ function tgtList(k, fold) {
 }
 // the whole program, for the Training page
 function programCard() {
-  const k = runKey(), nextS = sessionFor(k), mode = capacity(k).mode;
+  const k0 = runKey(), k = state.lifts[k0] ? key(addDays(fromKey(k0), 1)) : k0, nextS = sessionFor(k), mode = state.lifts[k0] ? null : capacity(k0).mode;
   const col = key2 => { const S = PROG[key2]; return `<div class="pcol${key2 === nextS ? " nx" : ""}"><span class="eyebrow">${key2 === nextS ? "Next" : "Then"}</span><b>${S.t}</b><span class="small muted">${esc(S.sub)}</span>
     <ul>${S.main.map(m => { const t = exTarget(m, k, mode); return `<li><span>${esc(m.ex)}</span><b class="num">${esc(tgtTxt(t))}</b></li>`; }).join("")}${S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul></div>`; };
   const td = state.char.trainDays.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ");
