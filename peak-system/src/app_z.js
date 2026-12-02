@@ -1,6 +1,6 @@
 /* ---------- shell ---------- */
-const VIEWS = {today: vToday, week: vWeek, system: vSystem, character: vChar, you: vSystem, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
-const TAB_OF = {you: "system", character: "system", areas: "system", know: "protocol", verdicts: "protocol", care: "protocol"};
+const VIEWS = {today: vToday, week: vWeek, system: vSystem, simulate: vSim, character: vChar, you: vSystem, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
+const TAB_OF = {you: "system", character: "system", areas: "system", simulate: "system", know: "protocol", verdicts: "protocol", care: "protocol"};
 function route() { const h = location.hash.slice(1); return VIEWS[h] || AREA[h] ? h : "today"; }
 function render(keep) { const fs = ui.focusStat; ui.focusStat = false;
   const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "system" : r));
@@ -78,6 +78,7 @@ document.addEventListener("click", e => {
   else if (a === "priedit") { ui.priEdit = true; render(1); focusBack("#pri"); }
   else if (a === "weekok") { state.week = state.week || {}; state.week[b.dataset.k] = Object.assign(state.week[b.dataset.k] || {}, {ok: 1}); save(); render(1); toast("Week set"); }
   else if (a === "energy") { const k = key(new Date()); setL(k, "energy", +b.dataset.v); save(); flash(); render(1); const c = capacity(k); toast(c.mode ? MODES[c.mode].t : "Saved"); focusBack('.now [data-how="d"]'); }
+  else if (a === "moodtap") { const k = runKey(); setL(k, "mood", +b.dataset.v); save(); flash(); render(1); toast("Saved. It feeds your patterns."); focusBack('.now [data-how="d"]'); }
   else if (a === "modewhy") { ui.modeWhy = !ui.modeWhy; render(1); focusBack(".mode"); }
   else if (a === "expstart") { if (expActive()) { toast("Finish the running experiment first"); return; } state.exps = state.exps || []; state.exps.push({id: b.dataset.id, start: b.dataset.now ? runKey() : key(addDays(fromKey(runKey()), 1))}); save(); render(1); toast(b.dataset.now ? "Experiment started. Today's plan changed." : "Experiment starts tomorrow"); }
   else if (a === "expstop") { const x = (state.exps || []).find(y => !y.closed && !y.stopped); if (x) x.stopped = runKey(); save(); render(1); toast("Experiment stopped"); }
@@ -87,6 +88,9 @@ document.addEventListener("click", e => {
   else if (a === "calask") { ui.calConfirm = true; render(1); focusBack('[data-act="calgo"]'); }
   else if (a === "calno") { ui.calConfirm = false; render(1); focusBack('[data-act="calask"]'); }
   else if (a === "calgo") { calAdd(); }
+  else if (a === "simtog") { const s = new Set(ui.sim || ["train3", "creatine"]); s.has(b.dataset.s) ? s.delete(b.dataset.s) : s.add(b.dataset.s); if (b.dataset.s === "train30" && s.has("train30")) s.delete("train3"); if (b.dataset.s === "train3" && s.has("train3")) s.delete("train30"); ui.sim = [...s]; render(1); focusBack(`[data-act="simtog"][data-s="${b.dataset.s}"]`); }
+  else if (a === "simh") { ui.simT = +b.dataset.v; render(1); focusBack(`[data-act="simh"][data-v="${b.dataset.v}"]`); }
+  else if (a === "simm") { ui.simM = b.dataset.v; render(1); focusBack(`[data-act="simm"][data-v="${b.dataset.v}"]`); }
   else if (a === "undo") { const id = ui.undo && ui.undo.id; undoStep(); toastHide(); if (id) { const h = $(`.now [data-id="${id}"][data-how="d"]`), r = $(`.srow [data-act="tick"][data-id="${id}"]`); if (h) h.focus({preventScroll: true}); else if (r && r.offsetParent) r.focus({preventScroll: true}); } }
   else if (a === "prop") { const f = +b.dataset.from, t = +b.dataset.to, DN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; state.char.trainDays = state.char.trainDays.filter(x => x !== f).concat(t).sort(); save(); render(1); toast(`Training moved from ${DN[f]} to ${DN[t]}. Change it any time on Character.`); }
   else if (a === "propno") { state.dismiss = state.dismiss || {}; state.dismiss[b.dataset.id] = b.dataset.k; save(); render(1); toast("Kept as it is. Asking again in 2 weeks."); }
@@ -148,7 +152,7 @@ document.addEventListener("submit", e => {
     state.lifts[ui.day] = s; setL(ui.day, "train", "lift"); ui.liftEdit = false; save(); render(1); toast("Session saved");
   }
 });
-document.addEventListener("change", e => { const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-simsup]")) { ui.simSup = e.target.value; render(1); focusBack("#simsup"); return; } const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
   if (on.length > 3) { t.checked = false; err.textContent = "Three at most to start. Add more once these hold."; err.hidden = false; } else err.hidden = true; } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast").classList.contains("show")) { const inT = $("#toast").contains(document.activeElement); toastHide(); if (inT) focusBack('.now [data-how="d"]'); if (!ui.pf) return; }
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }

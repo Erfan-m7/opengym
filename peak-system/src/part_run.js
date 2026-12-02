@@ -19,15 +19,6 @@ function stepState(k, id) {
 }
 
 // next session: last logged set plus one rep, or more weight once you reach 12
-function sessionTargets(k) {
-  return SLOTS.map(([id, label, opts]) => { const h = liftHist(id).filter(r => r.k < k), r = h[h.length - 1];
-    if (!r) return {id, ex: opts[0], start: 1};
-    if (!r.kg) return {id, ex: r.ex || opts[0], kg: 0, reps: +r.reps + 1};
-    if (h.length >= 3 && !h.slice(-3).some(x => x.dl) && score(r) <= score(h[h.length - 3])) return {id, ex: r.ex || opts[0], kg: Math.max(2.5, Math.round(r.kg * .9 / 2.5) * 2.5), reps: 8, adj: `Stalled 3 sessions at ${liftTxt(r, 1)}, so 10% lighter.`};
-    return +r.reps >= 12 ? {id, ex: r.ex || opts[0], kg: +r.kg + 2.5, reps: 6} : {id, ex: r.ex || opts[0], kg: +r.kg, reps: +r.reps + 1}; });
-}
-const tgtTxt = t => t.start ? (t.id === "pull" ? "5 reps, new" : "20 kg × 8, new") : t.kg ? `${t.kg} kg × ${t.reps}` : `${t.reps} reps`;
-
 function doStep(k, id, how) {
   const nk = nextK(k), l = L(k), f = DONEF[id], d0 = new Date(), stp = dayPlan(nums(), k).items.find(x => x.id === id), gap = stp ? Math.abs(((d0.getHours() * 60 + d0.getMinutes() - stp.m + 2160) % 1440) - 720) : 999, live = k === runKey() && gap <= 90;   // a late tick records the planned time
   ui.undo = {k, nk, id, snap: JSON.stringify({l: state.log[k], s: state.sleep[k], s2: state.sleep[nk], d: (state.done || {})[k], li: state.lifts[k]})};
@@ -36,7 +27,7 @@ function doStep(k, id, how) {
   else if (id === "bed") { const s = state.sleep[nk] || {}; if (how === "d") state.sleep[nk] = {b: live ? nowHM() : state.profile.bed, w: s.w || ""}; else if (s.b) { s.b = ""; if (!s.w) delete state.sleep[nk]; } }
   else if (f) { if (how === "d") setL(k, f[0], f[1](l)); else if (how === "s") { if (id === "train") setL(k, f[0], f[2](l)); } else setL(k, f[0], undefined); }
   if (id === "train") { if (how === "d" && !state.lifts[k]) { const t = sessionTargets(k), kgIn = id => { const i = document.querySelector(`.now input[name="kg-${id}"]`); return i ? +i.value || 0 : 0; };
-      state.lifts[k] = {}; for (const x of t) { if (!x.start) state.lifts[k][x.id] = Object.assign({ex: x.ex, kg: x.kg, reps: x.reps, sets: 3}, x.adj ? {dl: 1} : {}); else state.lifts[k][x.id] = x.id === "pull" ? {ex: x.ex, kg: 0, reps: 5, sets: 3} : {ex: x.ex, kg: 20, reps: 8, sets: 3}; } D.trainAuto = 1; } else if (how !== "d" && D.trainAuto) { delete state.lifts[k]; delete D.trainAuto; } }
+      state.lifts[k] = {}; for (const x of t) state.lifts[k][x.id] = Object.assign({ex: x.ex, kg: x.kg || 0, reps: x.reps, sets: x.sets}, x.adj && /lighter/.test(x.adj) ? {dl: 1} : {}); D.trainAuto = 1; } else if (how !== "d" && D.trainAuto) { delete state.lifts[k]; delete D.trainAuto; } }
   if (how) D[id] = how; else delete D[id];
   if (MEALS.includes(id)) { const c = MEALS.filter(x => D[x] === "d").length, p = c >= 3 ? 2 : c === 2 ? 1 : undefined; if (p !== undefined && (l.protein === undefined || l.protein < p)) setL(k, "protein", p);
     if (id === "breakfast" && how === "d" && ciFields().includes("crea")) setL(k, "crea", 1); }
@@ -74,8 +65,6 @@ function ruleFor(id, k) { for (const kind of ["wont", "rules"]) for (const r of 
 function stepRow(x, k) { const st = x.st, lab = st === "d" ? "Done" : st === "s" ? "Skipped" : "Mark done";
   return `<div class="srow ${st}${x.adj ? " adj" : ""}" data-key="s-${x.id}"><span class="t num">${tclock(x.m)}</span><span class="dot" aria-hidden="true"></span><span class="slab">${esc(x.label)}${x.adj ? `<span class="skip"> (adjusted)</span>` : ""}${ruleFor(x.id, k) ? `<span class="rtag" title="${esc(ruleFor(x.id, k).t)}">rule</span>` : ""}</span><button class="chk" data-act="tick" data-id="${x.id}" data-k="${k}" aria-pressed="${st === "d"}" aria-label="${esc(x.label)}: ${lab}">${st === "s" ? icon("close", "ic xs") : icon("check", "ic xs")}</button></div>`; }
 
-function tgtList(k, edit) { const t = sessionTargets(k);
-  return `<ul class="tgts">${t.map(y => `<li${y.start ? ' class="new"' : ""}><span>${esc(y.ex)}${y.adj ? ` <span class="adjd" title="${esc(y.adj)}" aria-hidden="true"></span>` : ""}</span><b class="num">${esc(tgtTxt(y))}</b></li>`).join("")}</ul>${t.some(y => y.start) ? `<p class="tiny">New lifts start with the empty bar.</p>` : ""}${t.filter(y => y.adj).map(y => `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(y.ex)}: ${esc(y.adj)}</p>`).join("")}`; }
 
 // the current step, opened up inside the timeline
 function curStep(R, k, n) {
@@ -90,7 +79,7 @@ function curStep(R, k, n) {
   return `<div class="now cur" data-key="hero" role="group" aria-label="${R.mode === "now" ? "Now" : "Next"}: ${esc(x.label)}"><span class="eyebrow">${icon(x.area, "ic xs")}${eb}</span><h2>${esc(x.label)}</h2><p class="do">${esc(x.do)}</p>
     ${x.adj ? `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(x.adj)}</p>` : ""}
     ${(r => r ? `<p class="rulel"><span class="rmk" aria-hidden="true"></span>${r.wont ? "He won\u2019t" : "His rule"}: ${esc(r.wont ? r.t.replace(/^No /, "").replace(/^./, c => c.toLowerCase()) : r.t)}${r.h && r.h.n && !r.h.wk ? ` <span class="rk">kept ${r.h.c} of ${r.h.n} days</span>` : ""}</p>` : "")(ruleFor(x.id, k))}
-    ${x.id === "train" ? tgtList(k, 1) : ""}
+    ${x.id === "train" ? tgtList(k) : ""}
     ${k === key(new Date()) && L(k).energy === undefined && R.pos < 300 ? `<div class="feel" role="group" aria-label="How do you feel this morning?"><span class="small">How do you feel?</span><div class="feelc">${[[1, "Drained"], [2, "Low"], [3, "OK"], [4, "Good"], [5, "Sharp"]].map(([v, t]) => `<button class="fc2" data-act="energy" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="d">${x.id === "train" ? "Done, as planned" : "Done"}</button><button class="btn quiet" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="s">${x.id === "train" ? "Rest today" : "Skip"}</button></div>
     <details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details></div>`;
@@ -114,12 +103,12 @@ function vRun(n, today) {
   if (later.length) h += `<details class="grp" data-dk="later"${ui.so && ui.so.later ? " open" : ""}><summary><span class="t num">${tclock(later[0].m)}</span><span class="dot" aria-hidden="true"></span><span>Later · ${later.length} more</span></summary>${later.map(x => stepRow(x, k)).join("")}</details>`;
   h += `</div></section>`;
   const taps = `${ui.taps ? `<div class="card"><div class="cis">${ciFields().map(f => ciRow(f, k, n)).join("")}</div></div>` : ""}<div class="tapsw"><button class="link" data-act="taps" aria-expanded="${!!ui.taps}">${ui.taps ? "Hide the tap list" : "Prefer tapping? Show every question"}</button></div>`;
-  const close = `<section class="sec" data-key="close">${evening ? `<header><h2>Close the day</h2></header>${logCard(n, k, today).replace('<section class="sec" id="checkin">', '<div id="checkin">').replace(/<\/section>\s*$/, "</div>")}`
+  const close = `<section class="sec" data-key="close">${evening ? `<header><h2>Close the day</h2></header>${L(k).mood === undefined ? `<div class="card pad feel" role="group" aria-label="How was today?"><span class="small">How was today?</span><div class="feelc">${[[1, "Low"], [2, "Flat"], [3, "OK"], [4, "Good"], [5, "Great"]].map(([v, t]) => `<button class="fc2" data-act="moodtap" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}${logCard(n, k, today).replace('<section class="sec" id="checkin">', '<div id="checkin">').replace(/<\/section>\s*$/, "</div>")}`
     : `<details class="card more" data-dk="note"${ui.so && ui.so.note ? " open" : ""}><summary>Describe your day instead</summary><div class="pad0">${logCard(n, k, today).replace('<section class="sec" id="checkin">', '<div id="checkin">').replace(/<\/section>\s*$/, "</div>")}${taps}</div></details>`}
     </section>`;
   if (evening) h += close;
   const trI = R.items.find(x => x.id === "train");
-  if (trI && !trI.st && R.hero !== trI && trI.r > R.pos) h += `<section class="sec" data-key="session"><header><h2>Today’s session · ${tclock(trI.m)}</h2></header><div class="card pad">${tgtList(k, 0)}</div></section>`;
+  if (trI && !trI.st && R.hero !== trI && trI.r > R.pos) h += `<section class="sec" data-key="session"><header><h2>Today’s session · ${tclock(trI.m)}</h2></header><div class="card pad">${tgtList(k)}</div></section>`;
   const rv = alert ? {html: "", focus: null} : reviewCard(n);
   const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x => x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== "start" && x.tone !== "pattern" && x.tone !== "win" && !/sets in 7 days$|has stalled at/.test(x.title) && !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)));
   { const i = ins.findIndex(x => x.area && x.area !== "train" && x.pri <= 3); if (i > 0) ins.unshift(ins.splice(i, 1)[0]); }
