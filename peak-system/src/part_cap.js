@@ -20,7 +20,7 @@ function applyCapacity(A, k, n) {
   const c = capacity(k); A.cap = c; if (!c.mode || c.mode === "steady") return;
   const because = c.why.length ? c.why.slice(0, 2).join(", ") : "";
   if (c.mode === "recover") {
-    A.bed = Math.max(-30, (A.bed || 0) - 30); A.cafNoon = true;
+    A.bed = (A.bed || 0) - 30; A.cafNoon = true; (A.bedWhy = A.bedWhy || []).push("recover day, 30 minutes earlier");
     A.items.caf = {do: "Last coffee by noon today.", adj: `Recover day (${because}). Caffeine now would cost tonight too.`};
     A.items.dip = {do: "A 20-minute nap before 3 pm, or a walk outside.", adj: `Recover day (${because}). A short nap repays some of it.`};
     A.items.train = {do: "Easy session: same weights, 2 sets each, nothing to failure. Or a 30-minute walk.", adj: `Recover day (${because}). Training still helps; grinding does not.`};

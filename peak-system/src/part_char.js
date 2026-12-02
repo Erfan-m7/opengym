@@ -119,7 +119,7 @@ function vChar() {
       <div class="field"><label for="c-bed">In bed at</label><input class="inp num" id="c-bed" name="bed" type="time" value="${esc(n.bed)}"></div>
       <div class="field"><label for="c-train">Trains at</label><input class="inp num" id="c-train" name="train" type="time" value="${esc(C.trainAt)}"></div></form>
     <div class="row" role="group" aria-label="Training days" style="padding:0 16px 16px">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="c" data-act="tday" data-v="${d}" aria-pressed="${C.trainDays.includes(d)}">${DN[d]}</button>`).join("")}</div></details>
-    ${p.win < 7 || p.win > 9.5 ? `<p class="small" style="color:var(--mid)">${p.win < 7 ? `Only ${hm(p.win)} in bed. He needs 7 to 9.` : `${hm(p.win)} in bed is over 9 hours.`}</p>` : ""}</section>`;
+    ${(w0 => w0 < 7 || w0 > 9.5)(((toMin(state.profile.wake) - toMin(n.bed) + 1440) % 1440) / 60) ? `<p class="small" style="color:var(--mid)">${((toMin(state.profile.wake) - toMin(n.bed) + 1440) % 1440) / 60 < 7 ? `Only ${hm(((toMin(state.profile.wake) - toMin(n.bed) + 1440) % 1440) / 60)} between bed and wake. He needs 7 to 9.` : `Over 9 hours between bed and wake.`}</p>` : ""}</section>`;
   const TD = d => state.areas.includes("train") && C.trainDays.includes(d);
   h += `<section class="sec"><h2>His week</h2><div class="card wkstrip">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div class="wd${TD(d) ? " on" : ""}"><span class="tiny">${DN[d]}</span>${TD(d) ? icon("train") : d === 0 ? icon("week") : `<span class="wdot"></span>`}<span class="wl">${TD(d) ? "Train" : d === 0 ? "Review" : ""}</span></div>`).join("")}</div>
     </section>`;

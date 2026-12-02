@@ -47,18 +47,25 @@ function linkStats(e, nd = 56) {
       const ma = avg(a), mb = avg(b), va = a.reduce((s, v) => s + (v - ma) ** 2, 0) / (a.length - 1), vb = b.reduce((s, v) => s + (v - mb) ** 2, 0) / (b.length - 1), w = a.length * b.length / (a.length + b.length);
       num += w * (ma - mb); wsum += w; varsum += w * w * (va / a.length + vb / b.length); nA += a.length; nB += b.length; mA += ma * a.length; mB += mb * b.length;
     }
-    if (nA < 5 || nB < 5 || !wsum) continue;
+    if (nA < 5 || nB < 5 || !wsum) {
+      if (!["dry", "caf", "phone", "calm"].includes(lv)) continue;
+      const A2 = [].concat(strata.wd[0], strata.we[0]), B2 = [].concat(strata.wd[1], strata.we[1]); if (A2.length < 5 || B2.length < 5) continue;
+      const ma = avg(A2), mb = avg(B2), va = A2.reduce((s, v) => s + (v - ma) ** 2, 0) / (A2.length - 1), vb = B2.reduce((s, v) => s + (v - mb) ** 2, 0) / (B2.length - 1), se2 = Math.sqrt(va / A2.length + vb / B2.length);
+      const t2 = se2 > 0 ? (ma - mb) / se2 : (ma > mb ? 9 : 0); out.push({lv, oc, diff: ma - mb, t: Math.min(t2, 2.9), nA: A2.length, nB: B2.length, a: ma, b: mb, pooled: 1}); continue; }
     const diff = num / wsum, se = Math.sqrt(varsum) / wsum, t = se > 0 ? diff / se : (diff > 0 ? 9 : 0);
     out.push({lv, oc, diff, t, nA, nB, a: mA / nA, b: mB / nB});
   }
   const shown = out.filter(x => x.diff > 0 && x.t >= 2).sort((p, q) => q.t - p.t);
   const by = {}; for (const x of shown) { by[x.lv] = by[x.lv] || {lv: x.lv, score: 0, links: []}; by[x.lv].score += Math.min(x.t, 5); by[x.lv].links.push(x); }
-  const ranked = Object.values(by).sort((p, q) => q.score - p.score), key1 = ranked.find(r => r.links.some(x => x.t >= 3)) || null;
+  const ranked = Object.values(by).sort((p, q) => q.score - p.score);
+  let key1 = ranked.find(r => r.links.some(x => x.t >= 3 && !x.pooled)) || null; const prev = state.ksPrev && by[state.ksPrev];
+  if (prev && prev.links.some(x => x.t >= 2.5 && !x.pooled) && key1 && key1.lv !== prev.lv && key1.score < prev.score * 1.5) key1 = prev;
+  if (key1) state.ksPrev = key1.lv;
   const daysIn = ds.filter(d => L(d).energy !== undefined || L(d).mood !== undefined).length;
   return (LINK_CACHE[ck] = {all: out, shown, ranked, keystone: key1, daysIn});
 }
 const linkTxt = x => { const o = OUTCOMES[x.oc]; return x.oc === "sleepH" ? `${hm(x.a)} of sleep vs ${hm(x.b)}` : `${o.t} ${x.a.toFixed(1)} vs ${x.b.toFixed(1)} of 5`; };
-const linkStrength = x => x.t >= 3 ? "clear" : "early sign";
+const linkStrength = x => x.pooled ? "early sign, may overlap with weekends" : x.t >= 3 ? "clear" : "early sign";
 // the map: nodes on a ring, edges for links that show; thicker = stronger
 function linkMap(L0, opts = {}) {
   const nodes = ["Sleep", "Energy", "Mood", "Training", "Food", "Daylight", "People", "Caffeine", "Alcohol", "Phone", "Stress"], W = 300, H = 270, cx = W / 2, cy = H / 2 + 2, R = 100, pos = {};
@@ -71,3 +78,9 @@ function linkMap(L0, opts = {}) {
   return `<svg class="lmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L0.shown.length ? `Links found in your data: ${L0.shown.map(x => LEVERS[x.lv].t + " with " + OUTCOMES[x.oc].t).join("; ")}` : "No links found yet"}">${edges}${nd}</svg>`;
 }
 if (/harness/.test(location.pathname)) window.__links = () => linkStats(key(new Date()));
+
+// rows with identical numbers come from the same days: show them once
+function linkRows(shown) { const m = new Map(); for (const x of shown) { const k = `${x.oc}|${x.a.toFixed(2)}|${x.b.toFixed(2)}|${x.nA}|${x.nB}`; if (m.has(k)) m.get(k).lbl += " / " + LEVERS[x.lv].t.toLowerCase(); else m.set(k, Object.assign({}, x, {lbl: LEVERS[x.lv].t})); } return [...m.values()]; }
+// tonight -> tomorrow, for the drink-limit step
+function drinkChain(k) { const L0 = linkStats(k), x = L0.all.filter(y => y.lv === "dry" && y.diff > 0 && y.t >= 2).sort((p, q) => q.t - p.t)[0]; if (!x) return "";
+  return `<p class="adjl nt"><span class="adjd" aria-hidden="true"></span>In your days: after a dry night, ${x.oc === "sleepH" ? `${hm(x.a)} of sleep vs ${hm(x.b)} after 3+ drinks` : `${OUTCOMES[x.oc].t} ${x.a.toFixed(1)} vs ${x.b.toFixed(1)} of 5 after 3+ drinks`}.</p>`; }

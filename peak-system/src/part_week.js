@@ -25,25 +25,25 @@ function vWeek() {
   h += `<section class="sec" data-key="grid"><header><h2>Scorecard</h2></header><div class="card pad wgrid" role="table" aria-label="Each area, day by day">
     <div class="wg-r wg-h" role="row"><span role="columnheader"></span>${ks.map((dk, i) => `<span role="columnheader" class="${dk === k ? "today" : ""}">${DN[i]}</span>`).join("")}</div>
     ${rows.map(a => `<div class="wg-r" role="row"><span role="rowheader" class="wg-a">${icon(a.id, "ic xs")}${esc(SHORT[a.id] || a.t)}</span>${ks.map(dk => { const v = areaDay(a.id, dk, n); const cls = v === null ? "na" : v >= 1 ? "full" : v > 0 ? "half" : "none"; return `<span role="cell" class="wg-c ${cls}" aria-label="${esc(nice(dk, {weekday: "long"}))}: ${v === null ? "nothing yet" : v >= 1 ? "done" : v > 0 ? "partly" : "missed"}"></span>`; }).join("")}</div>`).join("")}
-    <div class="wg-r wg-day" role="row"><span role="rowheader" class="wg-a">Steps</span>${ks.map(dk => { const s = dk > k || dk < state.started ? null : dayScore(dk, n); return `<button role="cell" class="wg-b" title="Open this day" data-act="day" data-k="${dk}" ${s ? "" : "disabled"} aria-label="${esc(nice(dk, {weekday: "long"}))}${s ? `: ${s.c} of ${s.n} steps. Open this day` : ""}"><i style="height:${s && s.n ? Math.round(s.c / s.n * 100) : 0}%"></i></button>`; }).join("")}</div>
+    <div class="wg-r wg-day" role="row"><span role="rowheader" class="wg-a">Plan</span>${ks.map(dk => { const s = dk > k || dk < state.started ? null : dayScore(dk, n); return `<button role="cell" class="wg-b" title="Open this day" data-act="day" data-k="${dk}" ${s ? "" : "disabled"} aria-label="${esc(nice(dk, {weekday: "long"}))}${s ? `: ${s.c} of ${s.n} steps. Open this day` : ""}"><i style="height:${s && s.n ? Math.round(s.c / s.n * 100) : 0}%"></i></button>`; }).join("")}</div>
     <p class="tiny wg-k"><span class="wg-c full"></span>Done <span class="wg-c half"></span>Partly <span class="wg-c none"></span>Missed <span class="wg-c na"></span>Nothing asked</p></div></section>`;
   // the plan for the coming days, prefilled from the template and your patterns
   const fri = key(addDays(mon, 4)), pf = dayPlan(n, fri), pw = dayPlan(n, mk), td = state.char.trainDays.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)), DNL = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const drink = pf.items.find(x => x.id === "drinks");
   const planRows = [
     ["train", "Training", `${td.map(d => DNL[d]).join(", ")} at ${clock(state.char.trainAt, 0).txt}`, "#character"],
-    ["sleep", "In bed", pf.bedM !== pw.bedM ? `${tclock(pw.bedM)} weeknights, ${tclock(pf.bedM)} Fri and Sat` : `${tclock(pw.bedM)} every night`, "#character"],
-    ["limits", "Drinks", drink && drink.adj ? drink.do.replace(" tonight", " on Friday").replace(/, water between each\./, "") : "Under 10 a week, 4 a day at most", "#limits"],
-    ["week", "Money check", state.money ? "Sunday evening, 10 minutes" : "Off", "money"]];
+    ["sleep", "In bed", (tb => tb !== toMin(n.bed) ? `${tclock(tb)} tonight, stepping toward ${n.bedTxt}` : `${n.bedTxt} every night`)(dayPlan(n, k).bedM), "#character"],
+    ["limits", "Drinks", drink && drink.adj ? drink.do.replace(" tonight", " on Friday").replace(/, water between each\./, "") : "Under 10 a week, 4 a day at most", "#limits"]];
   h += `<section class="sec" data-key="plan"><header><h2>Your plan</h2>${W.ok ? `<span class="pill ok">Set</span>` : ""}</header><div class="card list">
     ${planRows.map(([ic, t, v, href]) => href === "money" ? `<div class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span><button class="btn ghost sm" data-act="money" aria-pressed="${!!state.money}">${state.money ? "Turn off" : "Add"}</button></div>` : `<a href="${href}" class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span>${icon("arrow", "ic xs")}</a>`).join("")}
     ${!ui.priEdit ? `<button class="prow pbtn" data-act="priedit">${icon("focus", "ic sm")}<span><b>One priority</b><span class="small muted">${W.pri ? esc(W.pri) : "Not set"}</span></span>${icon("arrow", "ic xs")}</button>` : `<form class="prow pri" data-form="pri"><span class="pi">${icon("focus", "ic sm")}</span><label for="pri"><b>One priority</b><span class="small muted">Your focus blocks go to it</span></label><input class="inp" id="pri" name="pri" maxlength="60" placeholder="e.g. finish the assignment" value="${esc(W.pri || "")}"><button class="btn ghost sm" type="submit">Save</button></form>`}
-    ${calRow()}
     ${W.ok ? "" : `<div class="row pad"><button class="btn sm" data-act="weekok" data-k="${mk}">Looks right</button></div>`}</div></section>`;
+  const PR = dayPlan(n, k).adapt.props;
+  if (PR.length) h += `<div class="card list adjc" data-key="props">${PR.map(pp => `<div class="prop"><b>${esc(pp.t)}</b><span class="small muted">${esc(pp.why)}</span><div class="row"><button class="btn sm" data-act="prop" data-id="${pp.id}" data-from="${pp.from}" data-to="${pp.to}">Move it</button><button class="btn ghost sm" data-act="propno" data-id="${pp.id}" data-k="${k}">Keep it</button></div></div>`).join("")}</div>`;
   h += expCard(k);
   const rv = reviewCard(n);
   h += rv.html ? `<div data-key="review">${rv.html}</div>` : `<p class="tiny" data-key="rvnext">Your next review opens on Sunday.</p>`;
   const done = (state.once || []).length;
-  h += `<a class="card prow" href="#care" data-key="once">${icon("plus", "ic sm")}<span><b>One-off checks</b><span class="small muted">${done} of ${ONCE.length} done</span></span>${icon("arrow", "ic xs")}</a>`;
+  h += `<details class="card more" data-key="more"><summary>More for your week</summary><div class="card list">${calRow()}<div class="prow">${icon("week", "ic sm")}<span><b>Money check</b><span class="small muted">${state.money ? "Sunday evening, 10 minutes" : "Off. 10 minutes on Sunday: what came in, what went out"}</span></span><button class="btn ghost sm" data-act="money" aria-pressed="${!!state.money}">${state.money ? "Turn off" : "Add"}</button></div><a class="prow" href="#care">${icon("plus", "ic sm")}<span><b>One-off checks</b><span class="small muted">${(state.once || []).length} of ${ONCE.length} done</span></span>${icon("arrow", "ic xs")}</a></div></details>`;
   return h;
 }

@@ -45,7 +45,7 @@ function dayRun(n, k) {
   const now = new Date(), nm = now.getHours() * 60 + now.getMinutes(), p = dayPlan(n, k), wm = p.wm, rel = m => (m - wm + 1440) % 1440;
   let pos = rel(nm); if (k === key(now) && nm < wm && nm >= 240) pos = nm - wm;   // early morning, before wake-up
   if (k < runKey()) pos = 1e9;                                                     // a past day: everything was due
-  const from = k === state.started && state.startedAt != null ? rel(state.startedAt) - 45 : -1e9;
+  const from = k === state.started && state.startedAt != null && state.startedAt >= wm ? rel(state.startedAt) - 45 : -1e9;
   const items = p.items.filter(x => rel(x.m) >= from).map(x => Object.assign({}, x, {r: rel(x.m), st: stepState(k, x.id)})), due = items.filter(x => x.r <= pos), fut = items.filter(x => x.r > pos);
   const win = due[due.length - 1];
   let hero = null, mode = "";
@@ -77,9 +77,9 @@ function curStep(R, k, n) {
   const mins = R.mode === "next" ? ((x.m - nm + 1440) % 1440) : 0, inTxt = mins < 60 ? `in ${mins} min` : `at ${tclock(x.m)}`;
   const eb = R.mode === "now" ? `Now · ${tclock(x.m)}` : R.mode === "next" ? `Next · ${inTxt}` : `Still to do · ${tclock(x.m)}`;
   return `<div class="now cur" data-key="hero" role="group" aria-label="${R.mode === "now" ? "Now" : "Next"}: ${esc(x.label)}"><span class="eyebrow">${icon(x.area, "ic xs")}${eb}</span><h2>${esc(x.label)}</h2><p class="do">${esc(x.do)}</p>
-    ${x.adj ? `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(x.adj)}</p>` : ""}
+    ${x.adj ? `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(x.adj)}</p>` : ""}${x.id === "drinks" ? drinkChain(k) : ""}
     ${(r => r ? `<p class="rulel"><span class="rmk" aria-hidden="true"></span>${r.wont ? "He won\u2019t" : "His rule"}: ${esc(r.wont ? r.t.replace(/^No /, "").replace(/^./, c => c.toLowerCase()) : r.t)}${r.h && r.h.n && !r.h.wk ? ` <span class="rk">kept ${r.h.c} of ${r.h.n} days</span>` : ""}</p>` : "")(ruleFor(x.id, k))}
-    ${x.id === "train" ? tgtList(k) : ""}
+    ${x.id === "train" ? tgtList(k, 1) : ""}
     ${k === key(new Date()) && L(k).energy === undefined && R.pos < 300 ? `<div class="feel" role="group" aria-label="How do you feel this morning?"><span class="small">How do you feel?</span><div class="feelc">${[[1, "Drained"], [2, "Low"], [3, "OK"], [4, "Good"], [5, "Sharp"]].map(([v, t]) => `<button class="fc2" data-act="energy" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="d">${x.id === "train" ? "Done, as planned" : "Done"}</button><button class="btn quiet" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="s">${x.id === "train" ? "Rest today" : "Skip"}</button></div>
     <details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details></div>`;
@@ -110,10 +110,10 @@ function vRun(n, today) {
   const trI = R.items.find(x => x.id === "train");
   if (trI && !trI.st && R.hero !== trI && trI.r > R.pos) h += `<section class="sec" data-key="session"><header><h2>Today’s session · ${tclock(trI.m)}</h2></header><div class="card pad">${tgtList(k)}</div></section>`;
   const rv = alert ? {html: "", focus: null} : reviewCard(n);
-  const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x => x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== "start" && x.tone !== "pattern" && x.tone !== "win" && !/sets in 7 days$|has stalled at/.test(x.title) && !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)));
+  const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x => x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== "start" && x.tone !== "pattern" && x.tone !== "win" && !/sets in 7 days$|has stalled at/.test(x.title) && !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)) && !(R.p.adapt.bed && /^Sleep is short/.test(x.title)));
   { const i = ins.findIndex(x => x.area && x.area !== "train" && x.pri <= 3); if (i > 0) ins.unshift(ins.splice(i, 1)[0]); }
   const KS = linkStats(k).keystone, KTIP = {sleep: "Protect tonight's bedtime above everything else.", bed: "Be in bed on time tonight; it matters most for you.", dry: "An alcohol-free night pays off tomorrow for you.", caf: "Keep caffeine before the cut-off; your sleep depends on it.", phone: "Phone down on time tonight; it moves your sleep.", train: "Get the session in; your mood follows it.", out: "Get daylight early; your energy follows it.", people: "See or call someone today; your mood follows it.", calm: "Wind down properly tonight; stress costs you sleep.", protein: "Hit protein today; your energy follows it."};
-  const AD2 = KS ? Object.assign({}, R.p.adapt, {notes: [{area: LEVERS[KS.lv].area, t: `Your keystone: ${LEVERS[KS.lv].t.toLowerCase()}`, why: `${KTIP[KS.lv]} In your days it goes with better ${KS.links.map(x => OUTCOMES[x.oc].t).join(" and ")} (${KS.links.map(linkTxt).join("; ")}). See System for the full map.`}].concat(R.p.adapt.notes)}) : R.p.adapt;
+  const AD1 = Object.assign({}, R.p.adapt, {props: []}), AD2 = KS ? Object.assign({}, AD1, {notes: [{area: LEVERS[KS.lv].area, t: `Your keystone: ${LEVERS[KS.lv].t.toLowerCase()}`, why: `${KTIP[KS.lv]} In your days it goes with better ${KS.links.map(x => OUTCOMES[x.oc].t).join(" and ")} (${KS.links.map(linkTxt).join("; ")}). See System for the full map.`}].concat(R.p.adapt.notes)}) : AD1;
   h += adjCard(AD2, k, n, ins.length ? insRow(ins[0], 0) : "");
   if (rv.html) h += `<a class="card prow rvlink" href="#week" data-key="review">${icon("week", "ic sm")}<span><b>Review your week</b><span class="small muted">Five minutes. It sets up next week.</span></span>${icon("arrow", "ic xs")}</a>`;
   if (!evening) h += close;

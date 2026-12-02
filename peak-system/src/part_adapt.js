@@ -14,8 +14,7 @@ function adapt(k, n) {
   const note = (area, t, why) => A.notes.push({area, t, why});
   // 1. bedtime: meet your recent nights of the same kind, then 15 minutes earlier each time
   const same = days(pk, 14).filter(x => wkndNight(x) === wkndNight(k)).map(x => state.sleep[nextK(x)]).filter(s => s && TIME.test(s.b || "")).map(s => dMin(s.b, p.bed));
-  if (same.length >= 3 && med(same) > 30) { A.bed = Math.min(60, r15(med(same)) - 15);
-    note("sleep", `In bed ${fmtTime((toMin(p.bed) + A.bed) % 1440)} tonight`, `Your ${wkndNight(k) ? "Friday and Saturday" : "weeknight"} bedtimes have run about ${fmtTime((toMin(p.bed) + r15(med(same))) % 1440)}. Tonight is 15 minutes earlier than that, and it keeps stepping back toward ${clock(p.bed, 0).txt}.`); }
+  if (same.length >= 3 && med(same) > 30) { A.bed = Math.min(60, r15(med(same)) - 15); A.bedWhy = [`your recent ${wkndNight(k) ? "Friday and Saturday" : "weeknight"} nights ran about ${fmtTime((toMin(p.bed) + r15(med(same))) % 1440)}, ${r15(med(same)) - 15 > 60 ? "so tonight is capped at an hour past your goal" : "so tonight steps back 15 minutes from that"}`]; }
   // 2. weekend lie-ins: cap them at an hour
   if (dow === 6 || dow === 0) { const w = days(pk, 21).filter(x => [0, 6].includes(fromKey(x).getDay())).map(x => state.sleep[x]).filter(s => s && TIME.test(s.w || "")).map(s => dMin(s.w, p.wake));
     if (w.length >= 2 && med(w) > 90) { A.wake = 60; note("sleep", `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)} at the latest`, `Your weekend wake-ups have been about ${fmtTime((toMin(p.wake) + r15(med(w))) % 1440)}. Sleeping in 2 hours shifts your body clock like a time-zone change; an hour is the compromise.`); A.items.wake = {do: `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)}, even after a late night.`}; } }
@@ -48,5 +47,7 @@ function adapt(k, n) {
       if (t !== null) A.props.push({id: pid, from: d, to: t, t: `Move ${DNL[d]} training to ${DNL[t]}?`, why: `You missed ${miss} of the last 3 ${DNL[d]} sessions.`}); } }
   applyExp(A, k, n);
   applyCapacity(A, k, n);
+  A.bed = Math.max(-60, Math.min(60, A.bed || 0));
+  if (A.bed) A.notes.unshift({area: "sleep", t: `In bed ${fmtTime(((toMin(p.bed) + A.bed) % 1440 + 1440) % 1440)} tonight`, why: `Your goal is ${clock(p.bed, 0).txt}. Tonight: ${(A.bedWhy || []).join("; ")}. Wind-down and phone-down move with it.`});
   return A;
 }

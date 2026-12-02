@@ -1095,3 +1095,7 @@ i.st.running{background:#6BEA2A;box-shadow:0 0 0 3px rgba(107,234,42,.2)} i.st.w
 .simw:first-child{border-top:0}
 .simw p{margin:0}
 .simw .btn{align-self:flex-start}
+.snr{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 1fr 1fr;gap:8px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line);font-size:.875rem}
+.snr.snh{border-top:0;padding-bottom:0}
+.snr b.up{color:var(--go-ink)} .snr b.dn{color:var(--mid)}
+.snr .muted{color:var(--ink3)}

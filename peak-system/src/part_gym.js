@@ -25,22 +25,22 @@ function exTarget(m, k, mode) {
     else t = {kg: +r.kg || 0, reps: Math.max(m.lo, +r.reps + 1)};
   }
   let sets = m.sets;
-  if (mode === "recover") { sets = Math.max(2, sets - 1); t.adj = t.adj || "Recover day: one set fewer, nothing to failure."; }
+  if (mode === "recover") sets = Math.max(2, sets - 1);
   return Object.assign({id: m.id, ex: m.ex, sets, lo: m.lo, hi: m.hi}, t);
 }
 function sessionTargets(k) {
   const S = PROG[sessionFor(k)], mode = capacity(k).mode, out = S.main.map(m => exTarget(m, k, mode));
-  if (mode === "push" && out[0] && out[0].reps < out[0].hi) { out[0].reps += 1; out[0].adj = out[0].adj || "Push day: one more rep on your first lift."; }
+  if (mode === "push" && out[0] && out[0].reps < out[0].hi) out[0].reps += 1;
   return out;
 }
 const tgtTxt = t => `${t.sets} × ${t.reps}${t.kg ? ` @ ${t.kg} kg` : ""}`;
-function tgtList(k) {
+function tgtList(k, fold) {
   const S = PROG[sessionFor(k)], t = sessionTargets(k);
   return `<p class="small sess"><b>${S.t}</b> · ${esc(S.sub)} · about 50 minutes</p>
     <ul class="tgts">${t.map(y => `<li${y.start ? ' class="new"' : ""}><span>${esc(y.ex)}${y.up ? ` <span class="upt">↑</span>` : ""}${y.adj ? ` <span class="adjd" title="${esc(y.adj)}" aria-hidden="true"></span>` : ""}<span class="tiny rr">${y.lo}–${y.hi} reps${y.start ? " · start" : ""}</span></span><b class="num">${esc(tgtTxt(y))}</b></li>`).join("")}
-    ${S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul>
-    ${t.filter(y => y.adj || y.note).map(y => `<p class="adjl${y.adj ? "" : " nt"}"><span class="adjd" aria-hidden="true"></span>${esc(y.ex)}: ${esc(y.adj || y.note)}</p>`).join("")}
-    <p class="tiny">Warm up: 5 minutes easy, then 2 lighter sets of the first lift. Rest 2–3 minutes between heavy sets. Stop 1–2 reps short of failure.</p>`;
+    ${fold ? "" : S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul>
+    ${t.filter(y => y.adj).map(y => `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(y.ex)}: ${esc(y.adj)}</p>`).join("")}
+    ${(extra => fold ? `<details class="why gx"><summary>Warm-up, accessories and notes</summary>${extra}</details>` : extra)(`${fold ? `<ul class="tgts">${S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul>` : ""}${t.filter(y => y.note).map(y => `<p class="adjl nt"><span class="adjd" aria-hidden="true"></span>${esc(y.ex)}: ${esc(y.note)}</p>`).join("")}<p class="tiny">Warm up: 5 minutes easy, then 2 lighter sets of the first lift. Rest 2–3 minutes between heavy sets. Stop 1–2 reps short of failure.</p>`)}`;
 }
 // the whole program, for the Training page
 function programCard() {
