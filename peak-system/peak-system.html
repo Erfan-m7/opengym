@@ -1,6 +1,6 @@
 <title>Peak System</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: app shell. Left rail on wide screens, bottom tab bar on phones; one 760px reading column. */
 :root{
@@ -881,13 +881,172 @@ button.prow:hover{background:var(--sunk)}
 .pick input[type=checkbox]:checked{background:var(--accent);box-shadow:none}
 .pick input[type=checkbox]:checked::after{content:"";width:6px;height:11px;border-right:2.5px solid var(--accent-ink);border-bottom:2.5px solid var(--accent-ink);transform:rotate(45deg) translate(-1px,-1px)}
 .pick input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* ===== capacity ===== */
+.feel{display:flex;flex-direction:column;gap:6px;padding:8px 0 2px;border-top:1px solid color-mix(in srgb,var(--accent) 18%,var(--line))}
+.feel .small{color:var(--ink2);font-weight:500}
+.feelc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.fc2{min-height:44px;border-radius:8px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font-size:.8125rem;font-weight:500;color:var(--ink);transition:background var(--dur-2) var(--ease)}
+.fc2:hover{background:var(--sunk)}
+.mode{display:inline-flex;align-items:center;min-height:24px;padding:0 10px;margin-left:4px;border-radius:999px;font-size:.75rem;font-weight:600;vertical-align:middle;position:relative}
+.mode::after{content:"";position:absolute;inset:-10px -4px}
+.mode.s{background:var(--sunk);color:var(--ink2)} .mode.l{background:var(--mid-soft);color:var(--mid)} .mode.w{background:var(--ok-soft);color:var(--ok)}
+.modewhy{margin:-12px 0 0;font-size:.875rem;color:var(--ink2);line-height:1.45}
+/* ================= THEME: life-system reference (hairline panels, black actions, green data) ================= */
+:root{
+  --display:"Inter Tight","Inter","Segoe UI",system-ui,sans-serif; --body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif; --mono:"Inter","Segoe UI",system-ui,sans-serif;
+  --bg:#F3F4F2; --surface:#FFFFFF; --sunk:#ECEEEA; --line:#E1E4DF; --surface-raised:#FFFFFF;
+  --ink:#0F1210; --ink2:#454B46; --ink3:#5C635D; --edge:#7A817B;
+  --accent:#0F1210; --accent-ink:#FFFFFF; --accent-soft:#E6F5DC;
+  --go:#46D10B; --go-ink:#237A00; --go-soft:#EAF8E1;
+  --ok:#237A00; --ok-soft:#E4F6DA; --focus-inverse:#6BEA2A;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A0C0B; --surface:#131614; --sunk:#1A1E1B; --line:#272C28; --surface-raised:#181B19;
+  --ink:#EEF1EE; --ink2:#AEB5AF; --ink3:#8C948D; --edge:#6C746D;
+  --accent:#EEF1EE; --accent-ink:#0A0C0B; --accent-soft:#1B2A14;
+  --go:#6BEA2A; --go-ink:#7FF03C; --go-soft:#16230F; --ok:#7FF03C; --ok-soft:#18290F; --focus-inverse:#237A00}}
+:root[data-theme="dark"]{
+  --bg:#0A0C0B; --surface:#131614; --sunk:#1A1E1B; --line:#272C28; --surface-raised:#181B19;
+  --ink:#EEF1EE; --ink2:#AEB5AF; --ink3:#8C948D; --edge:#6C746D;
+  --accent:#EEF1EE; --accent-ink:#0A0C0B; --accent-soft:#1B2A14;
+  --go:#6BEA2A; --go-ink:#7FF03C; --go-soft:#16230F; --ok:#7FF03C; --ok-soft:#18290F; --focus-inverse:#237A00}
+body{font-family:var(--body);font-feature-settings:"tnum" 1,"cv11" 1;letter-spacing:-.005em}
+h1,h2,h3,.num{font-family:var(--display)}
+.card{border:1px solid var(--line);box-shadow:none;border-radius:var(--r-sm)}
+a.card.prow,.rvlink{border:1px solid var(--line)}
+.sec>header h2,.sec>h2:not(.skip){font:700 .75rem/1.4 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+.btn{background:var(--accent);color:var(--accent-ink);border-radius:var(--r-sm)}
+.btn:hover{filter:none;opacity:.88}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.ghost:hover{background:var(--sunk);opacity:1}
+.ring.p .ra,.ring.w .ra{stroke:var(--go)}
+.eyebrow{color:var(--go-ink)}
+.tl2 .cur{background:var(--go-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--go) 70%,transparent);border-radius:var(--r-sm)}
+.tl2 .cur .tgts,.cur .tgts li{border-color:color-mix(in srgb,var(--go) 30%,var(--line))}
+.tl2 .srow.d .dot{background:var(--go)}
+.rtag{color:var(--go-ink);background:var(--go-soft)}
+.rulel .rmk{background:var(--go)}
+.tab[aria-current]{background:var(--go-soft);color:var(--ink)}
+.tab[aria-current] svg{color:var(--go-ink)}
+.brand i{background:var(--go)}
+.wg-c.full{background:var(--go)} .wg-c.half{background:linear-gradient(90deg,var(--go) 50%,var(--go-soft) 50%);box-shadow:inset 0 0 0 1.5px var(--go)}
+.wg-b i{background:var(--go)}
+.link,.more2{color:var(--ink)}
+.seg a[aria-current]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+:focus-visible{outline-color:var(--ink)}
+.mode.w{background:var(--go-soft);color:var(--go-ink)}
+.fc2{text-align:center}
+/* ================= System overview ================= */
+body[data-route=system] .col{max-width:1440px}
+.sysgrid{display:grid;gap:16px;grid-template-columns:1fr}
+@media (min-width:1100px){.sysgrid{grid-template-columns:260px minmax(0,1.25fr) minmax(0,1fr);align-items:start}}
+.syspanel{background:#0F1210;color:#EEF1EE;border-radius:var(--r-sm);padding:4px 0;display:flex;flex-direction:column}
+.sp-sec{padding:16px 18px;border-top:1px solid #2A2F2B;display:flex;flex-direction:column;gap:6px}
+.sp-sec:first-child{border-top:0}
+.sp-l{font:700 .75rem/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:#EEF1EE}
+.sp-score{display:flex;align-items:flex-end;gap:6px}
+.sp-score b{font:700 3.5rem/1 var(--display);letter-spacing:-.03em;color:#6BEA2A}
+.sp-score small{font-size:.875rem;color:#AEB5AF;margin-bottom:6px}
+.sp-score .spk{margin-left:auto;width:96px;height:28px}
+.sp-score .spk polyline,.sx .spk polyline{fill:none;stroke:#6BEA2A;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.sp-d{font-size:.8125rem;color:#AEB5AF}
+.sp-t{font-weight:700;font-size:1rem}
+.sp-s{font-size:.8125rem;color:#AEB5AF}
+.sp-p{margin:4px 0 0;padding-left:18px;font-size:.875rem;display:flex;flex-direction:column;gap:4px}
+.sp-link{align-self:flex-start;color:#6BEA2A;font-size:.8125rem;font-weight:600;min-height:44px}
+.sp-form{display:flex;flex-direction:column;gap:6px}
+.sp-form .inp{background:#1A1E1B;color:#EEF1EE;border-color:#3A403B;font-size:1rem}
+.sp-btn{background:#6BEA2A;color:#0A0C0B;align-self:flex-start}
+.sp-bar{display:grid;grid-template-columns:84px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:.8125rem}
+.sp-bar i{height:4px;border-radius:2px;background:#2A2F2B;position:relative;overflow:hidden}
+.sp-bar i b{position:absolute;left:0;top:0;bottom:0;background:#6BEA2A;border-radius:2px}
+.sp-bar em{font-style:normal;text-align:right;font-weight:600}
+.sp-x{display:flex;justify-content:space-between;align-items:center;font-size:.875rem;min-height:28px}
+i.st{display:inline-block;width:8px;height:8px;border-radius:50%;background:#8C948D;margin-right:6px;flex:none}
+i.st.running{background:#6BEA2A;box-shadow:0 0 0 3px rgba(107,234,42,.2)} i.st.worked{background:#46D10B} i.st.worse{background:#FF8A80} i.st.nochange,i.st.unclear{background:#8C948D}
+.sysmid{padding:16px}
+.sx-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+.sx-h h2{font:700 .75rem/1.4 var(--body);letter-spacing:.07em;text-transform:uppercase;margin:0}
+.hs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hs-map{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
+.hs-map .lmap{width:100%;max-width:420px;height:auto}
+.hs-cap{text-align:center;max-width:46ch;margin:0}
+@media (min-width:1100px){.hs{grid-template-columns:1fr minmax(0,1.6fr) 1fr;grid-template-rows:repeat(4,auto)}.hs-map{grid-column:2;grid-row:1/5;border:0;justify-content:center}.hs>.dom:nth-child(-n+4){grid-column:1}.hs>.dom:nth-child(n+6){grid-column:3}}
+.dom{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-top:1px dashed var(--line);color:inherit;text-decoration:none;border-radius:0}
+.dom:hover{background:var(--go-soft)}
+.dl{font:700 .75rem/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase}
+.dv b{font:600 1.75rem/1.1 var(--display);letter-spacing:-.02em}
+.dv small{font-size:.75rem;color:var(--ink3);margin-left:2px}
+.dw{font-size:.8125rem;font-weight:600;color:var(--go-ink)}
+.dom.na .dl{color:var(--ink3)}
+.dm{font-size:.75rem;color:var(--ink2)}
+.lmap .lk{fill:none;stroke-linecap:round}
+.lmap .lk.clr{stroke:var(--go)} .lmap .lk.erl{stroke:var(--go);opacity:.45;stroke-dasharray:4 4}
+.lmap .nd circle{fill:var(--surface);stroke:var(--edge);stroke-width:1.5}
+.lmap .nd.on circle{fill:var(--go);stroke:none}
+.lmap .nd.key circle{fill:var(--go);stroke:var(--go-soft);stroke-width:6}
+.lmap .nd text{font:500 12px var(--body);fill:var(--ink3)}
+.lmap .nd.on text{fill:var(--ink);font-weight:600}
+.sysright{display:flex;flex-direction:column;gap:16px}
+.sx{padding:16px}
+.sx2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:520px){.sx2{grid-template-columns:1fr}}
+.big2{font:600 1.75rem/1 var(--display);display:block;margin-bottom:6px}
+.big2 small{font-size:.75rem;color:var(--ink3)}
+.sx .spk{width:100%;height:56px}
+.sx .spk polyline{stroke:var(--go)}
+.rhythm{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:132px}
+.rcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+.rbars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.rbars i{width:8px;border-radius:2px 2px 0 0;min-height:2px}
+.rbars i.e,.rleg i.e{background:var(--go)} .rbars i.m,.rleg i.m{background:var(--ink)} .rbars i.s,.rleg i.s{background:var(--edge)}
+.rcol span{font-size:.75rem;color:var(--ink3)}
+.rleg{display:flex;gap:6px;align-items:center;margin:8px 0 0}
+.rleg i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-left:8px}
+.rleg i:first-child{margin-left:0}
+.kv3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.kv3 b{font:600 1.125rem/1.2 var(--display);display:block}
+.sbars2{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:72px}
+.sbars2>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.sbars2 i{width:12px;background:var(--ink);border-radius:2px;min-height:2px}
+.sbars2 i.lo{background:var(--edge)}
+.sbars2 span{font-size:.75rem;color:var(--ink3)}
+.radar{width:100%;max-width:240px;height:auto;display:block;margin:0 auto}
+.radar .rg0{fill:none;stroke:var(--line)} .radar .rg1{fill:color-mix(in srgb,var(--go) 30%,transparent);stroke:var(--go);stroke-width:1.5}
+.radar text{font:500 12px var(--body);fill:var(--ink2)}
+.lklist{display:flex;flex-direction:column}
+.lkr{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.lkr:first-child{border-top:0}
+.xt{width:100%;border-collapse:collapse;font-size:.8125rem}
+.xt th{text-align:left;font:700 .75rem/1.3 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);padding:6px 6px 6px 0;border-bottom:1px solid var(--line)}
+.xt td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.xt td .tiny{display:block;color:var(--ink3)}
+/* experiment card (Week) */
+.exp{padding:16px;display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.exp .et{font:600 1.125rem/1.3 var(--display)}
+.exp.worked{background:var(--go-soft)}
+.ebar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;margin:4px 0}
+.ebar i{display:block;height:100%;background:var(--go)}
+@media (min-width:1100px){.sysgrid{grid-template-columns:250px minmax(0,1.45fr) minmax(0,1fr)}
+  .hs{grid-template-columns:150px minmax(0,1fr) 150px}
+  .hs>.dom:nth-child(1){grid-area:1/1}.hs>.dom:nth-child(2){grid-area:2/1}.hs>.dom:nth-child(3){grid-area:3/1}.hs>.dom:nth-child(4){grid-area:4/1}
+  .hs>.dom:nth-child(6){grid-area:1/3}.hs>.dom:nth-child(7){grid-area:2/3}.hs>.dom:nth-child(8){grid-area:3/3}.hs>.dom:nth-child(9){grid-area:4/3}
+  .hs-map .lmap{max-width:none;min-width:300px}}
+.lmap .nd text{font-size:13px}
+@media (min-width:1100px){.hs{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none}
+  .hs>.dom:nth-child(n){grid-area:auto}
+  .hs-map{grid-column:1/-1;grid-row:1;order:-1;border:0;border-bottom:1px dashed var(--line)}
+  .hs-map .lmap{min-width:0;max-width:440px}}
+.calc>span{display:flex;flex-direction:column;gap:2px}
+@media (min-width:1100px){.hs-map .lmap{max-width:340px}}
+.sx-h .tiny{white-space:nowrap}
 </style>
 <a class="skip" href="#view">Skip to content</a>
 <nav class="rail" aria-label="Sections">
   <div class="brand"><i></i>Peak System</div>
   <a class="tab" href="#today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/></svg>Today</a>
   <a class="tab" href="#week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>Week</a>
-  <a class="tab" href="#character"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>You</a>
+  <a class="tab" href="#system"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.6 7.2l3.4 3.2M17.4 7.2L14 10.4M6.6 16.8l3.4-3.2M17.4 16.8L14 13.6"/></svg>System</a>
   <a class="tab" href="#protocol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H18v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3"/></svg>Know</a>
   <p class="sync tiny" id="sync"></p>
 </nav>
@@ -1456,7 +1615,7 @@ const LIFE = [
 ];
 const AREA = Object.fromEntries(LIFE.map(a => [a.id, a]));
 const GROUPS = [["Body", ["sleep", "train", "fuel", "looks"]], ["Mind", ["focus", "mood", "limits"]], ["Life", ["people"]]];
-const youNav = cur => `<nav class="seg" aria-label="You"><a href="#character"${cur === "character" ? ' aria-current="page"' : ""}>Him</a><a href="#areas"${cur === "areas" ? ' aria-current="page"' : ""}>Areas</a></nav>`;
+const youNav = cur => sysNav(cur);
 const knowNav = cur => `<div class="knav"><nav class="seg" aria-label="Know">${[["protocol", "Protocol"], ["verdicts", "Claims"], ["care", "Care"]].map(([h, t]) => `<a href="#${h}"${cur === h ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>${cur === "care" ? "" : `<a class="sosmini" href="tel:131114" aria-label="Call Lifeline, 13 11 14">Lifeline 13 11 14</a>`}</div>`;
 const HAB_AREA = {sleep: "sleep", phone: "sleep", lift: "train", move: "train", eat: "fuel", food: "fuel", creatine: "fuel", caffeine: "focus", limit: "limits", protect: "looks"};
 const SLOTS = [["squat", "Squat", ["Back squat", "Leg press", "Goblet squat"]], ["hinge", "Hinge", ["Romanian deadlift", "Deadlift", "Hip thrust"]],
@@ -1472,6 +1631,7 @@ function normalize(s) {
   for (const k of ["goals", "plans", "log", "w", "waist", "sleep", "lifts", "ex", "done", "moved", "dismiss", "week"]) o[k] = obj(s[k]);
   o.xf = Array.isArray(s.xf) ? s.xf.filter(x => FIELDS[x]) : [];
   o.once = Array.isArray(s.once) ? s.once : [];
+  o.exps = Array.isArray(s.exps) ? s.exps.filter(x => x && ["cafnoon", "phoneout", "earlybed", "morninglight", "weekdaydry", "inperson"].includes(x.id) && typeof x.start === "string") : [];
   o.char = normChar(s.char);
   if (o.goals.mood === "people") { o.goals.people = o.goals.people || "people"; delete o.goals.mood; if (o.areas && o.areas.includes("mood") && !o.areas.includes("people") && o.areas.length < 3) o.areas = o.areas.concat("people"); }
   if (!TIME.test(o.profile.wake || "")) o.profile.wake = "07:00";
@@ -1873,7 +2033,7 @@ function dayPlan(n, k) {
   if (trainDay) at(tm, "train", "Train", "train", "Squat, hinge, push, pull, press. Stop 1 to 2 reps short of failure.", "Progressive overload: add a rep or a little weight each session, about 10 hard sets per muscle a week.");
   if (on("focus") || ((state.week || {})[key(monday(fromKey(k)))] || {}).pri) at(morningTrain ? tm + 120 : wm + 120, "focus", "Focus block", "focus", "90 minutes on one task. Notifications off.", "Fewer interruptions means more deep work. Keep breaks under 10 minutes.");
   at(wm + 330, "lunch", on("fuel") || on("train") ? "Lunch, then a walk" : "Walk after lunch", "fuel", on("fuel") || on("train") ? `About ${n.meal} g of protein, then walk 10 minutes.` : "10 minutes outside after you eat.", "A walk after eating lowers the blood-sugar rise.");
-  at(AD.short ? wm + 300 : n.coffee.min, "caf", "Last caffeine", "focus", "Last coffee or energy drink of the day.", "Caffeine lingers for hours. Stopping 9 hours before bed protects your sleep.");
+  at(AD.cafNoon ? wm + 300 : n.coffee.min, "caf", "Last caffeine", "focus", "Last coffee or energy drink of the day.", "Caffeine lingers for hours. Stopping 9 hours before bed protects your sleep.");
   at(wm + 480, "dip", "Afternoon dip", "focus", trainDay ? "A short walk outside, not more coffee." : "A 10-minute nap or a walk. Aim for 7,000 steps.", "Energy dips after lunch for most people. Light and movement help more than caffeine this late.");
   if (on("people")) at(wm + 600, "social", "Reach out to one person", "people", "Message, call or see a friend.", "Regular contact with people is one of the strongest predictors of mood.");
   if (on("limits")) at(wm + 660, "drinks", "Set your drink limit", "limits", dow === 5 || dow === 6 ? "4 drinks at most tonight, water between each." : "If you drink tonight: 4 at most, water between each.", "Choosing the number before you start works better than deciding after the third drink.");
@@ -2234,6 +2394,7 @@ function curStep(R, k, n) {
     ${x.adj ? `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(x.adj)}</p>` : ""}
     ${(r => r ? `<p class="rulel"><span class="rmk" aria-hidden="true"></span>${r.wont ? "He won\u2019t" : "His rule"}: ${esc(r.wont ? r.t.replace(/^No /, "").replace(/^./, c => c.toLowerCase()) : r.t)}${r.h && r.h.n && !r.h.wk ? ` <span class="rk">kept ${r.h.c} of ${r.h.n} days</span>` : ""}</p>` : "")(ruleFor(x.id, k))}
     ${x.id === "train" ? tgtList(k, 1) : ""}
+    ${k === key(new Date()) && L(k).energy === undefined && R.pos < 300 ? `<div class="feel" role="group" aria-label="How do you feel this morning?"><span class="small">How do you feel?</span><div class="feelc">${[[1, "Drained"], [2, "Low"], [3, "OK"], [4, "Good"], [5, "Sharp"]].map(([v, t]) => `<button class="fc2" data-act="energy" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="d">${x.id === "train" ? "Done, as planned" : "Done"}</button><button class="btn quiet" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="s">${x.id === "train" ? "Rest today" : "Skip"}</button></div>
     <details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details></div>`;
 }
@@ -2242,8 +2403,9 @@ function vRun(n, today) {
   const k = runKey(), R = dayRun(n, k), wm = R.p.wm, rel = m => (m - wm + 1440) % 1440;
   const evening = R.pos >= rel(R.p.bedM - 180) || !R.hero, pr = R.dueN ? R.doneDue / R.dueN : 0, first = R.items[0];
   let h = `<div class="head dayhead" data-key="head"><div><h1>${esc(nice(k, {weekday: "long", day: "numeric", month: "long"}))}</h1>
-    <p class="sub">Week ${weekNo()} · ${R.p.trainDay ? "Training day" : "Rest day"}${R.dueN - R.doneDue > 0 ? ` · ${R.dueN - R.doneDue} still due` : R.dueN ? " · on track" : ""}</p></div>
+    <p class="sub">Week ${weekNo()} · ${R.p.trainDay ? "Training day" : "Rest day"}${(c => c.mode ? ` <button class="mode ${MODES[c.mode].c}" data-act="modewhy" aria-expanded="${!!ui.modeWhy}">${MODES[c.mode].t}</button>` : "")(capacity(k))}${R.dueN - R.doneDue > 0 ? ` · ${R.dueN - R.doneDue} still due` : R.dueN ? " · on track" : ""}</p></div>
     <div class="score" role="img" aria-label="${R.done} of ${R.items.length} steps done">${ring(R.items.length ? R.done / R.items.length : 0, R.done ? "p" : "s", `<b class="num">${R.done}<small>/${R.items.length}</small></b>`, 56)}</div></div>`;
+  if (ui.modeWhy) { const c = capacity(k); if (c.mode) h += `<p class="modewhy" data-key="modewhy">${esc(MODES[c.mode].t)}: ${esc(c.why.length ? c.why.join(", ") : "a normal night and normal energy")}. ${c.mode === "recover" ? "Training and focus are lighter, bed is earlier." : c.mode === "push" ? "Training aims a rep higher and focus gets a second block." : "The plan runs as written."}</p>`; }
   const alert = safety(today).find(x => x.tone === "alert");
   if (alert) h += `<section class="card alertc" role="alert" data-key="alert">${insRow(alert, 0)}</section>`;
   // the timeline: earlier (folded), now (open), next three, later (folded). Rows never move while you tick.
@@ -2264,7 +2426,9 @@ function vRun(n, today) {
   const rv = alert ? {html: "", focus: null} : reviewCard(n);
   const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x => x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== "start" && x.tone !== "pattern" && x.tone !== "win" && !/sets in 7 days$|has stalled at/.test(x.title) && !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)));
   { const i = ins.findIndex(x => x.area && x.area !== "train" && x.pri <= 3); if (i > 0) ins.unshift(ins.splice(i, 1)[0]); }
-  h += adjCard(R.p.adapt, k, n, ins.length ? insRow(ins[0], 0) : "");
+  const KS = linkStats(k).keystone, KTIP = {sleep: "Protect tonight's bedtime above everything else.", bed: "Be in bed on time tonight; it matters most for you.", dry: "An alcohol-free night pays off tomorrow for you.", caf: "Keep caffeine before the cut-off; your sleep depends on it.", phone: "Phone down on time tonight; it moves your sleep.", train: "Get the session in; your mood follows it.", out: "Get daylight early; your energy follows it.", people: "See or call someone today; your mood follows it.", calm: "Wind down properly tonight; stress costs you sleep.", protein: "Hit protein today; your energy follows it."};
+  const AD2 = KS ? Object.assign({}, R.p.adapt, {notes: [{area: LEVERS[KS.lv].area, t: `Your keystone: ${LEVERS[KS.lv].t.toLowerCase()}`, why: `${KTIP[KS.lv]} In your days it goes with better ${KS.links.map(x => OUTCOMES[x.oc].t).join(" and ")} (${KS.links.map(linkTxt).join("; ")}). See System for the full map.`}].concat(R.p.adapt.notes)}) : R.p.adapt;
+  h += adjCard(AD2, k, n, ins.length ? insRow(ins[0], 0) : "");
   if (rv.html) h += `<a class="card prow rvlink" href="#week" data-key="review">${icon("week", "ic sm")}<span><b>Review your week</b><span class="small muted">Five minutes. It sets up next week.</span></span>${icon("arrow", "ic xs")}</a>`;
   if (!evening) h += close;
   return h;
@@ -2292,6 +2456,113 @@ function adjCard(AD, k, n, lead) {
     ${AD.props.map(pp => `<div class="prop"><b>${esc(pp.t)}</b><span class="small muted">${esc(pp.why)}</span><div class="row"><button class="btn sm" data-act="prop" data-id="${pp.id}" data-from="${pp.from}" data-to="${pp.to}">Move it</button><button class="btn ghost sm" data-act="propno" data-id="${pp.id}" data-k="${k}">Keep it</button></div></div>`).join("")}
     ${rows.slice(0, 3).map(row).join("")}${rows.length > 3 ? `<details class="moreins"><summary>${rows.length - 3} more</summary>${rows.slice(3).map(row).join("")}</details>` : ""}</div></section>`;
 }
+/* ---------- how you work: links between habits and outcomes, from his own days ----------
+   Each link compares an outcome on "good lever" days with "other" days, inside weekdays and inside
+   weekends separately (so weekend effects do not masquerade as links). A link needs >= 5 days on each
+   side and a t-like score >= 2 to show ("early sign"), >= 3 to count as "clear". Links never claim cause. */
+const LEVERS = {
+  sleep: {t: "7+ hours of sleep", area: "sleep", node: "Sleep"},
+  bed: {t: "In bed on time", area: "sleep", node: "Sleep"},
+  dry: {t: "No drinks the night before", area: "limits", node: "Alcohol"},
+  caf: {t: "No late caffeine", area: "focus", node: "Caffeine"},
+  phone: {t: "Phone down on time", area: "sleep", node: "Phone"},
+  train: {t: "Training", area: "train", node: "Training"},
+  out: {t: "Daylight", area: "focus", node: "Daylight"},
+  people: {t: "Time with people", area: "people", node: "People"},
+  calm: {t: "Low stress the day before", area: "mood", node: "Stress"},
+  protein: {t: "Protein target hit", area: "fuel", node: "Food"}
+};
+const OUTCOMES = {energy: {t: "energy", node: "Energy", fmt: v => v.toFixed(1) + " of 5"}, mood: {t: "mood", node: "Mood", fmt: v => v.toFixed(1) + " of 5"}, sleepH: {t: "sleep", node: "Sleep", fmt: v => hm(v)}};
+const pk1 = d => key(addDays(fromKey(d), -1));
+const nk1 = d => key(addDays(fromKey(d), 1));
+// lever value for day d: true (good), false (other), null (unknown)
+const LV = {
+  sleep: d => slept(d) ? slept(d) >= 7 : null,
+  bed: d => { const s = state.sleep[d]; return s && TIME.test(s.b || "") ? Math.abs(dMin(s.b, state.profile.bed)) <= 30 : null; },
+  dry: d => { const v = L(pk1(d)).drinks; return v === undefined ? null : v === 0 ? true : v >= 3 ? false : null; },
+  caf: d => { const v = L(pk1(d)).caf; return v === undefined ? null : v !== 2; },
+  phone: d => { const v = L(pk1(d)).phone; return v === undefined ? null : v === 1; },
+  train: d => { const v = L(d).train; return v === undefined ? (state.lifts[d] ? true : null) : v !== "rest"; },
+  out: d => { const v = L(d).out; return v === undefined ? null : v >= 1; },
+  people: d => { const v = L(d).social; return v === undefined ? null : v >= 1; },
+  calm: d => { const v = L(pk1(d)).stress; return v === undefined ? null : v === 1 ? true : v === 3 ? false : null; },
+  protein: d => { const v = L(d).protein; return v === undefined ? null : v === 2 ? true : v === 0 ? false : null; }
+};
+const OV = {energy: d => L(d).energy ?? null, mood: d => L(d).mood ?? null, sleepH: d => slept(d) || null};
+// which outcome each lever may plausibly touch (same day, or that night's sleep for evening levers)
+const PAIRS = [["sleep", "energy"], ["sleep", "mood"], ["bed", "energy"], ["dry", "energy"], ["dry", "sleepH"], ["dry", "mood"], ["caf", "sleepH"], ["phone", "sleepH"],
+  ["train", "mood"], ["train", "energy"], ["out", "energy"], ["out", "mood"], ["people", "mood"], ["calm", "sleepH"], ["protein", "energy"]];
+const LINK_CACHE = {};
+function linkStats(e, nd = 56) {
+  const ck = e + "|" + state.updated; if (LINK_CACHE[ck]) return LINK_CACHE[ck];
+  const ds = days(e, nd).filter(d => d >= state.started), out = [];
+  for (const [lv, oc] of PAIRS) {
+    const strata = {wd: [[], []], we: [[], []]};
+    for (const d of ds) { const x = LV[lv](d), y = OV[oc](d); if (x === null || y === null) continue; const w = [0, 6].includes(fromKey(d).getDay()) ? "we" : "wd"; strata[w][x ? 0 : 1].push(y); }
+    let num = 0, wsum = 0, varsum = 0, nA = 0, nB = 0, mA = 0, mB = 0;
+    for (const [a, b] of Object.values(strata)) {
+      if (a.length < 3 || b.length < 3) continue;
+      const ma = avg(a), mb = avg(b), va = a.reduce((s, v) => s + (v - ma) ** 2, 0) / (a.length - 1), vb = b.reduce((s, v) => s + (v - mb) ** 2, 0) / (b.length - 1), w = a.length * b.length / (a.length + b.length);
+      num += w * (ma - mb); wsum += w; varsum += w * w * (va / a.length + vb / b.length); nA += a.length; nB += b.length; mA += ma * a.length; mB += mb * b.length;
+    }
+    if (nA < 5 || nB < 5 || !wsum) continue;
+    const diff = num / wsum, se = Math.sqrt(varsum) / wsum, t = se > 0 ? diff / se : (diff > 0 ? 9 : 0);
+    out.push({lv, oc, diff, t, nA, nB, a: mA / nA, b: mB / nB});
+  }
+  const shown = out.filter(x => x.diff > 0 && x.t >= 2).sort((p, q) => q.t - p.t);
+  const by = {}; for (const x of shown) { by[x.lv] = by[x.lv] || {lv: x.lv, score: 0, links: []}; by[x.lv].score += Math.min(x.t, 5); by[x.lv].links.push(x); }
+  const ranked = Object.values(by).sort((p, q) => q.score - p.score), key1 = ranked.find(r => r.links.some(x => x.t >= 3)) || null;
+  const daysIn = ds.filter(d => L(d).energy !== undefined || L(d).mood !== undefined).length;
+  return (LINK_CACHE[ck] = {all: out, shown, ranked, keystone: key1, daysIn});
+}
+const linkTxt = x => { const o = OUTCOMES[x.oc]; return x.oc === "sleepH" ? `${hm(x.a)} of sleep vs ${hm(x.b)}` : `${o.t} ${x.a.toFixed(1)} vs ${x.b.toFixed(1)} of 5`; };
+const linkStrength = x => x.t >= 3 ? "clear" : "early sign";
+// the map: nodes on a ring, edges for links that show; thicker = stronger
+function linkMap(L0, opts = {}) {
+  const nodes = ["Sleep", "Energy", "Mood", "Training", "Food", "Daylight", "People", "Caffeine", "Alcohol", "Phone", "Stress"], W = 300, H = 270, cx = W / 2, cy = H / 2 + 2, R = 100, pos = {};
+  nodes.forEach((nm, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length; pos[nm] = [cx + R * Math.cos(a) * 1.15, cy + R * Math.sin(a)]; });
+  const used = new Set(); for (const x of L0.shown) { used.add(LEVERS[x.lv].node); used.add(OUTCOMES[x.oc].node); }
+  const kn = L0.keystone ? LEVERS[L0.keystone.lv].node : null;
+  const edges = L0.shown.map(x => { const [x1, y1] = pos[LEVERS[x.lv].node], [x2, y2] = pos[OUTCOMES[x.oc].node]; if (x1 === x2 && y1 === y2) return ""; const mx = (x1 + x2) / 2 + (cy - (y1 + y2) / 2) * .25, my = (y1 + y2) / 2 + ((x1 + x2) / 2 - cx) * .25 * -1;
+    return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" class="lk ${x.t >= 3 ? "clr" : "erl"}" stroke-width="${(1 + Math.min(x.t, 5) * .7).toFixed(1)}"/>`; }).join("");
+  const nd = nodes.map(nm => { const [x, y] = pos[nm], on = used.has(nm); return `<g class="nd${on ? " on" : ""}${nm === kn ? " key" : ""}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${nm === kn ? 9 : on ? 6 : 4}"/><text x="${x.toFixed(1)}" y="${(y + (y < cy ? -14 : 22)).toFixed(1)}" text-anchor="middle">${nm}</text></g>`; }).join("");
+  return `<svg class="lmap" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L0.shown.length ? `Links found in your data: ${L0.shown.map(x => LEVERS[x.lv].t + " with " + OUTCOMES[x.oc].t).join("; ")}` : "No links found yet"}">${edges}${nd}</svg>`;
+}
+if (/harness/.test(location.pathname)) window.__links = () => linkStats(key(new Date()));
+/* ---------- capacity: how much today can take (Recover / Steady / Push) ---------- */
+const CAP_CACHE = {};
+const MODES = {recover: {t: "Recover day", c: "l"}, steady: {t: "Steady day", c: "s"}, push: {t: "Push day", c: "w"}};
+function capacity(k) {
+  const ck = k + "|" + state.updated; if (CAP_CACHE[ck]) return CAP_CACHE[ck];
+  const l = L(k), lp = L(prevK(k)), why = []; let s = 0, inputs = 0;
+  const sl = slept(k);
+  if (sl) { inputs++; const p = sl >= 7.5 ? 2 : sl >= 7 ? 1 : sl >= 6.5 ? 0 : sl >= 5.5 ? -2 : -3; s += p; if (p !== 0 && p !== 1) why.push(`${hm(sl)} of sleep`); }
+  if (l.energy !== undefined) { inputs++; const p = [0, -2, -1, 0, 1, 2][l.energy] || 0; s += p; if (p) why.push(`energy ${["", "drained", "low", "OK", "good", "sharp"][l.energy]}`); }
+  if ((lp.drinks || 0) >= 5) { s -= 2; why.push(`${lp.drinks} drinks last night`); } else if ((lp.drinks || 0) >= 3) { s -= 1; why.push(`${lp.drinks} drinks last night`); }
+  if (lp.stress === 3) { s -= 1; why.push("high stress yesterday"); }
+  if (l.mood !== undefined && l.mood <= 2) { s -= 1; why.push("mood low"); }
+  const trained = d => { const x = L(d).train; return !!state.lifts[d] || (x !== undefined && x !== "rest"); };
+  if (trained(prevK(k)) && trained(prevK(prevK(k)))) { s -= 1; why.push("two training days in a row"); }
+  const mode = !inputs ? null : s <= -2 ? "recover" : s >= 3 ? "push" : "steady";
+  return (CAP_CACHE[ck] = {mode, score: s, why, inputs});
+}
+// how the mode changes the plan; called at the end of adapt()
+function applyCapacity(A, k, n) {
+  const c = capacity(k); A.cap = c; if (!c.mode || c.mode === "steady") return;
+  const because = c.why.length ? c.why.slice(0, 2).join(", ") : "";
+  if (c.mode === "recover") {
+    A.bed = Math.max(-30, (A.bed || 0) - 30); A.cafNoon = true;
+    A.items.caf = {do: "Last coffee by noon today.", adj: `Recover day (${because}). Caffeine now would cost tonight too.`};
+    A.items.dip = {do: "A 20-minute nap before 3 pm, or a walk outside.", adj: `Recover day (${because}). A short nap repays some of it.`};
+    A.items.train = {do: "Easy session: same weights, 2 sets each, nothing to failure. Or a 30-minute walk.", adj: `Recover day (${because}). Training still helps; grinding does not.`};
+    A.items.focus = {do: "45 minutes on the one thing that matters most.", adj: `Recover day (${because}). One shorter block beats two half-done ones.`};
+    A.notes.unshift({area: "sleep", t: "Recover day: easier training, bed 30 minutes earlier", why: `Because of ${because}. Coffee stops at noon, a nap slot goes in, training and focus get lighter.`});
+  } else {
+    A.items.train = Object.assign({}, A.items.train, {do: "Push day: aim for one more rep than the target on your first lift.", adj: `Push day (${because || "well rested"}). Use it on the lift that matters most.`});
+    A.items.focus = A.items.focus || {do: "Two blocks: 90 minutes now, 60 after lunch.", adj: `Push day (${because || "well rested"}). Spend the good energy on deep work.`};
+    A.notes.unshift({area: "focus", t: "Push day: a little more where it counts", why: `Because of ${because || "a good night and good energy"}. Training aims one rep higher and focus gets a second block.`});
+  }
+}
 /* ---------- personal plan: the day adapts to what you actually do ---------- */
 const med = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const r15 = m => Math.round(m / 15) * 15;
@@ -2313,21 +2584,15 @@ function adapt(k, n) {
   // 2. weekend lie-ins: cap them at an hour
   if (dow === 6 || dow === 0) { const w = days(pk, 21).filter(x => [0, 6].includes(fromKey(x).getDay())).map(x => state.sleep[x]).filter(s => s && TIME.test(s.w || "")).map(s => dMin(s.w, p.wake));
     if (w.length >= 2 && med(w) > 90) { A.wake = 60; note("sleep", `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)} at the latest`, `Your weekend wake-ups have been about ${fmtTime((toMin(p.wake) + r15(med(w))) % 1440)}. Sleeping in 2 hours shifts your body clock like a time-zone change; an hour is the compromise.`); A.items.wake = {do: `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)}, even after a late night.`}; } }
-  // 3. last night was short
-  const sl = slept(k);
-  if (sl && sl < 6.5) { A.short = sl; A.bed = Math.max(-30, A.bed - 30);
-    A.items.caf = {do: "Last coffee by noon today.", adj: `Only ${hm(sl)} of sleep. Caffeine now would cost tonight too.`};
-    A.items.dip = {do: "A 20-minute nap before 3 pm, or a walk outside.", adj: `Only ${hm(sl)} of sleep. A short nap repays some of it.`};
-    A.items.train = {do: "Same weights, one set fewer. Skip anything to failure.", adj: `Only ${hm(sl)} of sleep. Lifting still helps; pushing to failure does not.`};
-    note("sleep", `Short night: ${hm(sl)}`, "Coffee cut-off moves to noon, a nap slot goes in, training drops a set and bed comes 30 minutes earlier."); }
+  // 3. last night, energy, drinks and stress set the day's capacity (applied at the end)
   // 4. drinking: the same weekday keeps going over
   const dd = [7, 14, 21].map(i => L(key(addDays(fromKey(k), -i))).drinks).filter(v => v !== undefined);
   if (dd.length >= 2 && med(dd) >= 5) { const lim = Math.max(4, Math.round(med(dd)) - 2);
     A.add.push({id: "drinks", label: "Set your drink limit", area: "limits", off: 660, do: `${lim} drinks at most tonight, water between each.`, why: "Choosing the number before you start works better than deciding after the third drink.", adj: `Your ${DNL[dow]}s have averaged ${Math.round(med(dd))} drinks.`});
     note("limits", `Drink limit tonight: ${lim}`, `Your last ${dd.length} ${DNL[dow]}s averaged ${Math.round(med(dd))} drinks. ${lim} is a step down you can hold.`); }
   if ((lp.drinks || 0) >= 5) { A.add.push({id: "recover", label: "Recover", area: "limits", off: 20, do: "A big glass of water, protein at breakfast, then a walk.", why: "Heavy drinking cuts deep sleep, so today runs on less.", adj: `${lp.drinks} drinks last night.`});
-    A.items.train = Object.assign(A.items.train || {}, {do: "Keep the weights, stop 3 reps short of failure.", adj: `${lp.drinks} drinks last night. Train, but leave more in the tank.`});
-    note("limits", "Recovery day", `${lp.drinks} drinks last night: water and a walk go in, training eases off.`); }
+    if (capacity(k).mode !== "recover") A.items.train = Object.assign(A.items.train || {}, {do: "Keep the weights, stop 3 reps short of failure.", adj: `${lp.drinks} drinks last night. Train, but leave more in the tank.`});
+    if (capacity(k).mode !== "recover") note("limits", "Recovery day", `${lp.drinks} drinks last night: water and a walk go in, training eases off.`); }
   // 5. protein keeps falling short
   const pr = series(k, 7, "protein"), hit = pr.filter(v => v === 2).length;
   if (pr.length >= 4 && hit <= pr.length / 2) { A.items.breakfast = {do: `${n.meal} g of protein: 3 eggs, or 200 g Greek yoghurt with milk.`, adj: `Protein hit on ${hit} of your last ${pr.length} days. Breakfast is the easiest meal to fix.`}; }
@@ -2346,6 +2611,8 @@ function adapt(k, n) {
     const miss = past.filter(x => stepState(x, "train") === "s").length, pid = "mv" + d;
     if (past.length === 3 && miss >= 2 && !(dis[pid] && (fromKey(k) - fromKey(dis[pid])) / 864e5 < 14)) { let t = null; for (let j = 1; j < 7 && t === null; j++) { const c = (d + j) % 7; if (!state.char.trainDays.includes(c)) t = c; }
       if (t !== null) A.props.push({id: pid, from: d, to: t, t: `Move ${DNL[d]} training to ${DNL[t]}?`, why: `You missed ${miss} of the last 3 ${DNL[d]} sessions.`}); } }
+  applyExp(A, k, n);
+  applyCapacity(A, k, n);
   return A;
 }
 /* ---------- Week: the scorecard, next week's plan (prefilled), the review ---------- */
@@ -2388,12 +2655,170 @@ function vWeek() {
   h += `<section class="sec" data-key="plan"><header><h2>Your plan</h2>${W.ok ? `<span class="pill ok">Set</span>` : ""}</header><div class="card list">
     ${planRows.map(([ic, t, v, href]) => href === "money" ? `<div class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span><button class="btn ghost sm" data-act="money" aria-pressed="${!!state.money}">${state.money ? "Turn off" : "Add"}</button></div>` : `<a href="${href}" class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span>${icon("arrow", "ic xs")}</a>`).join("")}
     ${!ui.priEdit ? `<button class="prow pbtn" data-act="priedit">${icon("focus", "ic sm")}<span><b>One priority</b><span class="small muted">${W.pri ? esc(W.pri) : "Not set"}</span></span>${icon("arrow", "ic xs")}</button>` : `<form class="prow pri" data-form="pri"><span class="pi">${icon("focus", "ic sm")}</span><label for="pri"><b>One priority</b><span class="small muted">Your focus blocks go to it</span></label><input class="inp" id="pri" name="pri" maxlength="60" placeholder="e.g. finish the assignment" value="${esc(W.pri || "")}"><button class="btn ghost sm" type="submit">Save</button></form>`}
+    ${calRow()}
     ${W.ok ? "" : `<div class="row pad"><button class="btn sm" data-act="weekok" data-k="${mk}">Looks right</button></div>`}</div></section>`;
+  h += expCard(k);
   const rv = reviewCard(n);
   h += rv.html ? `<div data-key="review">${rv.html}</div>` : `<p class="tiny" data-key="rvnext">Your next review opens on Sunday.</p>`;
   const done = (state.once || []).length;
   h += `<a class="card prow" href="#care" data-key="once">${icon("plus", "ic sm")}<span><b>One-off checks</b><span class="small muted">${done} of ${ONCE.length} done</span></span>${icon("arrow", "ic xs")}</a>`;
   return h;
+}
+/* ---------- experiments: one 7-day change at a time, judged against your own previous two weeks ---------- */
+const EXPS = [
+  {id: "cafnoon", t: "Last coffee by noon", hyp: "Earlier caffeine means more sleep", metric: "sleepH", target: 1 / 3, lever: "caf", rule: {t: "No caffeine after noon.", m: "caf", kind: "wont"}, step: {id: "caf", m: 300, do: "Last coffee or energy drink now. Experiment: nothing after noon."}},
+  {id: "phoneout", t: "Phone charges outside the bedroom", hyp: "No phone in bed means more sleep", metric: "sleepH", target: 1 / 3, lever: "phone", rule: {t: "No phone in the bedroom.", m: "phone", kind: "wont"}, step: {id: "phone", do: "Experiment: phone goes on the charger outside the bedroom."}},
+  {id: "earlybed", t: "In bed 30 minutes earlier", hyp: "More sleep lifts next-day energy", metric: "energy", target: .5, lever: "sleep", rule: {t: "In bed 30 minutes earlier.", m: "bed", kind: "rules"}, bed: -30},
+  {id: "morninglight", t: "15 minutes outside before 9", hyp: "Morning daylight lifts energy", metric: "energy", target: .5, lever: "out", rule: {t: "Daylight before 9 every day.", m: "out", kind: "rules"}, step: {id: "out", do: "Experiment: 15 minutes outside before 9."}},
+  {id: "weekdaydry", t: "No alcohol Monday to Thursday", hyp: "Dry weeknights lift next-day energy", metric: "energy", target: .5, lever: "dry", rule: {t: "No drinks Monday to Thursday.", m: "dry", kind: "wont"}, dry: [1, 2, 3, 4]},
+  {id: "inperson", t: "See someone in person 3 times", hyp: "Time with people lifts mood", metric: "mood", target: .5, lever: "people", rule: {t: "See a friend in person three times a week.", m: "social", kind: "rules"}, add: {id: "social", label: "See someone in person", area: "people", off: 600, do: "Experiment: plan a meal, a session or a walk with someone.", why: "Part of this week's experiment."}}
+];
+const EXP = Object.fromEntries(EXPS.map(x => [x.id, x]));
+const expEnd = x => key(addDays(fromKey(x.start), 7));
+function expOn(k) { return (state.exps || []).find(x => !x.stopped && k >= x.start && k < expEnd(x)) || null; }
+function expActive() { return expOn(runKey()); }
+// how a running experiment changes the plan for day k (called from adapt; past days keep their own range)
+function applyExp(A, k, n) {
+  const x = expOn(k); if (!x) return; const e = EXP[x.id]; if (!e) return;
+  const tag = `Experiment, day ${Math.round((fromKey(k) - fromKey(x.start)) / 864e5) + 1} of 7: ${e.t.toLowerCase()}.`;
+  if (e.bed) A.bed = (A.bed || 0) + e.bed;
+  if (e.step) A.items[e.step.id] = Object.assign({}, A.items[e.step.id], {do: e.step.do, adj: tag});
+  if (e.step && e.step.id === "caf") A.cafNoon = true;
+  if (e.dry && e.dry.includes(fromKey(k).getDay())) A.add.push({id: "drinks", label: "No drinks tonight", area: "limits", off: 660, do: "Experiment: alcohol-free tonight.", why: "Part of this week's experiment.", adj: tag});
+  if (e.add) A.add.push(Object.assign({}, e.add, {adj: tag}));
+  A.notes.unshift({area: e.lever === "people" ? "people" : e.lever === "dry" ? "limits" : "sleep", t: `Experiment: ${e.t}`, why: `${e.hyp}? Day ${Math.round((fromKey(k) - fromKey(x.start)) / 864e5) + 1} of 7. The result compares with your previous two weeks.`});
+}
+// result: mean outcome in the 7 days vs the 14 days before; needs >= 4 and >= 5 readings
+function expResult(x) {
+  const e = EXP[x.id], f = OV[e.metric], during = [], base = [];
+  for (let i = 0; i < 7; i++) { const d = key(addDays(fromKey(x.start), i)); if (d > runKey()) break; const v = f(d); if (v !== null) during.push(v); }
+  for (let i = 1; i <= 14; i++) { const v = f(key(addDays(fromKey(x.start), -i))); if (v !== null) base.push(v); }
+  const done = runKey() >= expEnd(x) || x.stopped;
+  if (during.length < 4 || base.length < 5) return {status: done ? "unclear" : "running", during, base, diff: null};
+  const diff = avg(during) - avg(base), status = !done ? "running" : diff >= e.target ? "worked" : diff <= -e.target ? "worse" : "nochange";
+  return {status, during, base, diff};
+}
+const EXP_STATUS = {running: "Running", worked: "Worked for you", nochange: "No clear change", worse: "Worse", unclear: "Not enough data"};
+const expDiffTxt = (e, d) => d === null ? "not enough data yet" : e.metric === "sleepH" ? `${d >= 0 ? "+" : "−"}${Math.round(Math.abs(d) * 60)} min sleep` : `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} ${e.metric}`;
+// the suggestion: aimed at the keystone if there is one, else at the weakest outcome
+function expSuggest() {
+  const done = new Set((state.exps || []).map(x => x.id)), L0 = linkStats(runKey());
+  const byLever = {sleep: "earlybed", bed: "earlybed", caf: "cafnoon", phone: "phoneout", out: "morninglight", dry: "weekdaydry", people: "inperson"};
+  const pick = L0.keystone && byLever[L0.keystone.lv];
+  if (pick && !done.has(pick)) return {e: EXP[pick], why: `Your data links ${LEVERS[L0.keystone.lv].t.toLowerCase()} with ${L0.keystone.links.map(x => OUTCOMES[x.oc].t).join(" and ")}. Test it on purpose.`};
+  const sl = series(runKey(), 14, "energy"), order = avg(sl) && avg(sl) < 3.2 ? ["earlybed", "morninglight", "cafnoon", "weekdaydry", "phoneout", "inperson"] : ["cafnoon", "phoneout", "morninglight", "inperson", "earlybed", "weekdaydry"];
+  const id = order.find(i => !done.has(i)); return id ? {e: EXP[id], why: EXP[id].hyp + "? One week tells you whether it holds for you."} : null;
+}
+function expCard(k) {
+  const x = (state.exps || []).slice().reverse().find(y => !y.closed), s = !x && expSuggest();
+  if (x) { const e = EXP[x.id], r = expResult(x), day = Math.min(7, Math.round((fromKey(runKey()) - fromKey(x.start)) / 864e5) + 1);
+    if (r.status === "running") return `<div class="card exp" data-key="exp"><span class="eyebrow">Experiment · day ${day} of 7</span><b class="et">${esc(e.t)}</b><span class="small muted">${esc(e.hyp)}. Measured by your ${e.metric === "sleepH" ? "sleep" : e.metric}.</span><div class="ebar"><i style="width:${Math.round(day / 7 * 100)}%"></i></div><div class="row"><button class="btn ghost sm" data-act="expstop">Stop early</button></div></div>`;
+    return `<div class="card exp ${r.status}" data-key="exp"><span class="eyebrow">Experiment result</span><b class="et">${esc(e.t)}: ${esc(EXP_STATUS[r.status])}</b><span class="small muted">${r.diff === null ? "Too few readings to tell. Log energy, mood and sleep for a fair test." : `${esc(expDiffTxt(e, r.diff))} vs your previous two weeks (${r.during.length} days vs ${r.base.length}). One week is a hint, not proof.`}</span>
+      <div class="row">${r.status === "worked" ? `<button class="btn sm" data-act="expkeep">Keep it as a rule</button>` : ""}<button class="btn ghost sm" data-act="expclose">${r.status === "worked" ? "Not now" : "Close"}</button></div></div>`; }
+  if (!s) return "";
+  return `<div class="card exp" data-key="exp"><span class="eyebrow">Try for 7 days</span><b class="et">${esc(s.e.t)}</b><span class="small muted">${esc(s.why)}</span><div class="row"><button class="btn sm" data-act="expstart" data-id="${s.e.id}">Start tomorrow</button><button class="btn ghost sm" data-act="expstart" data-id="${s.e.id}" data-now="1">Start today</button></div></div>`;
+}
+/* ---------- System overview: the whole picture from his own last 7 days ----------
+   Scores are simple, stated rules (shown under "How scores work"), never wearable estimates. */
+const DOMAINS = [
+  {id: "sleep", t: "Sleep", area: "sleep", f: ds => { const h = ds.map(d => slept(d)).filter(Boolean), b = ds.map(d => state.sleep[d]).filter(s => s && TIME.test(s.b || "")).map(s => Math.abs(dMin(s.b, state.profile.bed)) <= 30); if (h.length < 3) return null; return {s: Math.round(Math.min(1, avg(h) / 8) * 60 + (b.length ? b.filter(Boolean).length / b.length : 0) * 40), m: [hm(avg(h)) + " average", `${b.filter(Boolean).length} of ${b.length} nights on time`]}; }},
+  {id: "energy", t: "Energy", area: "focus", f: ds => { const a = ds.map(d => L(d).energy).filter(v => v !== undefined); if (a.length < 3) return null; return {s: Math.round(a.reduce((s, v) => s + (v - 1) / 4, 0) / a.length * 100), m: [`${avg(a).toFixed(1)} of 5 average`, `${a.filter(v => v >= 4).length} good days`]}; }},
+  {id: "mind", t: "Mind", area: "mood", f: ds => { const a = ds.map(d => L(d).mood).filter(v => v !== undefined), st = ds.map(d => L(d).stress).filter(v => v !== undefined); if (a.length < 3) return null; const ms = a.reduce((s, v) => s + (v - 1) / 4, 0) / a.length, ss = st.length ? 1 - st.filter(v => v === 3).length / st.length : 1; return {s: Math.round((ms * .75 + ss * .25) * 100), m: [`Mood ${avg(a).toFixed(1)} of 5`, st.length ? `${st.filter(v => v === 3).length} high-stress days` : "Stress not logged"]}; }},
+  {id: "move", t: "Movement", area: "train", f: ds => { const t = ds.filter(d => state.lifts[d] || (L(d).train && L(d).train !== "rest")).length, logged = ds.filter(d => state.lifts[d] || L(d).train !== undefined).length; if (logged < 3) return null; return {s: Math.round(Math.min(1, t / 3) * 100), m: [`${plural(t, "session")} this week`, "Target 3"]}; }},
+  {id: "food", t: "Nutrition", area: "fuel", f: ds => { const a = ds.map(d => L(d).protein).filter(v => v !== undefined); if (a.length < 3) return null; return {s: Math.round(a.reduce((s, v) => s + v / 2, 0) / a.length * 100), m: [`Protein hit ${a.filter(v => v === 2).length} of ${a.length} days`, `${nums().protein} g a day target`]}; }},
+  {id: "focus", t: "Focus", area: "focus", f: ds => { const b = ds.map(d => L(d).blocks).filter(v => v !== undefined), c = ds.map(d => L(d).caf).filter(v => v !== undefined); if (b.length + c.length < 3) return null; const bs = b.length ? b.filter(v => v >= 1).length / b.length : null, cs = c.length ? c.filter(v => v !== 2).length / c.length : null, parts = [bs, cs].filter(v => v !== null); return {s: Math.round(avg(parts) * 100), m: [b.length ? `Focus blocks ${b.filter(v => v >= 1).length} of ${b.length} days` : "Focus blocks not logged", c.length ? `Caffeine on time ${c.filter(v => v !== 2).length} of ${c.length}` : ""].filter(Boolean)}; }},
+  {id: "people", t: "Connection", area: "people", f: ds => { const a = ds.map(d => L(d).social).filter(v => v !== undefined); if (a.length < 3) return null; return {s: Math.round(Math.min(1, a.filter(v => v >= 1).length / 4) * 100), m: [`${plural(a.filter(v => v >= 1).length, "day")} with people`, `${a.filter(v => v >= 2).length} in person`]}; }},
+  {id: "limits", t: "Limits", area: "limits", f: ds => { const a = ds.map(d => L(d).drinks).filter(v => v !== undefined); if (a.length < 3) return null; const s = sum(a), mx = Math.max(...a); return {s: Math.round(Math.min(1, s <= 10 ? 1 : 10 / s) * (mx <= 4 ? 100 : 100 * 4 / mx)), m: [`${plural(s, "drink")} this week`, `${mx} most in a day`]}; }}
+];
+const SCORE_WORD = s => s >= 80 ? "Strong" : s >= 65 ? "Good" : s >= 50 ? "Fair" : "Low";
+const SYS_CACHE = {};
+function sysScores(e) {
+  const ck = e + "|" + state.updated; if (SYS_CACHE[ck]) return SYS_CACHE[ck];
+  const ds = days(e, 7).filter(d => d >= state.started && d <= runKey()), r = {};
+  for (const D of DOMAINS) r[D.id] = ds.length ? D.f(ds) : null;
+  const vals = Object.values(r).filter(Boolean).map(x => x.s);
+  return (SYS_CACHE[ck] = {d: r, total: vals.length >= 2 ? Math.round(avg(vals)) : null, n: vals.length});
+}
+const weekAgo = (e, w) => key(addDays(fromKey(e), -7 * w));
+function sparkLine(vals, w = 120, h = 28) { const v = vals.map((x, i) => [i, x]).filter(p => p[1] !== null); if (v.length < 2) return ""; const mx = 100, mn = 0, sx = w / (vals.length - 1);
+  return `<svg class="spk" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${v.map(([i, x]) => `${(i * sx).toFixed(1)},${(h - 2 - (x - mn) / (mx - mn) * (h - 4)).toFixed(1)}`).join(" ")}"/></svg>`; }
+function radar(sc) { const ax = DOMAINS.filter(D => sc.d[D.id]), N = ax.length; if (N < 3) return `<p class="small muted">Needs three areas with a week of data.</p>`;
+  const cx = 110, cy = 105, R = 78, pt = (i, f) => [cx + R * f * Math.sin(2 * Math.PI * i / N), cy - R * f * Math.cos(2 * Math.PI * i / N)];
+  const rings = [.25, .5, .75, 1].map(f => `<polygon class="rg0" points="${ax.map((_, i) => pt(i, f).map(v => v.toFixed(1)).join(",")).join(" ")}"/>`).join("");
+  const shape = `<polygon class="rg1" points="${ax.map((D, i) => pt(i, sc.d[D.id].s / 100).map(v => v.toFixed(1)).join(",")).join(" ")}"/>`;
+  const lab = ax.map((D, i) => { const [x, y] = pt(i, 1.22); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle">${D.t}</text>`; }).join("");
+  return `<svg class="radar" viewBox="0 0 220 210" role="img" aria-label="Balance: ${ax.map(D => D.t + " " + sc.d[D.id].s).join(", ")}">${rings}${shape}${lab}</svg>`; }
+function rhythm(e) { const ds = days(e, 7).reverse(), bars = ds.map(d => { const en = L(d).energy, mo = L(d).mood, sl = slept(d); const b = (v, mx, c) => `<i class="${c}" style="height:${v == null ? 0 : Math.round(Math.min(1, v / mx) * 100)}%"></i>`;
+    return `<div class="rcol"><div class="rbars">${b(en, 5, "e")}${b(mo, 5, "m")}${b(sl || null, 9, "s")}</div><span>${nice(d, {weekday: "short"}).slice(0, 2)}</span></div>`; }).join("");
+  return `<div class="rhythm" role="img" aria-label="Energy, mood and sleep for the last 7 days">${bars}</div><p class="tiny rleg"><i class="e"></i>Energy <i class="m"></i>Mood <i class="s"></i>Sleep</p>`; }
+function sleepPanel(e) { const ds = days(e, 7).reverse(), h = ds.map(d => slept(d)), got = h.filter(Boolean), bt = ds.map(d => state.sleep[d]).filter(s => s && TIME.test(s.b || "")).map(s => dMin(s.b, state.profile.bed));
+  if (got.length < 2) return `<p class="small muted">Tick Wake up and In bed on Today to see your week of sleep.</p>`;
+  const sd = bt.length > 1 ? Math.sqrt(bt.reduce((s, v) => s + (v - avg(bt)) ** 2, 0) / (bt.length - 1)) : 0;
+  return `<div class="kv3"><div><b class="num">${hm(avg(got))}</b><span class="tiny">Average</span></div><div><b class="num">${fmtTime(((toMin(state.profile.bed) + Math.round(avg(bt))) % 1440 + 1440) % 1440)}</b><span class="tiny">Typical bedtime</span></div><div><b class="num">±${Math.round(sd)} min</b><span class="tiny">Bedtime spread</span></div></div>
+    <div class="sbars2">${ds.map((d, i) => `<div><i style="height:${h[i] ? Math.round(Math.min(1, h[i] / 9) * 100) : 0}%" class="${h[i] && h[i] < 7 ? "lo" : ""}"></i><span>${nice(d, {weekday: "short"}).slice(0, 2)}</span></div>`).join("")}</div>`; }
+function vSystem() {
+  if (!state.setup) return vSetup();
+  const e = runKey(), sc = sysScores(e), prev = sysScores(weekAgo(e, 1)), L0 = linkStats(e), season = state.season || {}, sStart = season.start || key(monday(fromKey(state.started))), wk = Math.min(12, Math.floor((fromKey(e) - fromKey(sStart)) / 6048e5) + 1);
+  const mom = Array.from({length: 12}, (_, i) => sysScores(weekAgo(e, 11 - i)).total), delta = sc.total !== null && prev.total !== null ? sc.total - prev.total : null;
+  const prio = (season.prio || []).filter(Boolean), active = (state.exps || []).filter(x => !x.closed).slice(-3).reverse(), past = (state.exps || []).filter(x => x.closed).slice(-3).reverse();
+  let h = sysNav("system") + `<div class="sysgrid">`;
+  // left: the black panel
+  h += `<aside class="syspanel" aria-label="System summary">
+    <div class="sp-sec"><span class="sp-l">System score</span><div class="sp-score"><b class="num">${sc.total ?? "–"}</b><small>/100</small>${sparkLine(mom)}</div><span class="sp-d">${delta === null ? (sc.total === null ? "Builds after a week of days" : "First week") : `${delta >= 0 ? "▲ +" : "▼ −"}${Math.abs(delta)} vs last 7 days`}</span></div>
+    <div class="sp-sec"><span class="sp-l">Current season</span>${ui.seasonEdit ? `<form class="sp-form" data-form="season"><label class="skip" for="sn">Season name</label><input class="inp" id="sn" name="name" maxlength="40" value="${esc(season.name || "Build momentum")}">${[0, 1, 2].map(i => `<label class="skip" for="sp${i}">Priority ${i + 1}</label><input class="inp" id="sp${i}" name="p${i}" maxlength="60" placeholder="Priority ${i + 1}" value="${esc((season.prio || [])[i] || "")}">`).join("")}<button class="btn sm sp-btn" type="submit">Save</button></form>`
+      : `<b class="sp-t">${esc(season.name || "Build momentum")}</b><span class="sp-s">Week ${wk} of 12 · ${esc(nice(sStart, {day: "numeric", month: "short"}))} to ${esc(nice(key(addDays(fromKey(sStart), 83)), {day: "numeric", month: "short"}))}</span>${prio.length ? `<ol class="sp-p">${prio.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}<button class="sp-link" data-act="seasonedit">${prio.length ? "Edit season" : "Set 3 priorities"}</button>`}</div>
+    <div class="sp-sec"><span class="sp-l">Life balance</span>${DOMAINS.map(D => { const x = sc.d[D.id]; return `<div class="sp-bar"><span>${D.t}</span><i><b style="width:${x ? x.s : 0}%"></b></i><em class="num">${x ? x.s : "–"}</em></div>`; }).join("")}</div>
+    <div class="sp-sec"><span class="sp-l">Experiments</span>${active.length || past.length ? active.concat(past).map(x => { const r = expResult(x); return `<div class="sp-x"><span>${esc(EXP[x.id].t)}</span><i class="st ${r.status}"></i></div>`; }).join("") : `<span class="sp-s">None yet. Start one on Week.</span>`}</div>
+  </aside>`;
+  // middle: the human system
+  const card = D => { const x = sc.d[D.id]; return `<a class="dom${x ? "" : " na"}" href="#${D.area}"><span class="dl">${D.t}</span>${x ? `<span class="dv"><b class="num">${x.s}</b><small>/100</small></span><span class="dw">${SCORE_WORD(x.s)}</span>${x.m.map(m => `<span class="dm">${esc(m)}</span>`).join("")}` : `<span class="dm">No data this week</span>`}</a>`; };
+  h += `<section class="sysmid card" aria-label="Human system"><header class="sx-h"><h2>Human system</h2><span class="tiny">Last 7 days</span></header>
+    <div class="hs">${DOMAINS.slice(0, 4).map(card).join("")}<div class="hs-map">${linkMap(L0)}<p class="tiny hs-cap">${L0.keystone ? `Keystone: <b>${esc(LEVERS[L0.keystone.lv].t)}</b>. It goes with better ${L0.keystone.links.map(x => OUTCOMES[x.oc].t).join(" and ")} in your days.` : L0.shown.length ? "Early signs only. Lines firm up as you run more days." : `No clear links yet (${L0.daysIn} days with energy or mood). Run your days and answer “How do you feel?” and the map draws itself.`}</p></div>${DOMAINS.slice(4).map(card).join("")}</div></section>`;
+  // right: rhythm, sleep, momentum + balance, experiments
+  h += `<div class="sysright">
+    <section class="card sx"><header class="sx-h"><h2>Energy rhythm</h2><span class="tiny">7 days</span></header>${rhythm(e)}</section>
+    <section class="card sx"><header class="sx-h"><h2>Sleep</h2><span class="tiny">7 days</span></header>${sleepPanel(e)}</section>
+    <div class="sx2"><section class="card sx"><header class="sx-h"><h2>Momentum</h2><span class="tiny">12 weeks</span></header><b class="num big2">${sc.total ?? "–"}<small>/100</small></b>${sparkLine(mom, 200, 56)}</section>
+      <section class="card sx"><header class="sx-h"><h2>Balance</h2></header>${radar(sc)}</section></div>
+    <section class="card sx"><header class="sx-h"><h2>Links in your data</h2><span class="tiny">Goes with, not causes</span></header>${L0.shown.length ? `<div class="lklist">${L0.shown.slice(0, 5).map(x => `<div class="lkr"><span><b>${esc(LEVERS[x.lv].t)}</b> → ${esc(OUTCOMES[x.oc].t)}</span><span class="small muted">${esc(linkTxt(x))} · ${x.nA}+${x.nB} days · ${linkStrength(x)}</span></div>`).join("")}</div>` : `<p class="small muted">Nothing clear yet. Most people see first links after two to three weeks of mornings.</p>`}</section>
+    <section class="card sx"><header class="sx-h"><h2>Experiments</h2><a class="more2" href="#week">Start one${icon("arrow", "ic xs")}</a></header>${(state.exps || []).length ? `<table class="xt"><thead><tr><th>Experiment</th><th>Metric</th><th>Result</th><th>Status</th></tr></thead><tbody>${(state.exps || []).slice(-5).reverse().map(x => { const ex = EXP[x.id], r = expResult(x); return `<tr><td>${esc(ex.t)}<span class="tiny">${esc(ex.hyp)}</span></td><td>${ex.metric === "sleepH" ? "Sleep" : ex.metric === "energy" ? "Energy" : "Mood"}</td><td class="num">${esc(expDiffTxt(ex, r.diff))}</td><td><i class="st ${r.status}"></i>${esc(EXP_STATUS[r.status])}</td></tr>`; }).join("")}</tbody></table>` : `<p class="small muted">One change for 7 days, measured against your previous two weeks.</p>`}</section>
+    <details class="card more"><summary>How scores work</summary><p class="small muted pad">Each score uses only what you logged in the last 7 days. Sleep: hours toward 8 and nights in bed on time. Energy and Mind: your 1 to 5 answers. Movement: sessions toward 3. Nutrition: protein days. Focus: focus blocks and caffeine timing. Connection: days with people toward 4. Limits: the 10-a-week, 4-a-day guideline. A score needs 3 days of data. The system score is their average. Links compare your days with and without a habit, within weekdays and within weekends; they show what goes together, not what causes what.</p></details>
+  </div></div>`;
+  return h;
+}
+const sysNav = cur => `<nav class="seg" aria-label="System">${[["system", "Overview"], ["character", "Him"], ["areas", "Areas"]].map(([hh, t]) => `<a href="#${hh}"${cur === hh ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>`;
+/* ---------- calendar: the plan as recurring Google Calendar events, so it reaches him when the page is closed ---------- */
+const CAL_SERVER = "Google Calendar";
+const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+function calEvents() {
+  const n = nums(), k = runKey(), p = dayPlan(n, k), at = id => { const x = p.items.find(y => y.id === id); return x ? x.m : null; };
+  const iso = (dk, m) => `${dk}T${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}:00`, add = (dk, m, mins) => { const t = m + mins; return t >= 1440 ? iso(key(addDays(fromKey(dk), 1)), t - 1440) : iso(dk, t); };
+  const nextDay = days => { for (let i = 0; i < 7; i++) { const d = addDays(fromKey(k), i); if (days.includes(d.getDay())) return key(d); } return k; };
+  const ev = [];
+  if (state.areas.includes("train") && state.char.trainDays.length) { const m = toMin(state.char.trainAt), d0 = nextDay(state.char.trainDays);
+    ev.push({label: `Train, ${state.char.trainDays.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")} at ${clock(state.char.trainAt, 0).txt}`, input: {summary: "Peak · Train", startTime: iso(d0, m), endTime: add(d0, m, 60), recurrenceData: [`RRULE:FREQ=WEEKLY;BYDAY=${state.char.trainDays.map(d => BYDAY[d]).join(",")}`], overrideReminders: [{method: "popup", minutes: 30}], description: "Today's targets are in Peak System."}}); }
+  const fm = at("focus"); if (fm !== null) ev.push({label: `Focus block, weekdays at ${tclock(fm)}`, input: {summary: "Peak · Focus block", startTime: iso(nextDay([1, 2, 3, 4, 5]), fm), endTime: add(nextDay([1, 2, 3, 4, 5]), fm, 90), recurrenceData: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"], eventType: "FOCUS_TIME", overrideReminders: [{method: "popup", minutes: 5}], description: "90 minutes on one task. Notifications off."}});
+  const pm = toMin(n.bed) - 30, bm = toMin(n.bed);
+  ev.push({label: `Phone down, daily at ${tclock((pm + 1440) % 1440)}`, input: {summary: "Peak · Phone down", startTime: iso(k, (pm + 1440) % 1440), endTime: add(k, (pm + 1440) % 1440, 10), recurrenceData: ["RRULE:FREQ=DAILY"], availability: "AVAILABILITY_FREE", overrideReminders: [{method: "popup", minutes: 0}], description: "On the charger outside the bedroom."}});
+  ev.push({label: `In bed, daily at ${tclock(bm)}`, input: {summary: "Peak · In bed", startTime: iso(k, bm), endTime: add(k, bm, 15), recurrenceData: ["RRULE:FREQ=DAILY"], availability: "AVAILABILITY_FREE", overrideReminders: [{method: "popup", minutes: 0}], description: "Lights out. Same wake time tomorrow."}});
+  return ev;
+}
+function calRow() {
+  if (ui.calOff) return "";
+  const done = state.cal && state.cal.added;
+  if (ui.calConfirm) { const ev = calEvents(); return `<div class="prow calc" data-key="cal">${icon("week", "ic sm")}<span><b>Add ${ev.length} repeating events to Google Calendar?</b><span class="small muted">${ev.map(e => esc(e.label)).join(" · ")}. They start today. If your plan changes, edit or delete them in Google Calendar.</span><span class="row" style="margin-top:6px"><button class="btn sm" data-act="calgo">Add ${ev.length} events</button><button class="btn ghost sm" data-act="calno">Cancel</button></span></span></div>`; }
+  return `<button class="prow pbtn" data-act="calask" data-key="cal">${icon("week", "ic sm")}<span><b>${done ? "In your Google Calendar" : "Put my plan in Google Calendar"}</b><span class="small muted">${done ? `Added ${esc(nice(state.cal.added, {day: "numeric", month: "short"}))}. Reminders arrive even with this page closed.` : "Reminders for training, focus, phone down and bed"}</span></span>${icon("arrow", "ic xs")}</button>`;
+}
+async function calAdd() {
+  const ev = calEvents(); ui.calConfirm = false; ui.calBusy = true; render(1);
+  let mcp = null; try { mcp = window.claude && window.claude.use ? await window.claude.use("mcp") : null; } catch (e) { mcp = null; }
+  if (!mcp) { ui.calBusy = false; ui.calOff = true; render(1); toast("Calendar isn't available in this view"); return; }
+  try { const lt = await mcp.listTools(CAL_SERVER), s = (lt.servers || []).find(x => x.server === CAL_SERVER); if (!s || !(s.tools || []).some(t => t.name === "create_event")) throw {code: "server_not_connected"}; }
+  catch (e) { ui.calBusy = false; render(1); toast(e && e.code === "blocked_by_policy" ? "Your organisation blocks calendar access here" : "Connect Google Calendar in claude.ai Settings, Connectors"); return; }
+  let ok = 0;
+  for (const x of ev) { try { await mcp.callTool(CAL_SERVER, "create_event", x.input); ok++; } catch (e) { if (e && (e.code === "needs_reauth" || e.code === "server_not_connected")) { toast("Reconnect Google Calendar in claude.ai Settings, Connectors"); break; } } }
+  ui.calBusy = false; if (ok) { state.cal = {added: runKey(), n: ok}; save(); }
+  render(1); toast(ok === ev.length ? `Added ${ok} repeating events` : ok ? `Added ${ok} of ${ev.length} events` : "Nothing was added");
 }
 function acc(id, head, body, plain) {
   const open = ui.acc === id;
@@ -2444,11 +2869,11 @@ function vCare() {
 }
 
 /* ---------- shell ---------- */
-const VIEWS = {today: vToday, week: vWeek, character: vChar, you: vChar, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
-const TAB_OF = {you: "character", areas: "character", know: "protocol", verdicts: "protocol", care: "protocol"};
+const VIEWS = {today: vToday, week: vWeek, system: vSystem, character: vChar, you: vSystem, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
+const TAB_OF = {you: "system", character: "system", areas: "system", know: "protocol", verdicts: "protocol", care: "protocol"};
 function route() { const h = location.hash.slice(1); return VIEWS[h] || AREA[h] ? h : "today"; }
 function render(keep) { const fs = ui.focusStat; ui.focusStat = false;
-  const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "character" : r));
+  const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "system" : r));
   document.querySelectorAll(".tab").forEach(a => a.getAttribute("href") === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.body.classList.toggle("nosetup", !state.setup); document.body.dataset.route = AREA[r] ? "area" : r;
   const html = AREA[r] ? vArea(AREA[r]) : VIEWS[r](), view = $("#view");
@@ -2522,6 +2947,16 @@ document.addEventListener("click", e => {
   else if (a === "money") { state.money = !state.money; save(); render(1); toast(state.money ? "Money check added to Sundays" : "Money check off"); }
   else if (a === "priedit") { ui.priEdit = true; render(1); focusBack("#pri"); }
   else if (a === "weekok") { state.week = state.week || {}; state.week[b.dataset.k] = Object.assign(state.week[b.dataset.k] || {}, {ok: 1}); save(); render(1); toast("Week set"); }
+  else if (a === "energy") { const k = key(new Date()); setL(k, "energy", +b.dataset.v); save(); flash(); render(1); const c = capacity(k); toast(c.mode ? MODES[c.mode].t : "Saved"); focusBack('.now [data-how="d"]'); }
+  else if (a === "modewhy") { ui.modeWhy = !ui.modeWhy; render(1); focusBack(".mode"); }
+  else if (a === "expstart") { if (expActive()) { toast("Finish the running experiment first"); return; } state.exps = state.exps || []; state.exps.push({id: b.dataset.id, start: b.dataset.now ? runKey() : key(addDays(fromKey(runKey()), 1))}); save(); render(1); toast(b.dataset.now ? "Experiment started. Today's plan changed." : "Experiment starts tomorrow"); }
+  else if (a === "expstop") { const x = (state.exps || []).find(y => !y.closed && !y.stopped); if (x) x.stopped = runKey(); save(); render(1); toast("Experiment stopped"); }
+  else if (a === "expclose") { const x = (state.exps || []).slice().reverse().find(y => !y.closed); if (x) x.closed = true; save(); render(1); }
+  else if (a === "expkeep") { const x = (state.exps || []).slice().reverse().find(y => !y.closed); if (x) { const r = EXP[x.id].rule, list = state.char[r.kind]; if (!list.some(y => y.t === r.t)) list.unshift({t: r.t, m: r.m, own: 1}); x.closed = true; x.kept = true; } save(); render(1); toast("Added to his rules"); }
+  else if (a === "seasonedit") { ui.seasonEdit = true; render(1); focusBack("#sn"); }
+  else if (a === "calask") { ui.calConfirm = true; render(1); focusBack('[data-act="calgo"]'); }
+  else if (a === "calno") { ui.calConfirm = false; render(1); focusBack('[data-act="calask"]'); }
+  else if (a === "calgo") { calAdd(); }
   else if (a === "undo") { const id = ui.undo && ui.undo.id; undoStep(); toastHide(); if (id) { const h = $(`.now [data-id="${id}"][data-how="d"]`), r = $(`.srow [data-act="tick"][data-id="${id}"]`); if (h) h.focus({preventScroll: true}); else if (r && r.offsetParent) r.focus({preventScroll: true}); } }
   else if (a === "prop") { const f = +b.dataset.from, t = +b.dataset.to, DN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; state.char.trainDays = state.char.trainDays.filter(x => x !== f).concat(t).sort(); save(); render(1); toast(`Training moved from ${DN[f]} to ${DN[t]}. Change it any time on Character.`); }
   else if (a === "propno") { state.dismiss = state.dismiss || {}; state.dismiss[b.dataset.id] = b.dataset.k; save(); render(1); toast("Kept as it is. Asking again in 2 weeks."); }
@@ -2567,6 +3002,7 @@ document.addEventListener("submit", e => {
   else if (kind === "who") { state.char.who = el.who.value.trim().slice(0, 160); ui.cedit = null; save(); render(1); toast("Saved"); }
   else if (kind === "clist") { readList(f); ui.cedit = null; save(); render(1); toast("Saved"); focusBack(`[data-act="cedit"][data-v="${f.dataset.list}"]`); }
   else if (kind === "pri") { const mk = key(monday(fromKey(runKey()))); state.week = state.week || {}; state.week[mk] = Object.assign(state.week[mk] || {}, {pri: el.pri.value.trim().slice(0, 60)}); ui.priEdit = false; save(); render(1); toast(el.pri.value.trim() ? "Priority set. Focus blocks go to it." : "Priority cleared"); }
+  else if (kind === "season") { state.season = Object.assign(state.season || {}, {name: el.name.value.trim().slice(0, 40) || "Build momentum", start: (state.season && state.season.start) || key(monday(new Date())), prio: [el.p0.value, el.p1.value, el.p2.value].map(v => v.trim().slice(0, 60))}); ui.seasonEdit = false; save(); render(1); toast("Season saved"); }
   else if (kind === "waist") { const v = +el.waist.value; if (v >= 50 && v <= 160) { state.waist[key(new Date())] = v; ui.waist = false; save(); render(1); toast("Waist saved"); } }
   else if (kind === "goal") { state.goal = el.goal.value.trim(); ui.goalEdit = false; save(); render(1); toast(state.goal ? "Goal saved" : "Goal cleared"); }
   else if (kind === "setup") {

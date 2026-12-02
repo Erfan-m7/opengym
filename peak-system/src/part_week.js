@@ -38,7 +38,9 @@ function vWeek() {
   h += `<section class="sec" data-key="plan"><header><h2>Your plan</h2>${W.ok ? `<span class="pill ok">Set</span>` : ""}</header><div class="card list">
     ${planRows.map(([ic, t, v, href]) => href === "money" ? `<div class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span><button class="btn ghost sm" data-act="money" aria-pressed="${!!state.money}">${state.money ? "Turn off" : "Add"}</button></div>` : `<a href="${href}" class="prow">${icon(ic, "ic sm")}<span><b>${esc(t)}</b><span class="small muted">${esc(v)}</span></span>${icon("arrow", "ic xs")}</a>`).join("")}
     ${!ui.priEdit ? `<button class="prow pbtn" data-act="priedit">${icon("focus", "ic sm")}<span><b>One priority</b><span class="small muted">${W.pri ? esc(W.pri) : "Not set"}</span></span>${icon("arrow", "ic xs")}</button>` : `<form class="prow pri" data-form="pri"><span class="pi">${icon("focus", "ic sm")}</span><label for="pri"><b>One priority</b><span class="small muted">Your focus blocks go to it</span></label><input class="inp" id="pri" name="pri" maxlength="60" placeholder="e.g. finish the assignment" value="${esc(W.pri || "")}"><button class="btn ghost sm" type="submit">Save</button></form>`}
+    ${calRow()}
     ${W.ok ? "" : `<div class="row pad"><button class="btn sm" data-act="weekok" data-k="${mk}">Looks right</button></div>`}</div></section>`;
+  h += expCard(k);
   const rv = reviewCard(n);
   h += rv.html ? `<div data-key="review">${rv.html}</div>` : `<p class="tiny" data-key="rvnext">Your next review opens on Sunday.</p>`;
   const done = (state.once || []).length;

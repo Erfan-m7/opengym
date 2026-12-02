@@ -208,7 +208,7 @@ const LIFE = [
 ];
 const AREA = Object.fromEntries(LIFE.map(a => [a.id, a]));
 const GROUPS = [["Body", ["sleep", "train", "fuel", "looks"]], ["Mind", ["focus", "mood", "limits"]], ["Life", ["people"]]];
-const youNav = cur => `<nav class="seg" aria-label="You"><a href="#character"${cur === "character" ? ' aria-current="page"' : ""}>Him</a><a href="#areas"${cur === "areas" ? ' aria-current="page"' : ""}>Areas</a></nav>`;
+const youNav = cur => sysNav(cur);
 const knowNav = cur => `<div class="knav"><nav class="seg" aria-label="Know">${[["protocol", "Protocol"], ["verdicts", "Claims"], ["care", "Care"]].map(([h, t]) => `<a href="#${h}"${cur === h ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>${cur === "care" ? "" : `<a class="sosmini" href="tel:131114" aria-label="Call Lifeline, 13 11 14">Lifeline 13 11 14</a>`}</div>`;
 const HAB_AREA = {sleep: "sleep", phone: "sleep", lift: "train", move: "train", eat: "fuel", food: "fuel", creatine: "fuel", caffeine: "focus", limit: "limits", protect: "looks"};
 const SLOTS = [["squat", "Squat", ["Back squat", "Leg press", "Goblet squat"]], ["hinge", "Hinge", ["Romanian deadlift", "Deadlift", "Hip thrust"]],
@@ -224,6 +224,7 @@ function normalize(s) {
   for (const k of ["goals", "plans", "log", "w", "waist", "sleep", "lifts", "ex", "done", "moved", "dismiss", "week"]) o[k] = obj(s[k]);
   o.xf = Array.isArray(s.xf) ? s.xf.filter(x => FIELDS[x]) : [];
   o.once = Array.isArray(s.once) ? s.once : [];
+  o.exps = Array.isArray(s.exps) ? s.exps.filter(x => x && ["cafnoon", "phoneout", "earlybed", "morninglight", "weekdaydry", "inperson"].includes(x.id) && typeof x.start === "string") : [];
   o.char = normChar(s.char);
   if (o.goals.mood === "people") { o.goals.people = o.goals.people || "people"; delete o.goals.mood; if (o.areas && o.areas.includes("mood") && !o.areas.includes("people") && o.areas.length < 3) o.areas = o.areas.concat("people"); }
   if (!TIME.test(o.profile.wake || "")) o.profile.wake = "07:00";

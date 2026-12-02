@@ -1,9 +1,9 @@
 /* ---------- shell ---------- */
-const VIEWS = {today: vToday, week: vWeek, character: vChar, you: vChar, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
-const TAB_OF = {you: "character", areas: "character", know: "protocol", verdicts: "protocol", care: "protocol"};
+const VIEWS = {today: vToday, week: vWeek, system: vSystem, character: vChar, you: vSystem, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
+const TAB_OF = {you: "system", character: "system", areas: "system", know: "protocol", verdicts: "protocol", care: "protocol"};
 function route() { const h = location.hash.slice(1); return VIEWS[h] || AREA[h] ? h : "today"; }
 function render(keep) { const fs = ui.focusStat; ui.focusStat = false;
-  const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "character" : r));
+  const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "system" : r));
   document.querySelectorAll(".tab").forEach(a => a.getAttribute("href") === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   document.body.classList.toggle("nosetup", !state.setup); document.body.dataset.route = AREA[r] ? "area" : r;
   const html = AREA[r] ? vArea(AREA[r]) : VIEWS[r](), view = $("#view");
@@ -77,6 +77,16 @@ document.addEventListener("click", e => {
   else if (a === "money") { state.money = !state.money; save(); render(1); toast(state.money ? "Money check added to Sundays" : "Money check off"); }
   else if (a === "priedit") { ui.priEdit = true; render(1); focusBack("#pri"); }
   else if (a === "weekok") { state.week = state.week || {}; state.week[b.dataset.k] = Object.assign(state.week[b.dataset.k] || {}, {ok: 1}); save(); render(1); toast("Week set"); }
+  else if (a === "energy") { const k = key(new Date()); setL(k, "energy", +b.dataset.v); save(); flash(); render(1); const c = capacity(k); toast(c.mode ? MODES[c.mode].t : "Saved"); focusBack('.now [data-how="d"]'); }
+  else if (a === "modewhy") { ui.modeWhy = !ui.modeWhy; render(1); focusBack(".mode"); }
+  else if (a === "expstart") { if (expActive()) { toast("Finish the running experiment first"); return; } state.exps = state.exps || []; state.exps.push({id: b.dataset.id, start: b.dataset.now ? runKey() : key(addDays(fromKey(runKey()), 1))}); save(); render(1); toast(b.dataset.now ? "Experiment started. Today's plan changed." : "Experiment starts tomorrow"); }
+  else if (a === "expstop") { const x = (state.exps || []).find(y => !y.closed && !y.stopped); if (x) x.stopped = runKey(); save(); render(1); toast("Experiment stopped"); }
+  else if (a === "expclose") { const x = (state.exps || []).slice().reverse().find(y => !y.closed); if (x) x.closed = true; save(); render(1); }
+  else if (a === "expkeep") { const x = (state.exps || []).slice().reverse().find(y => !y.closed); if (x) { const r = EXP[x.id].rule, list = state.char[r.kind]; if (!list.some(y => y.t === r.t)) list.unshift({t: r.t, m: r.m, own: 1}); x.closed = true; x.kept = true; } save(); render(1); toast("Added to his rules"); }
+  else if (a === "seasonedit") { ui.seasonEdit = true; render(1); focusBack("#sn"); }
+  else if (a === "calask") { ui.calConfirm = true; render(1); focusBack('[data-act="calgo"]'); }
+  else if (a === "calno") { ui.calConfirm = false; render(1); focusBack('[data-act="calask"]'); }
+  else if (a === "calgo") { calAdd(); }
   else if (a === "undo") { const id = ui.undo && ui.undo.id; undoStep(); toastHide(); if (id) { const h = $(`.now [data-id="${id}"][data-how="d"]`), r = $(`.srow [data-act="tick"][data-id="${id}"]`); if (h) h.focus({preventScroll: true}); else if (r && r.offsetParent) r.focus({preventScroll: true}); } }
   else if (a === "prop") { const f = +b.dataset.from, t = +b.dataset.to, DN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; state.char.trainDays = state.char.trainDays.filter(x => x !== f).concat(t).sort(); save(); render(1); toast(`Training moved from ${DN[f]} to ${DN[t]}. Change it any time on Character.`); }
   else if (a === "propno") { state.dismiss = state.dismiss || {}; state.dismiss[b.dataset.id] = b.dataset.k; save(); render(1); toast("Kept as it is. Asking again in 2 weeks."); }
@@ -122,6 +132,7 @@ document.addEventListener("submit", e => {
   else if (kind === "who") { state.char.who = el.who.value.trim().slice(0, 160); ui.cedit = null; save(); render(1); toast("Saved"); }
   else if (kind === "clist") { readList(f); ui.cedit = null; save(); render(1); toast("Saved"); focusBack(`[data-act="cedit"][data-v="${f.dataset.list}"]`); }
   else if (kind === "pri") { const mk = key(monday(fromKey(runKey()))); state.week = state.week || {}; state.week[mk] = Object.assign(state.week[mk] || {}, {pri: el.pri.value.trim().slice(0, 60)}); ui.priEdit = false; save(); render(1); toast(el.pri.value.trim() ? "Priority set. Focus blocks go to it." : "Priority cleared"); }
+  else if (kind === "season") { state.season = Object.assign(state.season || {}, {name: el.name.value.trim().slice(0, 40) || "Build momentum", start: (state.season && state.season.start) || key(monday(new Date())), prio: [el.p0.value, el.p1.value, el.p2.value].map(v => v.trim().slice(0, 60))}); ui.seasonEdit = false; save(); render(1); toast("Season saved"); }
   else if (kind === "waist") { const v = +el.waist.value; if (v >= 50 && v <= 160) { state.waist[key(new Date())] = v; ui.waist = false; save(); render(1); toast("Waist saved"); } }
   else if (kind === "goal") { state.goal = el.goal.value.trim(); ui.goalEdit = false; save(); render(1); toast(state.goal ? "Goal saved" : "Goal cleared"); }
   else if (kind === "setup") {

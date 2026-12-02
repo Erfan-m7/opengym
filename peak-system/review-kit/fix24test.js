@@ -1,4 +1,4 @@
-const kit=require('./kit.js');(async()=>{const errs=[];const K='2026-11-30',st=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('peak-system-v1')));
+const kit=require('./kit.js');(async()=>{const errs=[];const K=(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date()),st=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('peak-system-v1')));
 // 1 train done with a new-lift weight
 let {page}=await kit.open({seed:'3weeks',at:'17:25'});await kit.go(page,'today');await page.click('.now [data-how=d]');await page.waitForTimeout(200);
 let s=await st(page);console.log('1 lifts:',Object.entries(s.lifts[K]).map(([k,v])=>k+':'+(v.nokg?'noweight':v.kg+'x'+v.reps)).join(' '));

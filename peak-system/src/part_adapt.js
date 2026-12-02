@@ -19,21 +19,15 @@ function adapt(k, n) {
   // 2. weekend lie-ins: cap them at an hour
   if (dow === 6 || dow === 0) { const w = days(pk, 21).filter(x => [0, 6].includes(fromKey(x).getDay())).map(x => state.sleep[x]).filter(s => s && TIME.test(s.w || "")).map(s => dMin(s.w, p.wake));
     if (w.length >= 2 && med(w) > 90) { A.wake = 60; note("sleep", `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)} at the latest`, `Your weekend wake-ups have been about ${fmtTime((toMin(p.wake) + r15(med(w))) % 1440)}. Sleeping in 2 hours shifts your body clock like a time-zone change; an hour is the compromise.`); A.items.wake = {do: `Up by ${fmtTime((toMin(p.wake) + 60) % 1440)}, even after a late night.`}; } }
-  // 3. last night was short
-  const sl = slept(k);
-  if (sl && sl < 6.5) { A.short = sl; A.bed = Math.max(-30, A.bed - 30);
-    A.items.caf = {do: "Last coffee by noon today.", adj: `Only ${hm(sl)} of sleep. Caffeine now would cost tonight too.`};
-    A.items.dip = {do: "A 20-minute nap before 3 pm, or a walk outside.", adj: `Only ${hm(sl)} of sleep. A short nap repays some of it.`};
-    A.items.train = {do: "Same weights, one set fewer. Skip anything to failure.", adj: `Only ${hm(sl)} of sleep. Lifting still helps; pushing to failure does not.`};
-    note("sleep", `Short night: ${hm(sl)}`, "Coffee cut-off moves to noon, a nap slot goes in, training drops a set and bed comes 30 minutes earlier."); }
+  // 3. last night, energy, drinks and stress set the day's capacity (applied at the end)
   // 4. drinking: the same weekday keeps going over
   const dd = [7, 14, 21].map(i => L(key(addDays(fromKey(k), -i))).drinks).filter(v => v !== undefined);
   if (dd.length >= 2 && med(dd) >= 5) { const lim = Math.max(4, Math.round(med(dd)) - 2);
     A.add.push({id: "drinks", label: "Set your drink limit", area: "limits", off: 660, do: `${lim} drinks at most tonight, water between each.`, why: "Choosing the number before you start works better than deciding after the third drink.", adj: `Your ${DNL[dow]}s have averaged ${Math.round(med(dd))} drinks.`});
     note("limits", `Drink limit tonight: ${lim}`, `Your last ${dd.length} ${DNL[dow]}s averaged ${Math.round(med(dd))} drinks. ${lim} is a step down you can hold.`); }
   if ((lp.drinks || 0) >= 5) { A.add.push({id: "recover", label: "Recover", area: "limits", off: 20, do: "A big glass of water, protein at breakfast, then a walk.", why: "Heavy drinking cuts deep sleep, so today runs on less.", adj: `${lp.drinks} drinks last night.`});
-    A.items.train = Object.assign(A.items.train || {}, {do: "Keep the weights, stop 3 reps short of failure.", adj: `${lp.drinks} drinks last night. Train, but leave more in the tank.`});
-    note("limits", "Recovery day", `${lp.drinks} drinks last night: water and a walk go in, training eases off.`); }
+    if (capacity(k).mode !== "recover") A.items.train = Object.assign(A.items.train || {}, {do: "Keep the weights, stop 3 reps short of failure.", adj: `${lp.drinks} drinks last night. Train, but leave more in the tank.`});
+    if (capacity(k).mode !== "recover") note("limits", "Recovery day", `${lp.drinks} drinks last night: water and a walk go in, training eases off.`); }
   // 5. protein keeps falling short
   const pr = series(k, 7, "protein"), hit = pr.filter(v => v === 2).length;
   if (pr.length >= 4 && hit <= pr.length / 2) { A.items.breakfast = {do: `${n.meal} g of protein: 3 eggs, or 200 g Greek yoghurt with milk.`, adj: `Protein hit on ${hit} of your last ${pr.length} days. Breakfast is the easiest meal to fix.`}; }
@@ -52,5 +46,7 @@ function adapt(k, n) {
     const miss = past.filter(x => stepState(x, "train") === "s").length, pid = "mv" + d;
     if (past.length === 3 && miss >= 2 && !(dis[pid] && (fromKey(k) - fromKey(dis[pid])) / 864e5 < 14)) { let t = null; for (let j = 1; j < 7 && t === null; j++) { const c = (d + j) % 7; if (!state.char.trainDays.includes(c)) t = c; }
       if (t !== null) A.props.push({id: pid, from: d, to: t, t: `Move ${DNL[d]} training to ${DNL[t]}?`, why: `You missed ${miss} of the last 3 ${DNL[d]} sessions.`}); } }
+  applyExp(A, k, n);
+  applyCapacity(A, k, n);
   return A;
 }

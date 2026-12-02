@@ -31,9 +31,9 @@ print("verdicts without a source link:", len(miss), miss, file=sys.stderr)
 
 head = '''<title>Peak System</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 '''
-page = head + "<style>\n" + (D / "style.css").read_text() + "</style>\n" + (D / "body.html").read_text() + "<script>\n" + data + "\n" + "(() => {\n" + (D / "app_a.js").read_text() + (D / "part_vis.js").read_text() + (D / "part_char.js").read_text() + (D / "part_log.js").read_text() + (D / "part_run.js").read_text() + (D / "part_adapt.js").read_text() + (D / "part_week.js").read_text() + (D / "part_lib.js").read_text() + (D / "part_care.js").read_text() + (D / "app_z.js").read_text() + "})();\n" + "</script>\n"
+page = head + "<style>\n" + (D / "style.css").read_text() + "</style>\n" + (D / "body.html").read_text() + "<script>\n" + data + "\n" + "(() => {\n" + (D / "app_a.js").read_text() + (D / "part_vis.js").read_text() + (D / "part_char.js").read_text() + (D / "part_log.js").read_text() + (D / "part_run.js").read_text() + (D / "part_links.js").read_text() + (D / "part_cap.js").read_text() + (D / "part_adapt.js").read_text() + (D / "part_week.js").read_text() + (D / "part_exp.js").read_text() + (D / "part_system.js").read_text() + (D / "part_cal.js").read_text() + (D / "part_lib.js").read_text() + (D / "part_care.js").read_text() + (D / "app_z.js").read_text() + "})();\n" + "</script>\n"
 (D / "peak-system.html").write_text(page)
 skel = '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>'
 (D / (__import__("os").environ.get("HARNESS") or "harness.html")).write_text(skel + page + "</body></html>")

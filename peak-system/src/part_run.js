@@ -91,6 +91,7 @@ function curStep(R, k, n) {
     ${x.adj ? `<p class="adjl"><span class="adjd" aria-hidden="true"></span>${esc(x.adj)}</p>` : ""}
     ${(r => r ? `<p class="rulel"><span class="rmk" aria-hidden="true"></span>${r.wont ? "He won\u2019t" : "His rule"}: ${esc(r.wont ? r.t.replace(/^No /, "").replace(/^./, c => c.toLowerCase()) : r.t)}${r.h && r.h.n && !r.h.wk ? ` <span class="rk">kept ${r.h.c} of ${r.h.n} days</span>` : ""}</p>` : "")(ruleFor(x.id, k))}
     ${x.id === "train" ? tgtList(k, 1) : ""}
+    ${k === key(new Date()) && L(k).energy === undefined && R.pos < 300 ? `<div class="feel" role="group" aria-label="How do you feel this morning?"><span class="small">How do you feel?</span><div class="feelc">${[[1, "Drained"], [2, "Low"], [3, "OK"], [4, "Good"], [5, "Sharp"]].map(([v, t]) => `<button class="fc2" data-act="energy" data-v="${v}">${t}</button>`).join("")}</div></div>` : ""}
     <div class="nowa2"><button class="btn wide" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="d">${x.id === "train" ? "Done, as planned" : "Done"}</button><button class="btn quiet" data-act="tick" data-id="${x.id}" data-k="${k}" data-how="s">${x.id === "train" ? "Rest today" : "Skip"}</button></div>
     <details class="why"><summary>Why</summary><p class="small muted">${esc(x.why)}</p></details></div>`;
 }
@@ -99,8 +100,9 @@ function vRun(n, today) {
   const k = runKey(), R = dayRun(n, k), wm = R.p.wm, rel = m => (m - wm + 1440) % 1440;
   const evening = R.pos >= rel(R.p.bedM - 180) || !R.hero, pr = R.dueN ? R.doneDue / R.dueN : 0, first = R.items[0];
   let h = `<div class="head dayhead" data-key="head"><div><h1>${esc(nice(k, {weekday: "long", day: "numeric", month: "long"}))}</h1>
-    <p class="sub">Week ${weekNo()} · ${R.p.trainDay ? "Training day" : "Rest day"}${R.dueN - R.doneDue > 0 ? ` · ${R.dueN - R.doneDue} still due` : R.dueN ? " · on track" : ""}</p></div>
+    <p class="sub">Week ${weekNo()} · ${R.p.trainDay ? "Training day" : "Rest day"}${(c => c.mode ? ` <button class="mode ${MODES[c.mode].c}" data-act="modewhy" aria-expanded="${!!ui.modeWhy}">${MODES[c.mode].t}</button>` : "")(capacity(k))}${R.dueN - R.doneDue > 0 ? ` · ${R.dueN - R.doneDue} still due` : R.dueN ? " · on track" : ""}</p></div>
     <div class="score" role="img" aria-label="${R.done} of ${R.items.length} steps done">${ring(R.items.length ? R.done / R.items.length : 0, R.done ? "p" : "s", `<b class="num">${R.done}<small>/${R.items.length}</small></b>`, 56)}</div></div>`;
+  if (ui.modeWhy) { const c = capacity(k); if (c.mode) h += `<p class="modewhy" data-key="modewhy">${esc(MODES[c.mode].t)}: ${esc(c.why.length ? c.why.join(", ") : "a normal night and normal energy")}. ${c.mode === "recover" ? "Training and focus are lighter, bed is earlier." : c.mode === "push" ? "Training aims a rep higher and focus gets a second block." : "The plan runs as written."}</p>`; }
   const alert = safety(today).find(x => x.tone === "alert");
   if (alert) h += `<section class="card alertc" role="alert" data-key="alert">${insRow(alert, 0)}</section>`;
   // the timeline: earlier (folded), now (open), next three, later (folded). Rows never move while you tick.
@@ -121,7 +123,9 @@ function vRun(n, today) {
   const rv = alert ? {html: "", focus: null} : reviewCard(n);
   const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x => x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== "start" && x.tone !== "pattern" && x.tone !== "win" && !/sets in 7 days$|has stalled at/.test(x.title) && !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)));
   { const i = ins.findIndex(x => x.area && x.area !== "train" && x.pri <= 3); if (i > 0) ins.unshift(ins.splice(i, 1)[0]); }
-  h += adjCard(R.p.adapt, k, n, ins.length ? insRow(ins[0], 0) : "");
+  const KS = linkStats(k).keystone, KTIP = {sleep: "Protect tonight's bedtime above everything else.", bed: "Be in bed on time tonight; it matters most for you.", dry: "An alcohol-free night pays off tomorrow for you.", caf: "Keep caffeine before the cut-off; your sleep depends on it.", phone: "Phone down on time tonight; it moves your sleep.", train: "Get the session in; your mood follows it.", out: "Get daylight early; your energy follows it.", people: "See or call someone today; your mood follows it.", calm: "Wind down properly tonight; stress costs you sleep.", protein: "Hit protein today; your energy follows it."};
+  const AD2 = KS ? Object.assign({}, R.p.adapt, {notes: [{area: LEVERS[KS.lv].area, t: `Your keystone: ${LEVERS[KS.lv].t.toLowerCase()}`, why: `${KTIP[KS.lv]} In your days it goes with better ${KS.links.map(x => OUTCOMES[x.oc].t).join(" and ")} (${KS.links.map(linkTxt).join("; ")}). See System for the full map.`}].concat(R.p.adapt.notes)}) : R.p.adapt;
+  h += adjCard(AD2, k, n, ins.length ? insRow(ins[0], 0) : "");
   if (rv.html) h += `<a class="card prow rvlink" href="#week" data-key="review">${icon("week", "ic sm")}<span><b>Review your week</b><span class="small muted">Five minutes. It sets up next week.</span></span>${icon("arrow", "ic xs")}</a>`;
   if (!evening) h += close;
   return h;

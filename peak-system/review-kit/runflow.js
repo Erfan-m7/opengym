@@ -1,5 +1,5 @@
 const kit=require('./kit.js');(async()=>{const {page}=await kit.open({seed:'3weeks',at:'17:20'});await kit.go(page,'today');
-const st=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('peak-system-v1')));const K='2026-11-30';
+const st=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('peak-system-v1')));const K=(d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'))(new Date());
 await page.click('.now [data-how=d]');await page.waitForTimeout(200);let s=await st();
 console.log('train:',s.log[K]&&s.log[K].train,'lifts:',JSON.stringify(s.lifts[K]));console.log('toast:',await page.textContent('#toast'));
 console.log('hero now:',await page.textContent('.now h2'));
