@@ -1,0 +1,30 @@
+# Peak restructure plan (staged; publish + all suites green between stages)
+Inputs: research/design-patterns.md, research/ui-engineering.md, research/structure.md. Backup of v14 source: backup-v14/.
+
+Stage 0: backup, fixture (review-kit/fixture-v14.json), checklist script (review-kit/checklist.js), PLAN.md.
+Stage 1 (no visual/IA change): DOM morph render (patch not rebuild; keep focus, details open, input values; skip alert re-insert), focus after tick, toast as persistent live region w/ 8s undo, pause on hover/focus, Esc; contrast (--edge, focus-inverse); scroll-padding-bottom; neutral score ring.
+Stage 2: tokens (type/space/radius/elevation/motion) + CSS consolidation; screenshots before/after.
+Stage 3: Today layout: status strip, timeline with the current step expanded inline (Done full-width, Skip text), adjustments inline+visible with reasons, training targets visible from morning, close-the-day stays ONE box (evening), Done above tab bar at 390x844 at all pinned times.
+Stage 4: tabs Today / Week / You / Know. You = Character (his day, rules, won't — first-class) + areas grouped Body/Mind/Life. Know = Library + Care, helplines one tap. Areas: sleep, train(+movement), fuel(Food and body, absorbs looks fields/rules), limits, mood(Mood and stress), focus(Focus and work), people(new, social moves here), money: Week step only (no area read). Additive migration: looks->fuel in state.areas, old routes map to new. Sweep hard-coded ids.
+Stage 5: Week tab: scorecard grid (area x day), week plan prefilled from patterns w/ one-tap confirm, Sunday review (existing), do-once checkups.
+Stop rule: checklist passes; suites green; per-complaint checks (train-heavy, tracker, text-heavy, too many inputs, logging-first); 2 fresh reviewers find no blocking issue. Max 2 review rounds.
+User wins over reports: Character first-class; adaptations visible; targets visible from morning; one describe box; work/money light, tagged Added.
+Patching rule: never mix in-memory s edits with sub()/repl_fn in one script.
+
+## Progress
+- Stage 0 done. Stage 1+2+3 done, published v15 (checklist 25/25, suites green, lint 46/52).
+- Next: Stage 4 (tabs Today/Week/You/Know; areas people; looks->fuel merge), Stage 5 (Week).
+- Stage 4+5 done, published v16 (tabs Today/Week/You/Know, People area, Week scorecard+plan+priority+money, Know nav w/ Lifeline). Checklist 25/25, suites green, lint 52-54/60 (density only).
+- Review round 1 running (design critic + first-time user). Do NOT rebuild harness-dev.html until they report.
+- Round 1 fixes applied, published v17 (checklist 25/25, suites green, lint 52/60). Round 2 reviewers running; don't rebuild harness-dev until they report.
+- Round 2 fixes applied, published v18. Checklist 25/25, suites green. Stopped at the 2-round cap.
+
+# PHASE 2 (user: "continue 5h; interconnected; optimal for me as an individual; not cluttered")
+Started 2026-12-02. Published baseline v18. Backup: backup-v18/.
+Features (priority order):
+ F1 "How you work" (You > Patterns): personal link map from his own logs (sleep h, bedtime, energy, mood, stress, drinks prev night, late caffeine, daylight, training, people, phone). Effect = mean diff hi/lo days, >=5 per side, hedged wording ("goes with"), n shown. SVG node graph + ranked levers + KEYSTONE lever (largest summed effect on energy/mood/sleep). Keystone feeds Today "For today" + experiment suggestion.
+ F2 Daily capacity (Push/Steady/Recover) from last night sleep vs need, morning energy (1-tap chips in cur card while energy unset in morning), drinks last night, stress yesterday, consecutive training days. Mode chip in Today header (reason on tap). Mode changes plan via adapt: Recover = easier session, 45-min focus, caf by noon, bed -30; Push = PR attempt / 2 focus blocks. Replaces/absorbs short-night rule.
+ F3 Experiments (Week tab): 7-day n-of-1 trials (cafnoon, phoneout, morninglight, lunchwalk, weekdaydry, inperson2, earlybed). Suggest one matched to keystone/weak link. Changes the plan while running (tagged step). Result vs 14-day baseline with n; "Keep it" adds a rule to Him (Character loop).
+ F4 Calendar export .ics via downloads capability (declare capabilities incl. downloads:true; keep db,user,sample,dictation). Weekly training, weekday focus, daily phone down + in bed.
+ F5 Polish/clutter + review rounds (fresh design + user agents), checklist 25/25, suites green.
+Constraints: additive state (state.exp, state.capacity none needed), never mix in-memory s with sub(); Today must stay uncluttered (mode = a chip, not a section); hedged non-causal wording; publish between features.
