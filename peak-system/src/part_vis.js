@@ -67,3 +67,20 @@ function dots14(m, e) { const d = CM[m]; if (!d || m === "none") return "";
   let c = 0, nn = 0; const cells = days(e, 14).reverse().map(k => { const r = d[1](k); if (r === null) return `<i></i>`; nn++; if (r) c++; return `<i class="${r ? "on" : "off"}"></i>`; }).join("");
   if (!nn) { const fm = {phone: "phone", caf: "caf", drinks4: "drinks", dry: "drinks", vice: "vice", protein: "protein", veg: "veg", crea: "crea", out: "out", social: "social", steps: "steps", blocks: "blocks", sun: "sun", skin: "skin"}[m]; return `<span class="tiny">${!fm || ciFields().includes(fm) ? "Not answered yet" : "Not in your check-in yet"}</span>`; }
   return `<span class="d14" title="Held ${c} of ${nn} logged days">${cells}<b>${c}/${nn}</b></span>`; }
+
+/* ---------- visual helpers: say it with shapes ---------- */
+// "If X, then Y" -> a when/then graphic
+function ifThen(plan) { const m = String(plan || "").match(/^\s*if\s+(?:it is\s+)?(.+?),\s*then\s+(?:I\s+|my\s+)?(.+?)\.?\s*$/i);
+  if (!m) return `<p>${esc(plan)}</p>`;
+  return `<div class="ift"><span class="ifc"><i>When</i><b>${esc(m[1])}</b></span><span class="ifa" aria-hidden="true">${icon("arrow", "ic sm")}</span><span class="ifd"><i>Then</i><b>${esc(m[2].charAt(0).toUpperCase() + m[2].slice(1))}</b></span></div>`; }
+// a range on a scale: now (dot) and the likely band (bar)
+function rangeBar(now, lo, hi) { const v = [now, lo, hi].map(x => parseFloat(String(x).replace(/[^\d.\-]/g, ""))); if (v.some(isNaN)) return "";
+  const mn = Math.min(...v), mx = Math.max(...v), pad = (mx - mn) * .25 || Math.abs(mx) * .1 || 1, a = mn - pad, b = mx + pad, X = x => ((x - a) / (b - a) * 100).toFixed(1);
+  return `<span class="rgb" aria-hidden="true"><i class="band" style="left:${X(Math.min(v[1], v[2]))}%;width:${Math.max(2, X(Math.max(v[1], v[2])) - X(Math.min(v[1], v[2])))}%"></i><i class="rnow" style="left:${X(v[0])}%"></i></span>`; }
+// a small directed graph: nodes on a ring, arrows for effects
+function flowMap(edges) { const names = [...new Set(edges.flatMap(e => [e.from, e.to]))].slice(0, 8); if (names.length < 2) return "";
+  const W = 320, H = 220, cx = W / 2, cy = H / 2, R = 78, pos = {}; names.forEach((nm, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / names.length; pos[nm] = [cx + R * 1.45 * Math.cos(t), cy + R * Math.sin(t)]; });
+  const ed = edges.filter(e => pos[e.from] && pos[e.to] && e.from !== e.to).map(e => { const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, k = 30 / L;
+    return `<path class="fe" d="M${(x1 + dx * k).toFixed(1)} ${(y1 + dy * k).toFixed(1)} Q${((x1 + x2) / 2 - dy * .18).toFixed(1)} ${((y1 + y2) / 2 + dx * .18).toFixed(1)} ${(x2 - dx * k).toFixed(1)} ${(y2 - dy * k).toFixed(1)}" marker-end="url(#fa)"/>`; }).join("");
+  const nd = names.map(nm => { const [x, y] = pos[nm]; return `<g class="fn"><rect x="${(x - 46).toFixed(1)}" y="${(y - 14).toFixed(1)}" width="92" height="28" rx="14"/><text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle">${esc(nm.slice(0, 13))}</text></g>`; }).join("");
+  return `<svg class="flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(edges.map(e => e.from + " affects " + e.to).join("; "))}"><defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>${ed}${nd}</svg>`; }

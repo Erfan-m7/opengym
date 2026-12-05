@@ -12,7 +12,7 @@ console.log('profile:',(await page.textContent('.twp')).replace(/\s+/g,' ').slic
 const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('peak-system-v1')));console.log('saved keys:',Object.keys(saved.twin),'raw posts saved?',JSON.stringify(saved).includes('gaming till late lol'));
 await page.click('[data-act=twinex][data-v="Train every day for 30 days"]');await page.click('[data-act=twinsim]');await page.waitForTimeout(500);
 const sp=await page.evaluate(()=>window.__prompts[1].p);console.log('sim prompt has ranges',/Research-based ranges/.test(sp),'has twin',/night owl/.test(sp));
-console.log('result:',(await page.textContent('.twr')).replace(/\s+/g,' ').slice(0,300));await page.screenshot({path:'run/twin.png',fullPage:true});
+console.log('result:',(await page.textContent('.twr')).replace(/\s+/g,' ').slice(0,300));await page.screenshot({path:'run/twin.png',fullPage:true});await page.evaluate(()=>document.querySelector('.twr').scrollIntoView());await page.screenshot({path:'run/twin-res.png'});await page.evaluate(()=>document.querySelector('.twrip').scrollIntoView());await page.screenshot({path:'run/twin-rip.png'});
 await page.fill('#twq','take steroids');await page.click('[data-act=twinsim]');await page.waitForTimeout(400);console.log('unsafe:',(await page.textContent('.twr')).replace(/\s+/g,' ').slice(0,120));
 await page.click('[data-act=twinforget]');await page.waitForTimeout(200);console.log('after forget twin?',await page.evaluate(()=>!!JSON.parse(localStorage.getItem('peak-system-v1')).twin));
 console.log('errors',errs);await b.close();

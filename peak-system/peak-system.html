@@ -1138,6 +1138,41 @@ i.cf.high{color:var(--go-ink)} i.cf.medium{color:var(--ink2)}
 .twplan .btn{margin-top:8px}
 .twhist{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .twhist .c.on{background:var(--ink);color:var(--bg)}
+/* ===== visual pass ===== */
+.ift{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.4fr);align-items:center;gap:10px;padding:14px 16px}
+.ifc,.ifd{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ifc i,.ifd i{font-style:normal;font:700 .75rem/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--ink3)}
+.ifc b{font:600 1rem/1.3 var(--display);color:var(--go-ink)} .ifd b{font-weight:600;line-height:1.35}
+.ifa{color:var(--go-ink);display:flex}
+.planc{padding:0}
+.rgb{position:relative;display:block;height:8px;border-radius:4px;background:var(--sunk);margin:6px 0 2px}
+.rgb .band{position:absolute;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--go) 70%,transparent)}
+.rgb .rnow{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:4px;background:var(--ink)}
+.dbar{display:block;height:4px;border-radius:4px;background:var(--sunk);margin:4px 0 2px;overflow:hidden}
+.dbar b{display:block;height:100%;background:var(--go);border-radius:4px}
+details.simw>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;cursor:pointer;list-style:none}
+details.simw>summary::-webkit-details-marker{display:none}
+details.simw>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--ink3);border-bottom:1.5px solid var(--ink3);transform:rotate(45deg);flex:none;margin-left:auto}
+details.simw[open]>summary::after{transform:rotate(-135deg)}
+.twadh2{display:flex;align-items:center;gap:14px}
+.twadh2 p{margin:2px 0 0}
+.twtl2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.twstep2{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--r-sm);background:var(--sunk)}
+.tw-when{font:700 .75rem/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--go-ink)}
+.tw-row{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;font-size:.875rem;line-height:1.35}
+.tw-row .ic{color:var(--ink3);margin-top:2px}
+.twm2{display:flex;flex-direction:column}
+.tm{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "bar bar" "v v";gap:0 8px;padding:10px 0;border-top:1px solid var(--line)}
+.tm-n{grid-area:n;font-weight:600;font-size:.875rem} .tm-v{grid-area:v;font-size:.875rem;color:var(--ink2)} .tm-v b{color:var(--ink)}
+.tm .rgb{grid-area:bar} .tm-b{grid-area:b;font-size:.75rem;font-weight:600;color:var(--ink3);text-transform:capitalize}
+.tm-b.high{color:var(--go-ink)}
+.flow{width:100%;max-width:420px;height:auto;display:block;margin:4px auto}
+.flow .fe{fill:none;stroke:var(--go);stroke-width:2}
+.flow marker path{fill:var(--go)}
+.flow .fn rect{fill:var(--surface);stroke:var(--line)}
+.flow .fn text{font:600 12px var(--body);fill:var(--ink)}
+.planc{display:block}.planc .ift{width:100%}
+.pfold>summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:2px}.pfold>summary::-webkit-details-marker{display:none}.pfold:not([open]){align-self:start}
 </style>
 <a class="skip" href="#view">Skip to content</a>
 <nav class="rail" aria-label="Sections">
@@ -1950,7 +1985,7 @@ function vArea(a) {
     ${ui.gedit === a.id ? `<div class="gopts" role="group" aria-label="Choose a goal">${a.goals.map(x => `<button class="c" data-act="setgoal" data-id="${a.id}" data-v="${x[0]}" aria-pressed="${x[0] === g[0]}">${esc(fill(x[1], n))}</button>`).join("")}</div>` : ""}${on ? "" : `<div class="row"><button class="btn sm" data-act="area-on" data-id="${a.id}">Work on this</button></div>`}</section>`;
   if (on) h += `<section class="sec"><header><h2>Coach</h2>${fixes ? `<span class="fx">${fixes} to fix</span>` : ""}</header><div class="card list">${ins.length ? insRow(ins[0], ins[0].area !== a.id, 1) + (ins.length > 1 ? `<details class="moreins"><summary>See ${ins.length - 1} more</summary>${ins.slice(1).map(x => insRow(x, x.area !== a.id, 1)).join("")}</details>` : "") : `<div class="empty">Nothing to change right now.</div>`}</div></section>`;
   if (on) h += ui.pedit === a.id ? `<section class="sec"><h2>Your plan</h2><form class="card pad" data-form="plan" data-id="${a.id}"><label class="tiny" for="plan-${a.id}">If [time or cue], then [action]</label><textarea class="inp ta" id="plan-${a.id}" name="plan" maxlength="160" rows="2">${esc(plan)}</textarea><div class="row"><button class="btn sm" type="submit">Save plan</button><button class="btn ghost sm" type="button" data-act="pedit" data-id="${a.id}">Cancel</button></div></form></section>`
-    : `<section class="sec"><header><h2>Your plan</h2><button class="link" data-act="pedit" data-id="${a.id}" style="min-height:0">Edit</button></header><div class="card planc"><span class="ibadge">${icon("arrow")}</span><p>${esc(plan)}</p></div></section>`;
+    : `<section class="sec"><header><h2>Your plan</h2><button class="link" data-act="pedit" data-id="${a.id}" style="min-height:0">Edit</button></header><div class="card planc">${ifThen(plan)}</div></section>`;
   if (a.chart) h += a.chart(e, n);
   if (a.extra) h += a.extra(e, n);
   h += `<section class="sec"><details class="card more"><summary>The evidence</summary><div class="facts" style="padding:0 16px">${facts.map(s => fact(s, n)).join("")}</div><div class="pad">${pts(a.learn())}<div><button class="link" data-act="lib" ${lib}>Related claims in the Library</button></div></div></details>
@@ -1960,9 +1995,9 @@ function vArea(a) {
 function liftLog() {
   const sel = ui.day, today = key(new Date()), cur = state.lifts[sel] || {}, wk = trainDays(sel, "lift").c, mon = monday(fromKey(sel));
   let h = programCard() + `<section class="sec" id="lifts"><header><h2>${sel === today ? "Today\u2019s lifts" : "Lifts on " + esc(nice(sel))}</h2>${sel !== today ? `<button class="link" data-act="day" data-k="${today}" style="min-height:0">Back to today</button>` : ""}</header>
-    ${(g => !g ? "" : g.miss ? `<p class="tiny">${esc(g.miss)}</p>` : `<div class="gp"><span class="bar ${g.p >= 1 ? "w" : "l"}"><i style="width:${Math.round(g.p * 100)}%"></i></span><span class="small">${g.p >= 1 ? `${esc(g.ex)} goal reached. Set the next one.` : `${esc(g.ex)}: ${Math.round(g.p * 100)}% of your goal by estimated strength. Latest ${esc(liftTxt(g.best, 1))}`}</span></div>`)(liftGoal())}${ui.goalEdit || !state.goal ? `<form class="row" data-form="goal"><label class="skip" for="goal">Your lifting goal</label><input class="inp" id="goal" name="goal" maxlength="80" placeholder="Lifting goal, e.g. bench 60 kg for 8" value="${esc(state.goal)}" style="flex:1;min-width:200px"><button class="btn ghost sm" type="submit">Save goal</button></form>` : `<p class="small muted">Goal: ${esc(state.goal)} <button class="link gch" data-act="goaledit" aria-expanded="false">Edit</button></p>`}
+    ${(g => !g ? "" : g.miss ? `<p class="tiny">${esc(g.miss)}</p>` : `<div class="gp"><span class="bar ${g.p >= 1 ? "w" : "l"}"><i style="width:${Math.round(g.p * 100)}%"></i></span><span class="small">${g.p >= 1 ? `${esc(g.ex)} goal reached. Set the next one.` : `<b>${esc(g.ex)}</b> ${Math.round(g.p * 100)}% to goal · latest ${esc(liftTxt(g.best, 1))}`}</span></div>`)(liftGoal())}${ui.goalEdit || !state.goal ? `<form class="row" data-form="goal"><label class="skip" for="goal">Your lifting goal</label><input class="inp" id="goal" name="goal" maxlength="80" placeholder="Lifting goal, e.g. bench 60 kg for 8" value="${esc(state.goal)}" style="flex:1;min-width:200px"><button class="btn ghost sm" type="submit">Save goal</button></form>` : `<p class="small muted">Goal: ${esc(state.goal)} <button class="link gch" data-act="goaledit" aria-expanded="false">Edit</button></p>`}
     ${(() => { const cur = state.lifts[sel] || {}, rows = SLOTS.filter(([id]) => cur[id]); if (ui.liftEdit) return "";
-      return `<div class="card list liftsum">${rows.length ? rows.map(([id, label]) => { const r = cur[id], nx = r.reps >= 12 ? `${r.kg ? (r.kg + 2.5) + " kg \u00d7 6\u20138" : "add weight"}` : `${r.kg ? r.kg + " kg \u00d7 " : ""}${+r.reps + 1}${r.kg ? "" : " reps"}`; return `<div class="lsr"><span class="ln2">${esc(r.ex || label)}</span><span class="num">${esc(liftTxt(r))}</span><span class="nx">Next ${esc(nx)}</span></div>`; }).join("") : `<div class="empty small">No lifts logged today. Your session is in Your program above.</div>`}<div class="row" style="padding:10px 16px"><button class="btn ghost sm" data-act="liftedit" aria-expanded="false">${rows.length ? "Edit lifts" : "Add lifts here"}</button></div></div>`; })()}
+      return `<div class="card list liftsum">${rows.length ? rows.map(([id, label]) => { const r = cur[id], nx = r.reps >= 12 ? `${r.kg ? (r.kg + 2.5) + " kg \u00d7 6\u20138" : "add weight"}` : `${r.kg ? r.kg + " kg \u00d7 " : ""}${+r.reps + 1}${r.kg ? "" : " reps"}`; return `<div class="lsr"><span class="ln2">${esc(r.ex || label)}</span><span class="num">${esc(liftTxt(r))}</span><span class="nx">Next ${esc(nx)}</span></div>`; }).join("") : `<div class="empty small">No lifts yet today.</div>`}<div class="row" style="padding:10px 16px"><button class="btn ghost sm" data-act="liftedit" aria-expanded="false">${rows.length ? "Edit lifts" : "Add lifts here"}</button></div></div>`; })()}
     <form class="card list" data-form="lift">`;
   const fStart = h.lastIndexOf('<form class="card list" data-form="lift">');
   const lastK = Object.keys(state.lifts).filter(k => k < sel).sort().pop(), wkLifted = days(key(new Date()), 7).filter(k => state.lifts[k]), shown = SLOTS.filter(([id]) => cur[id] || (lastK ? state.lifts[lastK][id] : true) || (wkLifted.length && !wkLifted.some(k => state.lifts[k][id]))).map(s => s[0]);
@@ -2056,6 +2091,23 @@ function dots14(m, e) { const d = CM[m]; if (!d || m === "none") return "";
   let c = 0, nn = 0; const cells = days(e, 14).reverse().map(k => { const r = d[1](k); if (r === null) return `<i></i>`; nn++; if (r) c++; return `<i class="${r ? "on" : "off"}"></i>`; }).join("");
   if (!nn) { const fm = {phone: "phone", caf: "caf", drinks4: "drinks", dry: "drinks", vice: "vice", protein: "protein", veg: "veg", crea: "crea", out: "out", social: "social", steps: "steps", blocks: "blocks", sun: "sun", skin: "skin"}[m]; return `<span class="tiny">${!fm || ciFields().includes(fm) ? "Not answered yet" : "Not in your check-in yet"}</span>`; }
   return `<span class="d14" title="Held ${c} of ${nn} logged days">${cells}<b>${c}/${nn}</b></span>`; }
+
+/* ---------- visual helpers: say it with shapes ---------- */
+// "If X, then Y" -> a when/then graphic
+function ifThen(plan) { const m = String(plan || "").match(/^\s*if\s+(?:it is\s+)?(.+?),\s*then\s+(?:I\s+|my\s+)?(.+?)\.?\s*$/i);
+  if (!m) return `<p>${esc(plan)}</p>`;
+  return `<div class="ift"><span class="ifc"><i>When</i><b>${esc(m[1])}</b></span><span class="ifa" aria-hidden="true">${icon("arrow", "ic sm")}</span><span class="ifd"><i>Then</i><b>${esc(m[2].charAt(0).toUpperCase() + m[2].slice(1))}</b></span></div>`; }
+// a range on a scale: now (dot) and the likely band (bar)
+function rangeBar(now, lo, hi) { const v = [now, lo, hi].map(x => parseFloat(String(x).replace(/[^\d.\-]/g, ""))); if (v.some(isNaN)) return "";
+  const mn = Math.min(...v), mx = Math.max(...v), pad = (mx - mn) * .25 || Math.abs(mx) * .1 || 1, a = mn - pad, b = mx + pad, X = x => ((x - a) / (b - a) * 100).toFixed(1);
+  return `<span class="rgb" aria-hidden="true"><i class="band" style="left:${X(Math.min(v[1], v[2]))}%;width:${Math.max(2, X(Math.max(v[1], v[2])) - X(Math.min(v[1], v[2])))}%"></i><i class="rnow" style="left:${X(v[0])}%"></i></span>`; }
+// a small directed graph: nodes on a ring, arrows for effects
+function flowMap(edges) { const names = [...new Set(edges.flatMap(e => [e.from, e.to]))].slice(0, 8); if (names.length < 2) return "";
+  const W = 320, H = 220, cx = W / 2, cy = H / 2, R = 78, pos = {}; names.forEach((nm, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / names.length; pos[nm] = [cx + R * 1.45 * Math.cos(t), cy + R * Math.sin(t)]; });
+  const ed = edges.filter(e => pos[e.from] && pos[e.to] && e.from !== e.to).map(e => { const [x1, y1] = pos[e.from], [x2, y2] = pos[e.to], dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, k = 30 / L;
+    return `<path class="fe" d="M${(x1 + dx * k).toFixed(1)} ${(y1 + dy * k).toFixed(1)} Q${((x1 + x2) / 2 - dy * .18).toFixed(1)} ${((y1 + y2) / 2 + dx * .18).toFixed(1)} ${(x2 - dx * k).toFixed(1)} ${(y2 - dy * k).toFixed(1)}" marker-end="url(#fa)"/>`; }).join("");
+  const nd = names.map(nm => { const [x, y] = pos[nm]; return `<g class="fn"><rect x="${(x - 46).toFixed(1)}" y="${(y - 14).toFixed(1)}" width="92" height="28" rx="14"/><text x="${x.toFixed(1)}" y="${(y + 4.5).toFixed(1)}" text-anchor="middle">${esc(nm.slice(0, 13))}</text></g>`; }).join("");
+  return `<svg class="flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(edges.map(e => e.from + " affects " + e.to).join("; "))}"><defs><marker id="fa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>${ed}${nd}</svg>`; }
 /* ---------- character: the person you're becoming ---------- */
 function charDefaults() {
   return {who: "", trainAt: "17:30", trainDays: [1, 3, 5],
@@ -2595,7 +2647,7 @@ function programCard() {
     <ul>${S.main.map(m => { const t = exTarget(m, k, mode); return `<li><span>${esc(m.ex)}</span><b class="num">${esc(tgtTxt(t))}</b></li>`; }).join("")}${S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul></div>`; };
   const td = state.char.trainDays.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ");
   return `<section class="sec" id="program"><header><h2>Your program</h2><span class="tiny">${td || "Pick training days"} · A and B alternate</span></header>
-    <div class="card pad prog"><div class="pcols">${col("A")}${col("B")}</div>
+    <div class="card pad prog"><div class="pcols">${col(nextS)}<details class="pcol pfold"><summary><span class="eyebrow">Then</span><b>${PROG[nextS === "A" ? "B" : "A"].t}</b><span class="small muted">${esc(PROG[nextS === "A" ? "B" : "A"].sub)}</span></summary>${col(nextS === "A" ? "B" : "A").replace(/^<div class="pcol[^"]*">[\s\S]*?<ul>/, "<ul>").replace(/<\/div>$/, "")}</details></div>
     <details class="why"><summary>How the weights move</summary><ul class="small muted rules2">
       <li>Every set at the top of the range: next time add 5 kg on squat and deadlift, 2.5 kg on upper-body lifts.</li>
       <li>Otherwise: same weight, one more rep.</li>
@@ -2944,9 +2996,9 @@ function vSystem() {
     <div class="sp-sec"><span class="sp-l">Experiments</span><span class="sp-s">${(state.exps || []).length ? `${expActive() ? "1 running" : "None running"} · ${(state.exps || []).filter(x => x.closed || runKey() >= expEnd(x)).length} finished` : "None yet. Start one on Week."}</span></div>
   </aside>`;
   // middle: the human system
-  const card = D => { const x = sc.d[D.id]; return `<a class="dom${x ? "" : " na"}" href="#${D.area}"><span class="dl">${D.t}</span>${x ? `<span class="dv"><b class="num">${x.s}</b><small>/100</small></span><span class="dw ${SCORE_CLS(x.s)}">${SCORE_WORD(x.s)}</span>${x.m.map(m => `<span class="dm">${esc(m)}</span>`).join("")}` : `<span class="dm">No data this week</span>`}</a>`; };
+  const card = D => { const x = sc.d[D.id]; return `<a class="dom${x ? "" : " na"}" href="#${D.area}"><span class="dl">${D.t}</span>${x ? `<span class="dv"><b class="num">${x.s}</b><small>/100</small></span><span class="dw ${SCORE_CLS(x.s)}">${SCORE_WORD(x.s)}</span><i class="dbar"><b style="width:${x.s}%"></b></i><span class="dm">${esc(x.m[0])}</span>` : `<span class="dm">No data this week</span>`}</a>`; };
   h += `<section class="sysmid card" aria-label="Human system"><header class="sx-h"><h2>Human system</h2><span class="tiny">Last 7 days</span></header>
-    <div class="hs">${DOMAINS.slice(0, 4).map(card).join("")}<div class="hs-map${L0.shown.length ? "" : " empty"}">${L0.shown.length ? linkMap(L0) : ""}<p class="tiny hs-cap">${L0.keystone ? `Keystone: <b>${esc(LEVERS[L0.keystone.lv].t)}</b>. It goes with better ${L0.keystone.links.map(x => OUTCOMES[x.oc].t).join(" and ")} in your days.` : L0.shown.length ? "Early signs only. Lines firm up as you run more days." : `No clear links yet (${L0.daysIn} days with energy or mood). Run your days and answer “How do you feel?” and the map draws itself.`}</p></div>${DOMAINS.slice(4).map(card).join("")}</div><div class="hs-exp"><section class="sx"><header class="sx-h"><h2>Experiments</h2>${expActive() ? `<span class="tiny">1 running</span>` : `<a class="more2" href="#week">Start one${icon("arrow", "ic xs")}</a>`}</header>${(state.exps || []).length ? `<table class="xt"><thead><tr><th>Experiment</th><th>Metric</th><th>Result</th><th>Status</th></tr></thead><tbody>${(state.exps || []).slice(-5).reverse().map(x => { const ex = EXP[x.id], r = expResult(x); return `<tr><td>${esc(ex.t)}<span class="tiny">${esc(ex.hyp)}</span></td><td>${ex.metric === "sleepH" ? "Sleep" : ex.metric === "energy" ? "Energy" : "Mood"}</td><td class="num">${esc(expDiffTxt(ex, r.diff))}</td><td><i class="st ${r.status}"></i>${esc(EXP_STATUS[r.status])}</td></tr>`; }).join("")}</tbody></table>` : `<p class="small muted">One change for 7 days, measured against your previous two weeks.</p>`}</section></div></section>`;
+    <div class="hs">${DOMAINS.slice(0, 4).map(card).join("")}<div class="hs-map${L0.shown.length ? "" : " empty"}">${L0.shown.length ? linkMap(L0) : ""}<p class="tiny hs-cap">${L0.keystone ? `Keystone: <b>${esc(LEVERS[L0.keystone.lv].t)}</b>. It goes with better ${L0.keystone.links.map(x => OUTCOMES[x.oc].t).join(" and ")} in your days.` : L0.shown.length ? "Early signs only. Lines firm up as you run more days." : `No links yet · ${L0.daysIn} days logged. Morning check-ins draw the map.`}</p></div>${DOMAINS.slice(4).map(card).join("")}</div><div class="hs-exp"><section class="sx"><header class="sx-h"><h2>Experiments</h2>${expActive() ? `<span class="tiny">1 running</span>` : `<a class="more2" href="#week">Start one${icon("arrow", "ic xs")}</a>`}</header>${(state.exps || []).length ? `<table class="xt"><thead><tr><th>Experiment</th><th>Metric</th><th>Result</th><th>Status</th></tr></thead><tbody>${(state.exps || []).slice(-5).reverse().map(x => { const ex = EXP[x.id], r = expResult(x); return `<tr><td>${esc(ex.t)}<span class="tiny">${esc(ex.hyp)}</span></td><td>${ex.metric === "sleepH" ? "Sleep" : ex.metric === "energy" ? "Energy" : "Mood"}</td><td class="num">${esc(expDiffTxt(ex, r.diff))}</td><td><i class="st ${r.status}"></i>${esc(EXP_STATUS[r.status])}</td></tr>`; }).join("")}</tbody></table>` : `<p class="small muted">One change for 7 days, measured against your previous two weeks.</p>`}</section></div></section>`;
   // right: rhythm, sleep, momentum + balance, experiments
   h += `<div class="sysright">
     <section class="card sx"><header class="sx-h"><h2>Energy rhythm</h2><span class="tiny">7 days</span></header>${rhythm(e)}</section>
@@ -3085,22 +3137,22 @@ function vSim() {
   const pct = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%", kgf = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + " kg", hmf = v => (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 60)) + " min", sc = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1);
   const sq = B.lifts.squat, bn = B.lifts.bench;
   const tiles = [
-    ["strength", "Strength", `${pct(d.strength[0])} to ${pct(d.strength[1])}`, `${B.sessions >= 2.5 && (sel.has("train3") || sel.has("train30")) ? "If you keep training: " : ""}Squat ${Math.round(sq.v)} → ${Math.round(sq.v * (1 + mid(d.strength)))} kg, bench ${Math.round(bn.v)} → ${Math.round(bn.v * (1 + mid(d.strength)))} kg (estimated max)${sq.est ? ", from body weight" : ""}`],
+    ["strength", "Strength", `${pct(d.strength[0])} to ${pct(d.strength[1])}`, `Squat ${Math.round(sq.v)}→${Math.round(sq.v * (1 + mid(d.strength)))} · Bench ${Math.round(bn.v)}→${Math.round(bn.v * (1 + mid(d.strength)))} kg`],
     ["kg", "Body weight", rng(d.kg, kgf), `${B.kg.toFixed(1)} kg now`],
     ["sleep", "Sleep", rng(d.sleep, hmf), `${hm(B.sleep)} now${B.sleepN ? "" : " (assumed)"}`],
     ["energy", "Energy", rng(d.energy, sc), `${B.energy.toFixed(1)} of 5 now${B.enN ? "" : " (assumed)"}`],
     ["mood", "Mood", rng(d.mood, sc), `${B.mood.toFixed(1)} of 5 now${B.moN ? "" : " (assumed)"}`]];
-  let h = sysNav("simulate") + `<div class="head"><h1>Simulate</h1><p class="sub">Pick changes and see where they could take you. Ranges from research, starting from your numbers.</p></div>`;
+  let h = sysNav("simulate") + `<div class="head"><h1>Simulate</h1><p class="sub">What-if, from your own numbers.</p></div>`;
   h += twinSection();
   h += `<section class="sec" data-key="pick"><header><h2>Quick model</h2><span class="tiny">${sel.size} chosen</span></header><div class="simchips" role="group" aria-label="Changes to simulate">${SIMS.map(s => `<button class="c" data-act="simtog" data-s="${s.id}" aria-pressed="${sel.has(s.id)}">${esc(s.t)}</button>`).join("")}</div>
     <div class="simrow"><div class="seg2" role="group" aria-label="How long">${[30, 90, 180].map(v => `<button data-act="simh" data-v="${v}" aria-pressed="${T === v}">${v} days</button>`).join("")}</div>
     <label class="skip" for="simsup">A supplement</label><select class="inp" id="simsup" data-simsup><option value="">Check a supplement…</option>${VERDICTS.filter(v => v[2] === 0).map((v, i) => `<option value="${esc(v[0])}"${ui.simSup === v[0] ? " selected" : ""}>${esc(v[0])}</option>`).join("")}</select></div>
     ${ui.simSup ? (v => v ? `<div class="card pad supc v-${v[1]}"><b>${esc(v[0])}</b> <span class="pill ${v[1]}">${VLABEL[v[1]]}</span><p class="small">${esc(v[3])}</p><p class="tiny">${v[1] === "w" ? (v[0] === "Creatine monohydrate" ? "Add it to the simulation above to see the effect." : "A real but modest effect. Not modelled in the chart.") : v[1] === "l" ? "Maybe a small effect for some people. Not modelled." : v[1] === "s" ? "No effect expected. Save the money." : "Not recommended: the risk outweighs any benefit."}</p></div>` : "")(VERDICTS.find(x => x[0] === ui.simSup)) : ""}</section>`;
   if (!sel.size) return h + `<p class="small muted">Choose at least one change.</p>`;
-  h += `<section class="sec" data-key="res"><header><h2>By day ${T}</h2><span class="tiny">Likely range</span></header><div class="simtiles">${tiles.map(([m, t, v, s]) => `<button class="simt${metric === m ? " on" : ""}" data-act="simm" data-v="${m}" aria-pressed="${metric === m}"><span class="dl">${t}</span><b class="num">${esc(v)}</b><span class="tiny">${esc(s)}</span></button>`).join("")}</div>
+  h += `<section class="sec" data-key="res"><header><h2>By day ${T}</h2><span class="tiny">Likely range</span></header><div class="simtiles">${tiles.map(([m, t, v, s]) => `<button class="simt${metric === m ? " on" : ""}" data-act="simm" data-v="${m}" aria-pressed="${metric === m}"><span class="dl">${t}</span><b class="num">${esc(v)}</b>${(r => rangeBar(0, r[0], r[1]))(d[m])}<span class="tiny">${esc(s)}</span></button>`).join("")}</div>
     <div class="card pad simcw">${simChart(R, metric, T)}<p class="tiny">Dashed: where you are now. Green: the likely path, with its range.</p></div></section>`;
-  h += `<section class="sec" data-key="why"><header><h2>What changes</h2></header><div class="card list">${R.lines.map(([id, txt]) => `<div class="simw"><b>${esc(SIM[id].t)} <span class="pill w">${esc(SIM[id].g)}</span></b><p class="small">${esc(txt)}</p>${SIM[id].exp && !expActive() ? `<button class="btn ghost sm" data-act="expstart" data-id="${SIM[id].exp}">Try it for 7 days</button>` : ""}</div>`).join("")}</div>
-    <p class="tiny">A projection from average research results applied to your numbers, assuming you follow it about 80% of the time. People vary a lot; your own experiments are the real test. Not medical advice.</p></section>`;
+  h += `<section class="sec" data-key="why"><header><h2>What changes</h2></header><div class="card list">${R.lines.map(([id, txt]) => `<details class="simw"><summary><b>${esc(SIM[id].t)}</b><span class="pill w">${esc(SIM[id].g)}</span></summary><p class="small">${esc(txt)}</p>${SIM[id].exp && !expActive() ? `<button class="btn ghost sm" data-act="expstart" data-id="${SIM[id].exp}">Try it for 7 days</button>` : ""}</details>`).join("")}</div>
+    <p class="tiny">Research averages on your numbers, at about 80% follow-through. Not medical advice.</p></section>`;
   return h;
 }
 /* ---------- the AI twin: a profile from his own words, and simulations run through it ----------
@@ -3241,13 +3293,13 @@ function twinSection() {
   const tw = state.twin, busy = ui.twinBusy, can = !!SAMPLE, imgOK = SAMPLE_LIMITS && SAMPLE_LIMITS.images;
   const stop = `<button class="btn ghost sm" data-act="twinstop">Stop</button>`, spin = t => `<p class="small twbusy"><span class="spin" aria-hidden="true"></span>${t}</p>`;
   let h = `<section class="sec" data-key="twin"><header><h2>Your twin</h2><span class="tiny">${tw ? `Built ${esc(nice(tw.built, {day: "numeric", month: "short"}))} from ${tw.sources.posts} posts${tw.sources.images ? ` and ${tw.sources.images} screenshots` : ""}` : "AI, from your own words"}</span></header>`;
-  if (!can) h += `<div class="card pad"><p class="small muted">Your twin uses Claude, which runs when this page is open in claude.ai. The quick model below still works here.</p></div>`;
+  if (!can) h += `<div class="card pad"><p class="small muted">Needs Claude: open this page in claude.ai. The quick model below works anywhere.</p></div>`;
   else if (!tw || ui.twinRebuild) {
     const files = ui.twinFiles || [];
-    h += `<div class="card pad twb"><p class="small">Paste notes, journal entries or posts, or add your social media data export, so the simulations run on how you actually live.</p>
+    h += `<div class="card pad twb"><p class="small">Your posts or notes, so simulations run on how you actually live.</p>
       <label class="skip" for="twtext">Your text or posts</label><textarea class="inp ta" id="twtext" data-twtext rows="4" maxlength="40000" placeholder="Paste posts, captions or a few journal entries">${esc(ui.twinText || "")}</textarea>
       <div class="row"><label class="btn ghost sm filebtn">Add files<input type="file" id="twfile" data-twfile multiple accept=".txt,.md,.csv,.json,.js${imgOK ? "," + imgOK.mediaTypes.join(",") : ""}" class="skip"></label><span class="tiny">${files.length ? files.map(f => `${esc(f.name)} (${f.n} ${f.img ? "image" : "posts"})`).join(" \u00b7 ") : `Exports: X/Twitter tweets.js, Instagram or Facebook JSON, CSV, text${imgOK ? ", or screenshots" : ""}`}</span></div>
-      <p class="tiny">Read in your browser and sent to Claude only for this request. Only the profile it returns is saved, never your posts.</p>
+      <p class="tiny">Only the profile is saved, never your posts.</p>
       ${busy === "build" ? spin("Reading your posts. This can take a minute.") + stop : `<div class="row"><button class="btn sm" data-act="twinbuild">Build my twin</button>${tw ? `<button class="btn ghost sm" data-act="twincancel">Cancel</button>` : ""}</div>`}</div>`;
   } else {
     const P = tw.profile, chip = (x, k) => `<li title="${esc(x.evidence || "")}"><span>${esc(x[k])}</span><i class="cf ${x.confidence}">${x.confidence}</i></li>`, grp = (t, a, k = "item") => a && a.length ? `<div class="twg"><span class="dl">${t}</span><ul>${a.map(x => chip(x, k)).join("")}</ul></div>` : "";
@@ -3270,10 +3322,10 @@ function twinResult(run) {
   const r = run.r, runs = state.twinRuns || [];
   let h = `<div class="card twr" data-key="twr"><div class="twr-h"><span class="eyebrow">Simulation \u00b7 ${run.T} days</span><b class="twhl">${esc(r.headline)}</b><span class="small muted">\u201c${esc(run.q)}\u201d</span></div>`;
   if (r.unsafe) return h + `<div class="twsafe"><b>Not safe as described</b><p class="small">${esc(r.safety)}</p></div></div>`;
-  h += `<div class="twadh"><span class="dl">Chance you stick with it</span><div class="adh"><i style="width:${r.adherence.chance}%"></i></div><b class="num">${r.adherence.chance}%</b><p class="small muted">${esc(r.adherence.why)}</p></div>`;
-  if (r.timeline.length) h += `<div class="twtl">${r.timeline.map(t => `<div class="twstep"><span class="dl">${esc(t.when)}</span>${t.body ? `<p><b>Body</b> ${esc(t.body)}</p>` : ""}${t.mind ? `<p><b>Mind</b> ${esc(t.mind)}</p>` : ""}${t.life ? `<p><b>Life</b> ${esc(t.life)}</p>` : ""}</div>`).join("")}</div>`;
-  if (r.metrics.length) h += `<div class="simtiles twm">${r.metrics.map(m => `<div class="simt"><span class="dl">${esc(m.name)}</span><b class="num">${esc(m.low)}${m.high && m.high !== m.low ? ` to ${esc(m.high)}` : ""}${m.unit ? " " + esc(m.unit) : ""}</b><span class="tiny">${m.now ? `Now ${esc(m.now)} \u00b7 ` : ""}${esc(m.basis)} \u00b7 ${m.confidence} confidence</span></div>`).join("")}</div>`;
-  if (r.ripple.length) h += `<div class="twrip"><span class="dl">How it ripples</span>${r.ripple.map(x => `<div class="rip"><span class="rn">${esc(x.from)}</span><span class="ra2" aria-hidden="true">\u2192</span><span class="rn">${esc(x.to)}</span><span class="small muted">${esc(x.effect)}</span></div>`).join("")}</div>`;
+  h += `<div class="twadh2">${ring(r.adherence.chance / 100, r.adherence.chance >= 60 ? "w" : "l", `<b class="num">${r.adherence.chance}<small>%</small></b>`, 64)}<div><span class="dl">Chance you stick with it</span><p class="small muted">${esc(r.adherence.why)}</p></div></div>`;
+  if (r.timeline.length) h += `<div class="twtl2">${r.timeline.map(t => `<div class="twstep2"><span class="tw-when">${esc(t.when)}</span>${[["train", "Body", t.body], ["focus", "Mind", t.mind], ["people", "Life", t.life]].filter(x => x[2]).map(([ic, lab, txt]) => `<span class="tw-row" title="${lab}">${icon(ic, "ic xs")}<span>${esc(txt)}</span></span>`).join("")}</div>`).join("")}</div>`;
+  if (r.metrics.length) h += `<div class="twm2">${r.metrics.map(m => `<div class="tm"><span class="tm-n">${esc(m.name)}</span>${rangeBar(m.now, m.low, m.high)}<span class="tm-v num">${m.now ? `${esc(m.now)} \u2192 ` : ""}<b>${esc(m.low)}${m.high && m.high !== m.low ? `\u2013${esc(m.high)}` : ""}</b>${m.unit ? " " + esc(m.unit) : ""}</span><span class="tm-b ${m.confidence}" title="${esc(m.basis)}, ${m.confidence} confidence">${esc(m.basis)}</span></div>`).join("")}</div>`;
+  if (r.ripple.length) h += `<div class="twrip"><span class="dl">How it ripples</span>${flowMap(r.ripple)}<details class="why"><summary>What each arrow means</summary>${r.ripple.map(x => `<p class="small"><b>${esc(x.from)} \u2192 ${esc(x.to)}</b> ${esc(x.effect)}</p>`).join("")}</details></div>`;
   if (r.derailers.length) h += `<div class="twder"><span class="dl">What could derail you</span>${r.derailers.map(d => `<p class="small"><b>${esc(d.risk)}</b> ${esc(d.counter)}</p>`).join("")}</div>`;
   if (r.plan.length) h += `<div class="twplan"><span class="dl">Your first three steps</span><ol>${r.plan.map(p => `<li>${esc(p)}</li>`).join("")}</ol>${(() => { const m = run.hits.map(id => SIM[id] && SIM[id].exp).find(Boolean); return m && !expActive() ? `<button class="btn sm" data-act="expstart" data-id="${m}">Try it for 7 days</button>` : ""; })()}</div>`;
   h += `<p class="tiny twev">${esc(r.evidence)} A simulation, not a prediction. Not medical advice.</p>`;

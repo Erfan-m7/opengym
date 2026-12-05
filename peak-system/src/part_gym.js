@@ -49,7 +49,7 @@ function programCard() {
     <ul>${S.main.map(m => { const t = exTarget(m, k, mode); return `<li><span>${esc(m.ex)}</span><b class="num">${esc(tgtTxt(t))}</b></li>`; }).join("")}${S.acc.map(([a, sr]) => `<li class="acc"><span>${esc(a)}</span><span class="num">${sr}</span></li>`).join("")}</ul></div>`; };
   const td = state.char.trainDays.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ");
   return `<section class="sec" id="program"><header><h2>Your program</h2><span class="tiny">${td || "Pick training days"} · A and B alternate</span></header>
-    <div class="card pad prog"><div class="pcols">${col("A")}${col("B")}</div>
+    <div class="card pad prog"><div class="pcols">${col(nextS)}<details class="pcol pfold"><summary><span class="eyebrow">Then</span><b>${PROG[nextS === "A" ? "B" : "A"].t}</b><span class="small muted">${esc(PROG[nextS === "A" ? "B" : "A"].sub)}</span></summary>${col(nextS === "A" ? "B" : "A").replace(/^<div class="pcol[^"]*">[\s\S]*?<ul>/, "<ul>").replace(/<\/div>$/, "")}</details></div>
     <details class="why"><summary>How the weights move</summary><ul class="small muted rules2">
       <li>Every set at the top of the range: next time add 5 kg on squat and deadlift, 2.5 kg on upper-body lifts.</li>
       <li>Otherwise: same weight, one more rep.</li>
