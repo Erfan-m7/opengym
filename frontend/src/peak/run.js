@@ -2,7 +2,7 @@
 import {
   state, ui, save, touch, toast, L, setL,
   TIME, pad, key, addDays, fromKey, nice,
-  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewDue,
+  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel,
 } from './core.js'
 import { dayPlan, held, cfill } from './char.js'
 import { PROG, sessionFor, sessionTargets } from './gym.js'
@@ -314,14 +314,10 @@ export function vRunModel(n, today) {
   const trI = R.items.find(x => x.id === 'train')
   const session = trI && !trI.st && R.hero !== trI && trI.r > R.pos ? {title: `Today’s session · ${tclock(trI.m)}`, time: tclock(trI.m)} : null
 
-  // the weekly review card, when it is due
-  const RD = reviewDue()
-  const rvDue = !alert && !(state.reviewed >= RD.due || state.started > RD.start || !state.areas.length)
-  const rvTop = rvDue ? coach(state.areas, RD.end, n).find(x => x.tone === 'fix') : null
-  const rvFocus = rvTop ? rvTop.title : null
+  const rv = alert ? {show: false, focus: null} : reviewCardModel(n)
 
   const ins = todayNotes(today, n).concat(coach(state.areas, today, n, 1)).filter(x =>
-    x.title !== rvFocus && (!alert || x.title !== alert.title) && x.tone !== 'start' && x.tone !== 'pattern' && x.tone !== 'win' &&
+    x.title !== rv.focus && (!alert || x.title !== alert.title) && x.tone !== 'start' && x.tone !== 'pattern' && x.tone !== 'win' &&
     !/sets in 7 days$|has stalled at/.test(x.title) &&
     !(R.p.adapt.items.breakfast && /^Protein hit/.test(x.title)) &&
     !(R.p.adapt.bed && /^Sleep is short/.test(x.title)))
@@ -356,7 +352,7 @@ export function vRunModel(n, today) {
     },
     session,
     adj: adjCardModel(AD2, k, n, ins.length ? ins[0] : null),
-    review: rvDue,
+    review: rv.show,   // the "Review your week" link
   }
 }
 

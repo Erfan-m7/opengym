@@ -2,9 +2,9 @@
 import {
   state, ui, save, touch, toast,
   pad, key, addDays, fromKey, nice,
-  clock, nums,
+  clock, nums, toMin,
 } from './core.js'
-import { dayPlan, toMin } from './char.js'
+import { dayPlan } from './char.js'
 import { runKey, tclock } from './run.js'
 import { waterTarget } from './water.js'
 

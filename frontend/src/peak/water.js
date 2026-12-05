@@ -2,9 +2,8 @@
 import {
   state, save, toast, L, setL,
   key, addDays, fromKey, plural,
-  I, days, nums,
+  I, days, nums, toMin,
 } from './core.js'
-import { toMin } from './char.js'
 import { runKey } from './run.js'
 
 export const WATER_ML = 250

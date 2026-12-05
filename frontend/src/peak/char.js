@@ -1,87 +1,19 @@
 /* character: the person you're becoming */
 import {
   state, ui, save, touch, toast, L,
-  TIME, key, fromKey, monday, pad, sum,
-  clock, hm, days, slept, trainDays, fill, nums, ciFields,
+  TIME, key, fromKey, monday, pad, sum, toMin, dMin,
+  clock, hm, days, slept, trainDays, fill, nums, ciFields, CMKEYS_,
 } from './core.js'
 import { adapt } from './adapt.js'
 import { dayRun, runKey } from './run.js'
 import { pplStep } from './people.js'
 
-// Function declarations on purpose: the store builds its first state from charDefaults() and
-// normChar() while this module may still be waiting to evaluate (circular import).
-export function charDefaults() {
-  return {
-    who: '', trainAt: '17:30', trainDays: [1, 3, 5],
-    rules: [
-      {t: 'Same wake time every day.', m: 'wake'},
-      {t: 'Train three times a week.', m: 'train3'},
-      {t: 'Protein target most days.', m: 'protein'},
-      {t: 'Daylight every day.', m: 'out'},
-      {t: 'Plans with people every week.', m: 'social'},
-      {t: 'Judge the weekly average.', m: 'none'},
-      {t: 'Low for two weeks: see a GP.', m: 'none'},
-      {t: 'Evidence before supplements.', m: 'none'},
-    ],
-    wont: [
-      {t: 'No phone in bed.', m: 'phone'},
-      {t: 'No caffeine after {coffee}.', m: 'caf'},
-      {t: 'No more than 4 drinks.', m: 'drinks4'},
-      {t: 'No vaping or betting.', m: 'vice'},
-      {t: 'No skipping sunscreen.', m: 'sun'},
-      {t: 'No driving tired or drunk.', m: 'none'},
-      {t: 'No training through injury.', m: 'none'},
-      {t: 'No crash diets.', m: 'none'},
-    ],
-  }
-}
+// The state-shape half of the character (defaults, repair, measure keys) and the clock maths live
+// below every module, in store.js and util.js; they are part of this module's surface too.
+export { charDefaults, charRename, normChar, CMKEYS_, toMin, dMin } from './core.js'
 
-export function charRename() {
-  return {
-    'Same wake time every day, weekends too.': 'Same wake time every day.',
-    'Train three times a week, whatever the week looks like.': 'Train three times a week.',
-    'Protein target most days.': 'Protein target most days.',
-    'Outside in daylight every day.': 'Daylight every day.',
-    'Make plans with people every week.': 'Plans with people every week.',
-    'Judge the weekly average, not one weigh-in.': 'Judge the weekly average.',
-    'Two weeks of low mood means a GP visit, not pushing through.': 'Low for two weeks: see a GP.',
-    'Check the evidence before buying any supplement.': 'Evidence before supplements.',
-    'No more than 4 drinks in a night.': 'No more than 4 drinks.',
-    'No vaping, no betting apps.': 'No vaping or betting.',
-    'No skipping sunscreen when UV is 3 or above.': 'No skipping sunscreen.',
-    'No driving tired or after drinking.': 'No driving tired or drunk.',
-    'No training through injury or illness to hit a number.': 'No training through injury.',
-    'No fasting or crash diets while building muscle.': 'No crash diets.',
-  }
-}
-
-export function normChar(c) {
-  const d = charDefaults()
-  if (!c || typeof c !== 'object') return d
-  const list = x => Array.isArray(x)
-    ? x.filter(r => r && typeof r.t === 'string').map(r => ({
-        t: (charRename()[r.t] || r.t).slice(0, 120),
-        m: CMKEYS_().includes(r.m) ? r.m : 'none',
-        own: r.own ? 1 : 0,
-      }))
-    : null
-  return {
-    who: typeof c.who === 'string' ? c.who.slice(0, 160) : '',
-    trainAt: TIME.test(c.trainAt || '') ? c.trainAt : d.trainAt,
-    trainDays: Array.isArray(c.trainDays) ? c.trainDays.filter(n => n >= 0 && n <= 6) : d.trainDays,
-    rules: list(c.rules) || d.rules,
-    wont: list(c.wont) || d.wont,
-  }
-}
-
-export function CMKEYS_() {
-  return ['none', 'wake', 'bed', 'sleep7', 'phone', 'caf', 'drinks4', 'dry', 'vice', 'protein', 'veg', 'crea', 'out', 'social', 'steps', 'blocks', 'sun', 'skin', 'train3']
-}
 export const CMKEYS = CMKEYS_()
 
-export function toMin(t) { return +t.slice(0, 2) * 60 + +t.slice(3) }
-// signed minutes from b to a, wrapped to -720..719
-export function dMin(a, b) { return ((toMin(a) - toMin(b) + 720 + 1440) % 1440) - 720 }
 export function f1(k, f, p) {
   const v = L(k)[f]
   return v === undefined ? null : p(v)

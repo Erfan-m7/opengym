@@ -2,10 +2,9 @@
 import {
   state, ui, save, touch, toast, L, setL,
   TIME, pad, key, addDays, fromKey, nice, plural,
-  FIELDS, SLOTS, clock, hm, slept, nums, ciFields,
+  FIELDS, SLOTS, clock, hm, slept, nums, ciFields, ciSet, ciStep, toMin,
 } from './core.js'
 import { LIFT_ALIAS } from './vis.js'
-import { toMin } from './char.js'
 import { waterParse } from './water.js'
 import { getAI } from '../lib/ai.js'
 import { getDictation } from '../lib/dictation.js'
@@ -32,13 +31,8 @@ export function hhmm(h, m, ap, kind) {
   return pad(h) + ':' + pad(m)
 }
 
-// Every exercise name the lift log accepts. Filled on first use rather than at load, because
-// SLOTS may not be initialised yet while modules are still importing each other.
-export const EXALL = []
-export function exAll() {
-  if (!EXALL.length) EXALL.push(...SLOTS.flatMap(s => s[2]))
-  return EXALL
-}
+// every exercise name the lift log accepts
+export const EXALL = SLOTS.flatMap(s => s[2])
 
 export function slotOf(ex) {
   const s = SLOTS.find(s => s[2].includes(ex))
@@ -238,7 +232,7 @@ ${prev ? `Earlier today they wrote: """${prev.slice(0, 1500)}"""\nAlready logged
 - skin: 1 cleansed and moisturised, 0 skipped.
 - phone: 1 phone down by ${n.phone.txt}, 0 phone in bed or scrolling late.
 - blocks: focus blocks done: 0, 1 or 2 (2 = two or more).
-- lifts: [{"exercise": one of ${JSON.stringify(exAll())}, "kg": number (0 for bodyweight), "reps": integer for the best set, "sets": integer}]. "3x8 at 60" = 3 sets of 8 reps at 60 kg.
+- lifts: [{"exercise": one of ${JSON.stringify(EXALL)}, "kg": number (0 for bodyweight), "reps": integer for the best set, "sets": integer}]. "3x8 at 60" = 3 sets of 8 reps at 60 kg.
 - risk: true if they mention suicide, self-harm, wanting to die, or feeling there is no point. Otherwise omit.
 Description:
 """${text.slice(0, 2000)}"""`
@@ -282,7 +276,7 @@ export function cleanParsed(p) {
   if (Array.isArray(p.lifts)) {
     o.lifts = p.lifts
       .map(l => ({
-        ex: exAll().includes(l && l.exercise) ? l.exercise : null,
+        ex: EXALL.includes(l && l.exercise) ? l.exercise : null,
         kg: Math.max(0, Math.min(500, +l.kg || 0)),
         reps: int(l.reps, 1, 50),
         sets: int(l.sets, 1, 10),
@@ -488,7 +482,7 @@ export async function initVoice() {
       touch()
     })
     touch()
-  } catch (e) { /* no dictation: the mic button stays hidden */ }
+  } catch { /* no dictation: the mic button stays hidden */ }
 }
 
 export async function initLlm() {
@@ -496,7 +490,7 @@ export async function initLlm() {
     const s = await getAI()
     ui.llm = !!s
     touch()
-  } catch (e) { /* the hint under the box stays off */ }
+  } catch { /* the hint under the box stays off */ }
 }
 
 /* ---------- actions ---------- */
@@ -558,18 +552,13 @@ export function actPclose() {
    (vice) toggle one bit, and their "None" (0) clears the others. */
 export function actCi(day, f, v) {
   if (typeof v === 'string' && /^\d+$/.test(v)) v = +v
-  const F = FIELDS[f], cur = L(day)[f]
-  setL(day, f, F.multi
-    ? (v === 0 ? (cur === 0 ? undefined : 0) : ((cur || 0) ^ v) || 0)
-    : cur === v ? undefined : v)
+  ciSet(f, day, v)
   save()
 }
 
 // the +/− stepper (drinks, water): the first tap gives 1 or 0, then it moves by d within 0..30
 export function actStep(day, f, d) {
-  const cur = L(day)[f]
-  d = +d
-  setL(day, f, cur === undefined ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(30, cur + d)))
+  ciStep(f, day, +d)
   save()
 }
 

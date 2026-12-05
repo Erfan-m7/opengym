@@ -2,9 +2,8 @@
 import {
   state, L,
   TIME, key, addDays, fromKey,
-  days, series, clock, fmtTime,
+  days, series, clock, fmtTime, toMin, dMin,
 } from './core.js'
-import { toMin, dMin } from './char.js'
 import { stepState, nextK } from './run.js'
 import { capacity, applyCapacity } from './cap.js'
 import { applyExp } from './exp.js'

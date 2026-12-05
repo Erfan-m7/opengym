@@ -2,9 +2,8 @@
 import {
   state, save, toast, L,
   TIME, key, addDays, fromKey, avg,
-  series,
+  series, dMin,
 } from './core.js'
-import { dMin } from './char.js'
 import { runKey, nextK } from './run.js'
 import { OV, LEVERS, OUTCOMES, linkStats } from './links.js'
 

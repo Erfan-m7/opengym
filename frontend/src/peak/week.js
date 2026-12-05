@@ -2,9 +2,9 @@
 import {
   state, ui, save, touch, toast, L,
   key, addDays, fromKey, monday, nice,
-  AREA, clock, nums, weekNo, reviewDue,
+  AREA, clock, nums, weekNo, reviewDue, reviewCardModel, toMin,
 } from './core.js'
-import { dayPlan, toMin } from './char.js'
+import { dayPlan } from './char.js'
 import { runKey, stepState, dayScore, tclock } from './run.js'
 
 export const AREA_STEPS = {sleep: ['wake', 'phone', 'bed'], train: ['train'], fuel: ['breakfast', 'lunch', 'dinner'], focus: ['focus', 'out', 'caf'], mood: ['out'], people: ['social'], limits: ['drinks'], looks: ['skin']}
@@ -78,7 +78,6 @@ export function vWeekModel() {
     {icon: 'limits', t: 'Drinks', v: drink && drink.adj ? drink.do.replace(' tonight', ' on Friday').replace(/, water between each\./, '') : 'Under 10 a week, 4 a day at most', act: {act: 'go', v: 'limits'}},
   ]
 
-  const RD = reviewDue()
   return {
     setup: true,
     n, k, mk, ks,
@@ -107,8 +106,8 @@ export function vWeekModel() {
       yes: {label: 'Move it', act: {act: 'prop', id: pp.id, from: pp.from, to: pp.to}},
       no: {label: 'Keep it', act: {act: 'propno', id: pp.id, k}},
     })),
-    // the review card is shown while this is true; otherwise "Review opens Sunday."
-    reviewDue: !(state.reviewed >= RD.due || state.started > RD.start || !state.areas.length),
+    // the review card while review.show; otherwise the reviewNext line
+    review: reviewCardModel(n),
     reviewNext: 'Review opens Sunday.',
     money: {
       on: !!state.money,
