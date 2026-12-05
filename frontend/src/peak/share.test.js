@@ -103,8 +103,14 @@ describe('buildPlanBundle', () => {
       'Old priority', 'Leg press', 'stress', 'pink', 'female', 'light',  // older weeks, form defaults, prefs
       'Session A', 'workouts', 'active', 'restSec', 'earlybed',          // gym history, experiment that was not kept
       D(14), D(20), D(9), D(6), D(8), D(7), D(5), D(3),                  // every date in the state
-      '"log"', '"w"', '"waist"', '"sleep"', '"lifts"', '"done"', '"moved"', '"profile"', '"people"', '"prefs"', '"exps"', '"dismiss"', '"notes"', '"skin"', '"claims"', '"start"',
+      '"log"', '"w"', '"waist"', '"lifts"', '"done"', '"moved"', '"profile"', '"prefs"', '"exps"', '"dismiss"', '"notes"', '"skin"', '"claims"', '"start"',
     ]) expect([needle, text.includes(needle)]).toEqual([needle, false])
+    // the keys are the plan's and nothing else ("people" and "sleep" below are area ids, not the logs)
+    const b = buildPlanBundle()
+    expect(Object.keys(b)).toEqual(['fmt', 'kind', 'app', 'created', 'plan'])
+    expect(Object.keys(b.plan)).toEqual(['who', 'rules', 'wont', 'day', 'areas', 'goals', 'plans', 'season', 'priority', 'money', 'lifting', 'kept', 'gym'])
+    expect(Object.keys(b.plan.day)).toEqual(['wake', 'bed', 'trainAt', 'trainDays'])
+    expect(Object.keys(b.plan.gym)).toEqual(['goal', 'equip', 'level', 'picks'])
     // the only date is the day the file was made
     expect(text.match(/\d{4}-\d\d-\d\d/g)).toEqual(['2026-11-30'])
     expect(text.length).toBeLessThan(2000)
@@ -266,13 +272,13 @@ describe('mergePlan', () => {
       { k: 'picksA', label: 'Session A extras', add: ['dumbbell lateral raise, 2 × 12–15'], drop: 0 },
       { k: 'picksB', label: 'Session B extras', add: ['Exercise 2135, 3 × 30–45 s'], drop: 0 },
     ])
-    expect(pv.changes).toBe(22)
+    expect(pv.changes).toBe(23)
     const saves = []
     const off = onSave(() => saves.push(1))
     const r = mergePlan(b)
     off()
     expect(saves).toHaveLength(1)
-    expect(r.changes).toBe(22)
+    expect(r.changes).toBe(23)
     // the defaults stay and the two own lines arrive
     expect(state.char.rules).toHaveLength(9)
     expect(state.char.rules[8]).toEqual({ t: 'Read 20 pages a day.', m: 'none', own: 1 })
@@ -430,8 +436,8 @@ describe('planPrintModel', () => {
       ['train', 'Training day', 'Tue, Thu, Sat'], ['rest', 'Rest day', 'Mon, Wed, Fri, Sun'],
     ])
     const [train, rest] = m.days
-    expect(train.items.map(x => x.id)).toEqual(['wake', 'out', 'breakfast', 'focus', 'lunch', 'caf', 'dip', 'social', 'dinner', 'train', 'wind', 'phone', 'bed'])
-    expect(rest.items.map(x => x.id)).toEqual(['wake', 'out', 'breakfast', 'focus', 'lunch', 'caf', 'dip', 'social', 'dinner', 'wind', 'phone', 'bed'])
+    expect(train.items.map(x => x.id)).toEqual(['wake', 'out', 'breakfast', 'lunch', 'caf', 'dip', 'social', 'train', 'dinner', 'wind', 'phone', 'bed'])
+    expect(rest.items.map(x => x.id)).toEqual(['wake', 'out', 'breakfast', 'lunch', 'caf', 'dip', 'social', 'dinner', 'wind', 'phone', 'bed'])
     expect(train.items[0]).toEqual({ id: 'wake', area: 'sleep', m: 390, time: '6:30 am', label: 'Wake up', do: 'Up at 6:30 am, then a glass of water. Same time on weekends.' })
     expect(train.items.find(x => x.id === 'train').time).toBe('6:00 pm')
     expect(train.items.find(x => x.id === 'bed').time).toBe('10:45 pm')
@@ -464,8 +470,10 @@ describe('planPrintModel', () => {
   })
 
   it('prints no weight, no body-derived number and no person', () => {
-    const text = JSON.stringify(planPrintModel())
-    expect(text).not.toMatch(/\d\s?kg\b(?! for 8 by March)/)          // only his own goal line mentions kg
+    const m = planPrintModel(), text = JSON.stringify(m)
+    // sessions are sets × rep range; kg only shows in the program's general rules and his own goal line
+    expect(JSON.stringify([m.week.sessions, m.days, m.areas, m.rules, m.wont])).not.toMatch(/kg|@/)
+    expect(text.match(/\d+(\.\d+)? kg/g)).toEqual(['5 kg', '2.5 kg', '60 kg'])
     expect(text).not.toMatch(/g of protein/)
     expect(text).not.toMatch(/Priya|Tomasz|83\.4|187/)
     expect(text).toContain('Reach out to one person')

@@ -105,7 +105,7 @@ function cleanPick(p) {
   const o = {id, sets: int(p.sets, 1, 10) || 3}
   // reps: a number (the bottom of the range, 0 for timed work) or a short text such as "8–12"
   o.reps = typeof p.reps === 'string' ? str(p.reps, 20) : int(p.reps, 0, 200) || 0
-  const hi = int(p.hi, 1, 200), sec = int(p.sec, 1, 7200), rx = str(p.rx, 40)
+  const hi = int(p.hi, 0, 200), sec = int(p.sec, 0, 7200), rx = str(p.rx, 40)
   if (hi) o.hi = hi
   if (sec) o.sec = sec
   if (rx) o.rx = rx
