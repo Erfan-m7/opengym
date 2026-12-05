@@ -22,7 +22,7 @@ export const MUSCLES = [
 // Drawn as the silhouette, never shaded: they carry no training load.
 export const INERT = ['head', 'hair', 'neck', 'hands', 'feet', 'knees', 'ankles']
 
-// English display names; these strings are the i18n keys (see lib/i18n.js).
+// Display names.
 export const MUSCLE_NAME = {
   trapezius: 'Traps', deltoids: 'Shoulders', chest: 'Chest', 'upper-back': 'Upper back',
   serratus: 'Serratus', biceps: 'Biceps', triceps: 'Triceps', forearm: 'Forearms',
@@ -52,7 +52,7 @@ const ALIAS = {
   sternocleidomastoid: null,
 }
 
-// Custom exercises carry only a body part, so they fall back to it. Weights inside a
+// Fallback when neither target nor secondaries are drawable: the body part. Weights inside a
 // group sum to 1 — "upper legs" spreads over three muscles rather than counting triple.
 const BY_BODYPART = {
   chest: { chest: 1 },
@@ -79,7 +79,7 @@ export function musclesOf(ex) {
   }
   add(ex.tg, 1)
   ;(ex.sm || []).forEach(m => add(m, SECONDARY))
-  // Nothing recognised (custom exercises, or a target we don't draw) — use the body part.
+  // Nothing recognised (a target we don't draw): use the body part.
   if (!Object.keys(out).length) Object.assign(out, BY_BODYPART[ex.bp] || {})
   return out
 }
@@ -99,24 +99,6 @@ export function loadOf(items) {
   })
   return load
 }
-
-/**
- * Load for finished workouts (only sets actually ticked off count). `pick` narrows that
- * further — the map can then answer "where did the *hard* sets go", which is a different
- * question from where the sets went: a muscle can lead on volume and still never be trained
- * near failure.
- */
-export const loadOfWorkouts = (workouts, pick) =>
-  loadOf((workouts || []).flatMap(w =>
-    (w.entries || []).map(e => ({ id: e.id, sets: (e.sets || []).filter(s => s.done && (!pick || pick(s))).length }))))
-
-/** Load a routine *would* produce, from its planned set counts. */
-export const loadOfRoutine = routine =>
-  loadOf((routine?.ex || []).map(c => ({ id: c.id, sets: c.sets || 1 })))
-
-/** Load for a workout still in progress — the sets ticked so far. */
-export const loadOfActive = active =>
-  loadOf((active?.entries || []).map(e => ({ id: e.id, sets: (e.sets || []).filter(s => s.done).length })))
 
 /**
  * Shade buckets 0–4 per muscle, relative to the hardest-worked muscle in the same
