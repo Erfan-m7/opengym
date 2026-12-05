@@ -2,13 +2,14 @@
 
 .sm-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-.sm-nav{margin:0 0 22px}
-/* painted at the control's own height, tappable at 44px */
-.sm-nav .seg button::after,.sm-seg button::after{content:'';position:absolute;inset:-7px 0}
+/* the horizon control: painted a little taller than the stock segmented control, tappable at 44px */
+.sm-seg button{min-height:36px}
+.sm-seg button::after{content:'';position:absolute;inset:-4px 0}
 
 /* section title with a note on the right ("2 chosen", "Likely range") */
-.sect-t.sm-st{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.sm-st>span:last-child{text-align:right}
+.sm-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:27px}
+.sm-h .sect-t{margin:0}
+.sm-hn{flex:0 1 auto;text-align:right;padding:0 4px 7px}
 .sm-empty{padding:0 4px;margin-bottom:22px}
 
 /* small buttons keep their size; the hit area grows to 44px */
@@ -152,6 +153,5 @@
 /* ---------------------------------------------------------------- desktop -- */
 /* two columns: the quick model on the left, the twin on the right */
 @media (min-width:1000px){
-  .sm-cols{gap:0 28px}
-  .sm-nav{max-width:520px}
+  .sm-cols{gap:22px}
 }

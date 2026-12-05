@@ -8,7 +8,7 @@ import {
 } from '../../peak/twin.js'
 import { useUI } from '../../store/useUI.js'
 import { Button, TextArea } from '../ui.jsx'
-import { Horizon } from './simulate/QuickModel.jsx'
+import { Horizon, SecHead } from './simulate/QuickModel.jsx'
 import TwinResult from './simulate/TwinResult.jsx'
 import '../../styles/simulate.css'
 
@@ -153,7 +153,7 @@ export function TwinSection() {
 
   return (
     <section className="sect sm-sec sm-twin" id="twin">
-      <h2 className="sect-t sm-st"><span>Your twin</span><span>{m.sub}</span></h2>
+      <SecHead title="Your twin" note={m.sub} />
       {m.mode === 'none' && (
         <div className="card">
           <p className="small muted">Needs Claude: sign in on a server with a Claude key. The quick model above works anywhere.</p>

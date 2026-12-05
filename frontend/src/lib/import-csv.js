@@ -20,7 +20,8 @@
 //
 // What comes out is Peak's shape (PLAN.md 4.4), and nothing here touches the state:
 //   workouts  {id, d, start?, end?, name, session: null, imported: 'strong' | 'hevy' | 'fitnotes' | 'csv',
-//              entries: [{id, slot?, sets} | {id: null, name, sets}]}      sets: {w (kg), r, sec?, km?, warm?, done: true}
+//              entries: [{id, slot?, timed?, sets} | {id: null, name, timed?, sets}]}
+//              sets: {w (kg), r, sec?, km?, warm?, done: true}
 //   weights   [{d, kg}]
 // An exercise the library cannot match keeps `id: null` and the name the file used, so nothing in
 // the file is dropped. Peak has no per-set effort and no pace, so RPE/RIR columns are not read and
@@ -415,7 +416,9 @@ export function parseWorkoutCSV(text, { assume = 'kg' } = {}) {
     const entries = [...day.ex.values()].map(e => {
       const slot = e.id ? slotOfEx(e.id) : null
       const ss = e.sets.map(({ u, ...s }) => ({ ...s, w: kgOf({ w: s.w, u }) }))
-      return e.id ? { id: e.id, ...(slot ? { slot } : {}), sets: ss } : { id: null, name: e.name, sets: ss }
+      // held or cardio work: no reps anywhere, only time (the guided workout marks its holds the same way)
+      const timed = ss.every(x => !x.r) && ss.some(x => x.sec) ? { timed: true } : {}
+      return e.id ? { id: e.id, ...(slot ? { slot } : {}), ...timed, sets: ss } : { id: null, name: e.name, ...timed, sets: ss }
     })
     const w = { id: 'iw' + uid(), d, name: day.name || 'Imported', session: null, imported: sourceId, entries }
     // Only a clock the file actually had: an imported day without one has no start or end.

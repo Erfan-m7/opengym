@@ -2,7 +2,7 @@
 // Photos live in memory for the one request (ui.skinImgs); only the result is saved.
 import { useEffect, useState } from 'react'
 import Icon from '../Icon.jsx'
-import { Button, TextField } from '../ui.jsx'
+import { Button, TextArea } from '../ui.jsx'
 import Busy from './agents/Busy.jsx'
 import SkinResult from './agents/SkinResult.jsx'
 import { usePeak } from '../../peak/store.js'
@@ -50,7 +50,8 @@ export function SkinSection() {
             {m.shots.map(s => <Shot key={s.i} shot={s} accept={m.accept} />)}
           </div>
           <label className="ag-sr" htmlFor="sknote">Anything to add</label>
-          <TextField id="sknote" maxLength={300} placeholder="Optional: what bothers you, what you use now"
+          {/* two lines tall, so the hint is not cut off on a phone */}
+          <TextArea id="sknote" rows={2} maxLength={300} placeholder="Optional: what bothers you, what you use now"
             value={m.note} onChange={e => actSkinNote(e.target.value)} />
           <p className="ag-fine">Daylight, no filter, face the window. Photos are not saved, only the results.</p>
           <div className={m.busy ? 'ag-row' : 'ag-sr'}>

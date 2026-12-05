@@ -44,6 +44,7 @@
 /* a card whose blocks stack; fields and chips inside it take the nested fill */
 .ag-card{display:flex;flex-direction:column;gap:12px}
 .ag-card .field{background:var(--surface-2)}
+.ag-card .field.area{min-height:68px;resize:none}
 .ag-card .chip{background:var(--surface-2);position:relative}
 .ag-card .chip::after{content:'';position:absolute;inset:-7px 0}
 .ag-card .chip.on{background:var(--acc);color:var(--on-acc)}
@@ -186,7 +187,7 @@
 .ag-find .s1 i{background:var(--orange);border-radius:2px}
 .ag-find .s2 i{background:var(--red);border-radius:0;transform:rotate(45deg)}
 .ag-find .s3 i{background:var(--red);border-radius:0;transform:rotate(45deg);width:11px;height:11px}
-.ag-find small{font-size:12px;color:var(--label-2);white-space:nowrap}
+.ag-find small{display:block;font-size:12px;color:var(--label-2)}
 
 .ag-rts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .ag-rt{padding:12px;border-radius:var(--r-sm);background:var(--surface-2);min-width:0}
@@ -286,7 +287,8 @@
   display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:6px 6px 6px 10px;
   border-radius:8px;background:var(--acc-soft);font-size:14px;line-height:1.38;
 }
-.ag-open q{quotes:'“' '”';min-width:0}
+.ag-open q{quotes:'“' '”';min-width:0;overflow-wrap:anywhere}
+.ag-open .btn{flex:none}
 
 .ag-pedit{margin-top:2px}
 .ag-pedit>summary{margin-left:4px}
@@ -297,3 +299,8 @@
 @media (min-width:1000px){
   .ag-know.cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
 }
+
+/* inside the plan card the rows sit on the card's own padding */
+.ag-plan .ag-prow{padding:10px 0}
+.ag-plan .ag-prow:first-child{padding-top:0}
+.ag-plan .ag-prow+.ag-prow::before{left:42px}

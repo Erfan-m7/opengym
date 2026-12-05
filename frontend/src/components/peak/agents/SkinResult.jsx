@@ -60,7 +60,7 @@ export default function SkinResult({ m }) {
         <div className="ag-trend">
           <span className="ag-dl">Breakouts over time</span>
           <div className="chart" role="img" aria-label={m.series.label}>
-            <LineChart points={m.series.pts.map(p => ({ t: p.i, y: p.v, d: p.k }))} h={84} unit="of 10" axes={false} invert />
+            <LineChart points={m.series.pts.map(p => ({ t: p.i, y: p.v, d: p.k }))} h={84} unit="of 10" axes={false} />
           </div>
         </div>
       )}

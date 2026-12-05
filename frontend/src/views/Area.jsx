@@ -8,13 +8,12 @@ import Rich from '../components/peak/Rich.jsx'
 import { Ring, Facts, IfThen, StrengthChart } from '../components/peak/Vis.jsx'
 import { InsRow, AreaChart, useArrive } from '../components/peak/Shared.jsx'
 import { SleepForm, WeightForm } from '../components/peak/LogForms.jsx'
-import { PplSection, PplAISection } from '../components/peak/People.jsx'
+import { PplSection } from '../components/peak/People.jsx'
 import { SkinSection } from '../components/peak/Skin.jsx'
 import { Sec } from '../components/peak/system/Parts.jsx'
 import { usePeak, ui, toast, AREA, fill, vAreaModel } from '../peak/core.js'
 import { actAreaOn, actAreaOff } from '../peak/lib.js'
 import { actWaist } from '../peak/log.js'
-import { runKey } from '../peak/run.js'
 import { actGedit, actSetGoal, actPedit, actPlan, actWaistOpen } from '../peak/system.js'
 import '../styles/system.css'
 
@@ -216,7 +215,7 @@ function Looks({ x, m }) {
           </p>
         </details>
       </Sec>
-      <p className="pk-tiny sy-under">
+      <p className="pk-tiny sy-under sy-gapb">
         Body checks feeling compulsive? Butterfly <a className="sy-tel" href="tel:1800334673">1800 33 4673</a>
       </p>
     </>
@@ -243,12 +242,8 @@ function AreaPage({ a }) {
     <div className="cols sy-cols">
       <div>
         <GoalCard a={a} m={m} />
-        {a.id === 'people' && (
-          <>
-            <PplSection />
-            <PplAISection k={runKey()} />
-          </>
-        )}
+        {/* "Who to see" leads the People page; it carries the "Plan with Claude" block (PplAISection) itself */}
+        {a.id === 'people' && <PplSection />}
         {m.on && <Coach a={a} m={m} />}
         {(m.on || ui.pedit === a.id) && <Plan a={a} m={m} />}
       </div>

@@ -6,6 +6,16 @@ import { actSimTog, actSimH, actSimM, actSimSup } from '../../../peak/sim.js'
 import { actExpStart } from '../../../peak/exp.js'
 import SimChart from './SimChart.jsx'
 
+// A section title with a short note on the right ("2 chosen", "Likely range"); same look as the System pages.
+export function SecHead({ title, note }) {
+  return (
+    <header className="sm-h">
+      <h2 className="sect-t">{title}</h2>
+      {note && <span className="pk-tiny sm-hn">{note}</span>}
+    </header>
+  )
+}
+
 // The horizon control; also used above the twin's question, which shares the horizon.
 export function Horizon({ horizons }) {
   const on = horizons.find(h => h.on)
@@ -25,7 +35,7 @@ function Picker({ m }) {
   const v = m.sup.verdict
   return (
     <section className="sect sm-sec" id="pick">
-      <h2 className="sect-t sm-st"><span>Quick model</span><span>{m.sel.length} chosen</span></h2>
+      <SecHead title={<>Quick model</>} note={<>{m.sel.length} chosen</>} />
       <div className="sm-chips" role="group" aria-label="Changes to simulate">
         {m.sims.map(s => (
           <button key={s.id} type="button" className={'chip nocap' + (s.on ? ' on' : '')} aria-pressed={s.on} onClick={() => actSimTog(s.id)}>
@@ -58,7 +68,7 @@ function Results({ m }) {
   const shown = m.tiles.find(t => t.on)
   return (
     <section className="sect sm-sec" id="res">
-      <h2 className="sect-t sm-st"><span>By day {m.T}</span><span>Likely range</span></h2>
+      <SecHead title={<>By day {m.T}</>} note={<>Likely range</>} />
       <div className="sm-tiles" role="group" aria-label="Metric to chart">
         {m.tiles.map(t => (
           <button key={t.m} type="button" className={'tile tappable sm-tile' + (t.on ? ' on' : '')} aria-pressed={t.on} onClick={() => actSimM(t.m)}>
