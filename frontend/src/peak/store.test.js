@@ -354,7 +354,7 @@ describe('data helpers on the three-week fixture', () => {
   })
 
   it('trainDays', () => {
-    expect(trainDays(TODAY)).toEqual({c: 3, n: 6})             // Mon lift, Wed lift, Fri lift is day 4... Sat sport counts
+    expect(trainDays(TODAY)).toEqual({c: 3, n: 6})             // Wed lift, Fri lift, Sat sport; today has no answer yet
     expect(trainDays(TODAY, 'lift')).toEqual({c: 2, n: 6})
     expect(trainDays(TODAY, 0, 14)).toEqual({c: 7, n: 13})
     expect(trainDays(TODAY, 'lift', 14)).toEqual({c: 5, n: 13})
@@ -410,7 +410,7 @@ describe('data helpers on the three-week fixture', () => {
   })
 
   it('compare needs enough days on both sides', () => {
-    // only weekend nights are 7+ hours here... every night in the fixture is over 7 h, so there is no "after less" side
+    // every night in the fixture is over 7 hours, so there is no "after less" side
     expect(compare(TODAY, k => (slept(k) ? slept(k) >= 7 : null), k => L(k).energy)).toBeNull()
     const c = compare(TODAY, k => (L(k).caf === undefined ? null : L(k).caf !== 2), k => L(k).energy, 3)
     expect(c.n).toBe(21)
