@@ -304,3 +304,4 @@
 .ag-plan .ag-prow{padding:10px 0}
 .ag-plan .ag-prow:first-child{padding-top:0}
 .ag-plan .ag-prow+.ag-prow::before{left:42px}
+.ag-prow .pk-pill.p{color:var(--ag-acc)}

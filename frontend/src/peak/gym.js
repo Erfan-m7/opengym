@@ -150,7 +150,7 @@ export function programCardModel() {
    the session is logged; its wording is the Train step's own (applyCapacity). */
 export function gymTodayModel() {
   const k = runKey(), logged = !!state.lifts[k], sk = sessionFor(k), c = capacity(k)
-  const td = state.char.trainDays, planned = td.includes(fromKey(k).getDay())
+  const td = state.char.trainDays, planned = td.includes(fromKey(k).getDay()) || !!(state.moved || {})[k]
   let nextDay = ''
   for (let i = 1; i <= 7 && !nextDay; i++) {
     const d = addDays(fromKey(k), i)
@@ -175,6 +175,51 @@ export function gymTodayModel() {
     startLabel: active ? 'Resume workout' : 'Start workout',
     cap,
   }
+}
+
+// the best set of a workout entry, as text: heaviest by estimated strength, most reps, or longest hold
+function bestSet(e) {
+  const sets = (e.sets || []).filter(s => s && s.done !== false)
+  if (!sets.length) return ''
+  if (sets.some(s => +s.w > 0 && +s.r > 0)) {
+    const b = sets.filter(s => +s.w > 0 && +s.r > 0).sort((x, y) => y.w * (1 + y.r / 30) - x.w * (1 + x.r / 30))[0]
+    return `${+b.w} kg × ${+b.r}`
+  }
+  const reps = Math.max(0, ...sets.map(s => +s.r || 0))
+  if (reps) return `${reps} reps`
+  const sec = Math.max(0, ...sets.map(s => +s.sec || 0))
+  if (!sec) return ''
+  return sec >= 120 ? `${Math.round(sec / 60)} min` : `${sec} s`
+}
+
+/* Finished and imported sessions (state.gym.workouts), newest first, and sets per day for the
+   training-day map. The map also counts days that are only in the lift log.
+   An entry's name is its Peak lift name, else what the import called it; the view adds the
+   library name for the rest (id). */
+export function gymHistoryModel() {
+  const ws = ((state.gym && state.gym.workouts) || []).filter(w => w && w.d)
+  const doneSets = e => (e.sets || []).filter(s => s && s.done !== false).length
+  const days = {}
+  for (const k of Object.keys(state.lifts)) {
+    days[k] = SLOTS.reduce((n, [id]) => n + (state.lifts[k][id] ? +state.lifts[k][id].sets || 1 : 0), 0)
+  }
+  const sessions = ws.map((w, i) => {
+    const entries = (w.entries || []).map(e => ({
+      id: e.id || null, name: e.ex || e.name || e.label || '', sets: doneSets(e), best: bestSet(e),
+    })).filter(e => e.sets)
+    const sets = entries.reduce((n, e) => n + e.sets, 0)
+    days[w.d] = Math.max(days[w.d] || 0, sets)
+    const min = w.start && w.end > w.start ? Math.round((w.end - w.start) / 60000) : 0
+    return {
+      key: w.id || w.d + '-' + i, d: w.d, i,
+      date: nice(w.d, {weekday: 'long', day: 'numeric', month: 'short'}),
+      name: w.name || (PROG[w.session] ? PROG[w.session].t : 'Workout'),
+      session: w.session || null, imported: w.imported || '',
+      sub: [`${sets} ${sets === 1 ? 'set' : 'sets'}`, min ? `${min} min` : '', w.imported ? 'Imported' : ''].filter(Boolean).join(' · '),
+      entries,
+    }
+  }).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.i - a.i))
+  return {days, sessions, logDays: Object.keys(state.lifts).length}
 }
 
 /* ---------- actions ---------- */

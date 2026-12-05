@@ -3,7 +3,7 @@ import { state, ui, setL, setToast, L, nums } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import {
-  PROG, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel, gymTodayModel,
+  PROG, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel, gymTodayModel, gymHistoryModel,
   actLift, actDellift, actGoal
 } from './gym.js'
 
@@ -324,6 +324,48 @@ describe('gymTodayModel', () => {
     })
     state.gym.active = { id: 'w1', d: K, entries: [] }
     expect(gymTodayModel()).toMatchObject({ active: true, eyebrow: 'Workout in progress', startLabel: 'Resume workout' })
+  })
+})
+
+describe('gymHistoryModel', () => {
+  it('maps the lift log onto training days when no workout is stored', () => {
+    const m = gymHistoryModel()
+    expect(m.sessions).toEqual([])
+    expect(m.logDays).toBe(9)
+    expect(Object.keys(m.days)).toHaveLength(9)
+    expect(m.days[D(3)]).toBe(9)      // three lifts of three sets
+  })
+
+  it('lists finished and imported sessions newest first with each exercise’s best set', () => {
+    state.gym.workouts = [
+      { id: 'i1', d: D(40), name: 'Push day', session: null, imported: 'strong', entries: [
+        { id: '0025', sets: [{ w: 40, r: 10, done: true }, { w: 45, r: 8, done: true }] },
+        { id: null, name: 'Cable thing', sets: [{ w: 20, r: 12, done: true }] },
+        { id: '0652', sets: [{ w: 0, r: 7, done: true }, { w: 0, r: 5, done: true }] },
+      ] },
+      { id: 'w2', d: D(3), start: 1000, end: 1000 + 52 * 60000, name: 'Session A', session: 'A', entries: [
+        { id: '0043', slot: 'squat', ex: 'Back squat', sets: [{ w: 60, r: 8, done: true }, { w: 60, r: 7, done: true }, { w: 60, r: 0, done: false }] },
+        { id: '2135', label: 'Plank', timed: true, sets: [{ w: 0, sec: 45, done: true }, { w: 0, sec: 30, done: true }] },
+        { id: '0334', label: 'Lateral raise', sets: [{ w: 8, r: 12, done: false }] },
+      ] },
+    ]
+    const m = gymHistoryModel()
+    expect(m.sessions.map(s => s.key)).toEqual(['w2', 'i1'])
+    expect(m.sessions[0]).toMatchObject({ d: D(3), name: 'Session A', session: 'A', imported: '', sub: '4 sets · 52 min' })
+    expect(m.sessions[0].date).toMatch(/Friday/)
+    expect(m.sessions[0].entries).toEqual([
+      { id: '0043', name: 'Back squat', sets: 2, best: '60 kg × 8' },
+      { id: '2135', name: 'Plank', sets: 2, best: '45 s' },
+    ])
+    expect(m.sessions[1]).toMatchObject({ name: 'Push day', imported: 'strong', sub: '5 sets · Imported' })
+    expect(m.sessions[1].entries).toEqual([
+      { id: '0025', name: '', sets: 2, best: '45 kg × 8' },
+      { id: null, name: 'Cable thing', sets: 1, best: '20 kg × 12' },
+      { id: '0652', name: '', sets: 2, best: '7 reps' },
+    ])
+    // the map takes the fuller count for a day that is in both places
+    expect(m.days[D(3)]).toBe(9)
+    expect(m.days[D(40)]).toBe(5)
   })
 })
 
