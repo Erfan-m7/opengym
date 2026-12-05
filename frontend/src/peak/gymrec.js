@@ -484,7 +484,7 @@ export function recommend(k, opts = {}) {
       id: 'missed', kind: 'lift',
       title: `You haven’t trained ${orList(names)} this week`,
       sub: more > 0 ? `And ${more} more: ${andList(week.missed.slice(3).map(mname))}` : '',
-      why: 'About 10 hard sets per muscle a week is the working target, so a few sets here closes the gap.',
+      why: 'About 10 hard sets per muscle a week is the working target, so a few sets here start to close the gap.',
       rest: restOf(items), items,
       signal: { kind: 'missed', text: week.missedTxt },
     })
