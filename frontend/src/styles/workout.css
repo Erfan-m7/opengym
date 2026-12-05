@@ -61,10 +61,13 @@ button.wo-prow:active{background:var(--surface-2)}
 .wo-target{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .wo-target b{font-size:20px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .wo-target span{font-size:13px;color:var(--label-2)}
-.wo .progline{font-size:14px}
-.wo .progline .icn{flex:none;margin-top:2px;font-size:15px}
+/* the reason is something to read: body colour for the words (the accent on a light page is
+   under AA for text), colour on the icon only */
+.wo .progline{font-size:14px;color:var(--label)}
+.wo .progline .icn{flex:none;margin-top:2px;font-size:15px;color:var(--acc)}
 .wo .progline.plain{color:var(--label-2)}
-.wo .progline.warn{color:var(--orange)}
+.wo .progline.plain .icn{color:var(--label-2)}
+.wo .progline.warn .icn{color:var(--orange)}
 .wo-last{font-size:13px;color:var(--label-2);margin-top:6px}
 
 /* set rows: 44px-tall controls, and a hit area around the round tick and play buttons */

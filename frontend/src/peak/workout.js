@@ -202,10 +202,10 @@ function capNote(k) {
   return c.mode === 'recover'
     ? {mode: c.mode, c: MODES.recover.c, title: MODES.recover.t,
       text: 'Easy session: same weights, one set fewer on each lift, nothing to failure.',
-      why: `Recover day${because ? ` (${because})` : ''}. Training still helps; grinding does not.`}
+      why: `${because ? `Because of ${because}. ` : ''}Training still helps; grinding does not.`}
     : {mode: c.mode, c: MODES.push.c, title: MODES.push.t,
       text: 'The first lift aims one rep higher today.',
-      why: `Push day (${because || 'well rested'}). Use it on the lift that matters most.`}
+      why: `Because of ${because || 'a good night and good energy'}. Use it on the lift that matters most.`}
 }
 
 /** Day k's session as workout entries: the main lifts with their targets, the accessories, the user's picks. */

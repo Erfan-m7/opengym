@@ -206,11 +206,11 @@ describe('estimates and the start model', () => {
     setL(K, 'energy', 1)
     flush()
     expect(workoutStartModel().cap).toMatchObject({ mode: 'recover', title: 'Recover day', c: 'l', text: 'Easy session: same weights, one set fewer on each lift, nothing to failure.' })
-    expect(workoutStartModel().cap.why).toMatch(/^Recover day \(5 h 00 of sleep, energy drained\)\. Training still helps/)
+    expect(workoutStartModel().cap.why).toBe('Because of 5 h 00 of sleep, energy drained. Training still helps; grinding does not.')
     state.sleep[K] = { b: '23:00', w: '07:00' }
     setL(K, 'energy', 5)
     flush()
-    expect(workoutStartModel().cap).toMatchObject({ mode: 'push', title: 'Push day', text: 'The first lift aims one rep higher today.' })
+    expect(workoutStartModel().cap).toMatchObject({ mode: 'push', title: 'Push day', text: 'The first lift aims one rep higher today.', why: 'Because of 8 h 00 of sleep, energy sharp. Use it on the lift that matters most.' })
   })
 })
 
