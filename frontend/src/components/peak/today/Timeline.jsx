@@ -125,7 +125,7 @@ function CurStep({ cur, k }) {
       {cur.rule && (
         <p className="td-rulel">
           <span className="td-rmk" aria-hidden="true" />
-          <span>{cur.rule.label}: {cur.rule.text}{cur.rule.kept && <span className="td-rk"> {cur.rule.kept}</span>}</span>
+          <span>{cur.rule.label}: {cur.rule.text}{cur.rule.kept && <span className="td-rk">{cur.rule.kept}</span>}</span>
         </p>
       )}
       {cur.feel && (

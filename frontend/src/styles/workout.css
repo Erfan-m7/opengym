@@ -83,7 +83,7 @@ button.wo-prow:active{background:var(--surface-2)}
 .wo .setrow.done .stp{background:none}
 .wo .setrow.done .stp .num{color:var(--label-2)}
 .wo-setacts{display:flex;gap:8px;margin-top:8px}
-.wo-setacts .btn{flex:1;min-height:44px}
+.wo-setacts .btn{flex:1;min-width:0;min-height:44px;padding-left:8px;padding-right:8px;white-space:nowrap}
 /* neutral filled buttons: the app's plain variant is a text link, too faint for mid-set controls */
 .wo-setacts .btn.plain{background:var(--surface-2);color:var(--label);font-weight:500}
 .wo-nav .btn.plain,.wo-end .btn.plain{background:var(--surface);color:var(--label);font-weight:500}
@@ -135,4 +135,6 @@ button.wo-prow:active{background:var(--surface-2)}
 @media (max-width:359px){
   .wo .setrow,.wo .sethead{gap:6px}
   .wo .setrow .stp button{width:32px}
+  .wo-rest .stp{width:128px}
+  .wo-setacts .btn{font-size:14px}
 }
