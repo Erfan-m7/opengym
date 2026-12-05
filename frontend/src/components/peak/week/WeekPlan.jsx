@@ -58,7 +58,7 @@ export function WeekPlan({ plan }) {
               <span className="lrow-s">Your focus blocks go to it</span>
             </label>
             <TextField id="pri" name="pri" maxLength={60} placeholder="e.g. finish the assignment" defaultValue={plan.pri} autoComplete="off" enterKeyHint="done" />
-            <Button variant="tinted" size="sm" type="submit">Save</Button>
+            <Button variant="primary" size="sm" type="submit">Save</Button>
           </form>
         ) : (
           <Row className="wk-pri-open" icon="focus" iconTint={TINT.focus} title="One priority" subtitle={plan.pri || 'Not set'} accessory="chevron" onClick={openPri} />
@@ -79,7 +79,7 @@ export function Proposals({ items }) {
   return (
     <Section className="wk-props">
       {items.map(pp => (
-        <div className="lrow wk-prop" key={pp.id}>
+        <div className="wk-prop" key={pp.id}>
           <b>{pp.t}</b>
           <span className="small muted">{pp.why}</span>
           <div className="wk-acts">

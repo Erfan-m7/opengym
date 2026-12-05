@@ -24,7 +24,7 @@ export default function Week() {
     <Header title={m.head.title} subtitle={m.head.sub}>
       <span className="wk-score" role="img" aria-label={m.head.aria}>
         <Ring p={m.head.ring.p} c={m.head.ring.c} size={56}>
-          <b>{m.head.c}<small>/{m.head.t}</small></b>
+          <b>{m.head.c}</b><small>/{m.head.t}</small>
         </Ring>
       </span>
     </Header>

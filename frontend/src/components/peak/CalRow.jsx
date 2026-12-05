@@ -61,7 +61,7 @@ export default function CalRow() {
           </p>
           <div className="wk-acts">
             <Button variant="primary" size="sm" icon="download" onClick={download}>Download file</Button>
-            <Button variant="tinted" size="sm" onClick={step(actCalno)}>Cancel</Button>
+            <Button variant="ghost" size="sm" onClick={step(actCalno)}>Cancel</Button>
           </div>
         </div>
       </div>

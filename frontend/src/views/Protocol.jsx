@@ -22,8 +22,7 @@ export default function Protocol() {
       if (el) el.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(raf)
-    // only on arrival: opening an item by hand must not move the page
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // only on arrival ([]): opening an item by hand must not move the page
   }, [])
 
   return (

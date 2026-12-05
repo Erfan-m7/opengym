@@ -9,8 +9,10 @@
 
 /* ---------------------------------------------------------------- head -- */
 .wk-score{display:inline-flex;margin-bottom:-4px}
-.wk-score .pk-ri b{font-size:16px;letter-spacing:-.02em;white-space:nowrap}
-.wk-score .pk-ri small{font-size:11px;font-weight:500;letter-spacing:0;color:var(--label-2)}
+.wk-score .pk-ri{display:flex;flex-direction:column;align-items:center;gap:1px}
+.wk-score .pk-ri b{font-size:16px}
+/* the total sits under the count: "/102" beside it would not fit inside the ring */
+.wk-score .pk-ri small{font-size:10px;font-weight:600;line-height:1;color:var(--label-2)}
 
 /* ----------------------------------------------------------- scorecard -- */
 .wk-grid{padding:14px 14px 12px}
@@ -64,33 +66,34 @@
 /* ---------------------------------------------------------------- plan -- */
 .wk-h{display:inline-flex;align-items:center;gap:8px}
 .wk-h:focus-visible{outline-offset:4px}
-.sect-b .lrow-s{overflow-wrap:anywhere}
 
 /* the priority, edited in place: label beside the icon, then the field and Save on their own lines */
-.wk-pri{flex-wrap:wrap}
+.lrow.wk-pri{flex-wrap:wrap}
 .wk-pri .field{flex:1 1 100%;background:var(--surface-2)}
 .wk-pri .btn{min-height:44px}
 @media (min-width:520px){
-  .wk-pri{flex-wrap:nowrap}
+  .lrow.wk-pri{flex-wrap:nowrap}
   .wk-pri .lrow-m{flex:0 1 190px}
   .wk-pri .field{flex:1 1 0}
 }
 
-.wk-ok{padding-top:12px;padding-bottom:12px}
+.lrow.wk-ok{padding-top:12px;padding-bottom:12px}
 
 /* button rows inside cards: small buttons, finger-sized all the same */
 .wk-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .wk-acts .btn,.wk-ok .btn{min-height:44px}
 
 /* a proposal asks for a decision, so it carries the "change this" tint */
-.wk-prop{flex-direction:column;align-items:flex-start;gap:4px;padding:14px;background:var(--pk-mid-soft)}
+.wk-prop{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;background:var(--pk-mid-soft)}
+.wk-prop+.wk-prop{border-top:var(--hair) solid var(--sep)}
 .wk-prop>b{font-weight:600;line-height:1.3}
 
 /* ---------------------------------------------------------- experiment -- */
-.wk-exp{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+/* index.css loads after this file, so rules that meet one of its classes on the same element carry two */
+.card.wk-exp{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
 .wk-exp.worked{background:color-mix(in srgb,var(--green) 16%,var(--surface))}
 .wk-eyebrow{
-  font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);
+  font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--label-2);
 }
 .wk-exp .wk-et{
   font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.018em;color:var(--label);margin:0;
@@ -103,7 +106,7 @@
 .wk-rvnext{padding:0 4px;margin:-8px 0 22px}
 
 /* ---------------------------------------------------------------- more -- */
-.wk-calc{align-items:flex-start}
+.lrow.wk-calc{align-items:flex-start;padding-top:14px;padding-bottom:14px}
 .wk-calc .lrow-m{gap:6px}
 .wk-calc .lrow-t{font-weight:600}
 .wk-cal-l{list-style:none;display:flex;flex-direction:column;gap:2px}
