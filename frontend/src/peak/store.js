@@ -159,17 +159,17 @@ export function normalize(s) {
 
 // No localStorage under node (tests, SSR) or when the browser blocks it: the state then lives in memory only.
 function storage() {
-  try { return typeof localStorage !== 'undefined' && localStorage ? localStorage : null } catch (e) { return null }
+  try { return typeof localStorage !== 'undefined' && localStorage ? localStorage : null } catch { return null }
 }
 function write() {
-  try { const ls = storage(); if (ls) ls.setItem(LS, JSON.stringify(state)) } catch (e) { /* quota or private mode: keep going in memory */ }
+  try { const ls = storage(); if (ls) ls.setItem(LS, JSON.stringify(state)) } catch { /* quota or private mode: keep going in memory */ }
 }
 
 export let state = fresh()
 try {
   const ls = storage(), raw = ls && ls.getItem(LS)
   if (raw) state = normalize(JSON.parse(raw))
-} catch (e) { /* unreadable or corrupt: start fresh */ }
+} catch { /* unreadable or corrupt: start fresh */ }
 
 // Transient UI state the engine reads. Never persisted.
 export const ui = {day: key(new Date()), route: 'today', q: '', fv: '', fc: -1, acc: null, all: false, allf: false, to: null}
