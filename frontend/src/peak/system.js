@@ -404,8 +404,9 @@ export function actPlan(id, text) {
   return { ok: true, msg }
 }
 
-// "Log waist" on the Food page: opens the waist form (closed again by actWaist in log.js)
-export function actWaistOpen() {
-  ui.waist = true
+// "Log waist" on the Food page opens the waist form; false closes it without saving
+// (actWaist in log.js closes it after a save)
+export function actWaistOpen(open = true) {
+  ui.waist = !!open
   touch()
 }

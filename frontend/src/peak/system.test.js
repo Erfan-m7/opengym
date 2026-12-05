@@ -266,5 +266,7 @@ describe('area page actions', () => {
   it('opens the waist form', () => {
     actWaistOpen()
     expect(ui.waist).toBe(true)
+    actWaistOpen(false)
+    expect(ui.waist).toBe(false)
   })
 })
