@@ -203,10 +203,10 @@ state.gym = {
   restSec: 90,
   workouts: [                // finished guided or imported sessions, oldest first
     { id, d: 'YYYY-MM-DD', start, end, name, session: 'A' | 'B' | null, imported?: 'strong' | …,
-      entries: [{ id /* library exercise id */, slot?: 'squat'|'hinge'|'push'|'press'|'pull', sets: [{ w, r, sec?, done }] }] }
+      entries: [{ id /* library exercise id, or null */, name? /* set when an import could not match the library */,
+                  slot?: 'squat'|'hinge'|'push'|'press'|'pull', sets: [{ w, r, sec?, done }] }] }
   ],
-  active: null,              // the workout in progress, same shape plus { cur, k }
-  customEx: []               // exercises an import could not match to the library
+  active: null               // the workout in progress, same shape plus { cur, k }
 }
 ```
 
@@ -216,7 +216,8 @@ it never reads `state.gym.workouts`. The bridge is one-way and lives in `peak/wo
 - **Start**: `buildSession(k)` turns `sessionFor(k)` + `sessionTargets(k)` (main lifts with their kg × reps
   × sets targets), the session's accessories and `state.gym.picks` into workout entries. Library ids come
   from `peak/gymmap.js` (`exIdOf(name)`, `nameOfEx(id)`, `slotOfEx(id)`).
-- **Finish**: `finishWorkout()` appends to `state.gym.workouts` and calls `workoutToLifts(workout)`, which
+- **Finish**: `finishWorkout()` appends to `state.gym.workouts` and calls `workoutToLifts(workout, {overwrite})`
+  (exported from `peak/workout.js`; mutates `state`, does not `save()` or toast), which
   writes one `state.lifts[day][slot]` row per program lift (working weight, lowest reps reached across the
   done sets, number of done sets — the convention Peak's double progression expects) and marks the day's
   training step done exactly as the legacy lift form does.
@@ -252,8 +253,8 @@ it never reads `state.gym.workouts`. The bridge is one-way and lives in `peak/wo
 
 | Component file (`components/peak/`) | From legacy | Owner | Used by |
 | --- | --- | --- | --- |
-| `TargetList.jsx` (`TargetList`) | `tgtList` | Gym | Today |
-| `LogForms.jsx` (`LogCard`, `SleepForm`, `WeightForm`, `LiftQuick`, `Pills`) | `part_log.js` views | Today | System (area pages) |
+| `TargetList.jsx` (default `TargetList({k, fold})`) | `tgtList` | Gym | Today |
+| `LogForms.jsx` (`LogCard({n, sel, today})`, `SleepForm({sel, n})`, `WeightForm({sel})`, `LiftQuick({sel, only})`, `Pills({k, n})`) | `part_log.js` views | Today | System (area pages) |
 | `ReviewCard.jsx` (`ReviewCard`), `Setup.jsx` (`Setup`) | `reviewCard`, `vSetup` | Today | Week, System, Simulate |
 | `WaterStrip.jsx` | `waterStrip` | Today | — |
 | `ExpCard.jsx` | `expCard` | Week | — |
