@@ -409,14 +409,14 @@ export function weekLoad(k, loadOf) {
 
 /* ---------- recommendations ---------- */
 
-// Lifts that have stalled, by slot: {slot, ex, at}.
+// Lifts that have stalled, by slot: {slot, ex, at, loaded}. loaded is false for bodyweight work.
 export function stalledLifts() {
   const out = []
   for (const [id, lab] of SLOTS) {
     const h = liftHist(id)
     if (liftStalled(h)) {
       const b = h[h.length - 1]
-      out.push({ slot: id, ex: b.ex || lab, at: liftTxt(b, 1) })
+      out.push({ slot: id, ex: b.ex || lab, at: liftTxt(b, 1), loaded: +b.kg > 0 })
     }
   }
   return out
@@ -460,7 +460,10 @@ export function recommend(k, opts = {}) {
       id, title: G.t, sub: G.sub, kind: G.kind, why, rest: restOf(items), items,
       signal: st ? {
         kind: 'stalled',
-        text: `${st.ex} has stalled at ${st.at}. Your program takes 10% off and builds back; meanwhile a close variation trains the same movement.`,
+        // the program only takes 10% off a lift that has weight on it (exTarget)
+        text: st.loaded
+          ? `${st.ex} has stalled at ${st.at}. Your program takes 10% off and builds back; meanwhile a close variation trains the same movement.`
+          : `${st.ex} has stalled at ${st.at}. A close variation trains the same movement while the reps come back.`,
       } : null,
     }
   }

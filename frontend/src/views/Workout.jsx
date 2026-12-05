@@ -143,7 +143,7 @@ function ActiveWorkout({ A }) {
     <div className="wo-end">
       <Button icon="plus" onClick={openPicker}>Add exercise</Button>
       <Button variant={p.all ? 'primary' : 'tinted'} icon="flag" onClick={askFinish}>
-        {p.all ? 'Finish workout' : `Finish workout · ${p.entriesDone} of ${plural(n, 'exercise')} done`}
+        {p.all ? 'Finish workout' : `Finish early · ${p.entriesDone} of ${n} done`}
       </Button>
       <Button variant="ghost" className="wo-discard" onClick={() => askDiscard()}>Discard workout</Button>
     </div>

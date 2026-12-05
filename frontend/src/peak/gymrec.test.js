@@ -422,12 +422,19 @@ describe('recommend', () => {
   it('offers a variation for a stalled lift', () => {
     prefs('muscle', 'gym', 'regular')
     // the seeded bench press has sat at 45 kg × 8 for every session
-    expect(stalledLifts()).toContainEqual({ slot: 'push', ex: 'Bench press', at: '45 kg × 8' })
+    expect(stalledLifts()).toEqual([
+      { slot: 'push', ex: 'Bench press', at: '45 kg × 8', loaded: true },
+      { slot: 'pull', ex: 'Pull-up', at: '8 reps', loaded: false },
+    ])
     const r = recommend(K, { loadOf })
     const g = r.groups.find(x => x.id === 'push')
     expect(g.signal.kind).toBe('stalled')
     expect(g.signal.text).toBe('Bench press has stalled at 45 kg × 8. Your program takes 10% off and builds back; meanwhile a close variation trains the same movement.')
     expect(ids(g)).toEqual(['0289', '0577', '0047'])                 // dumbbell bench, machine press, incline bench: no barbell bench
+    // bodyweight pull-ups are not deloaded by the program, so the note does not say they are
+    const pull = r.groups.find(x => x.id === 'pull')
+    expect(pull.signal.text).toBe('Pull-up has stalled at 8 reps. A close variation trains the same movement while the reps come back.')
+    expect(ids(pull)).toEqual(['0027', '0150', '0861'])              // barbell row, lat pulldown, seated row: no pull-up
     // signal groups come before the rest, and no group appears twice
     expect(r.groups.findIndex(x => x.id === 'push')).toBeLessThan(r.groups.findIndex(x => x.id === 'squat'))
     expect(new Set(r.groups.map(x => x.id)).size).toBe(r.groups.length)

@@ -440,7 +440,7 @@ export function planPrintModel({nameOf} = {}) {
   if (rk) days.push({k: 'rest', title: tk ? 'Rest day' : 'Every day', sub: tk ? daysTxt(WEEK.filter(d => !C.trainDays.includes(d))) : '', items: timeline(rk, n)})
   const cols = [prog.next, prog.then].sort((a, b) => (a.session < b.session ? -1 : 1))
   return {
-    title: 'My plan',
+    title: 'The plan',
     app: 'Peak System',
     created: key(new Date()),
     who: cur.who,

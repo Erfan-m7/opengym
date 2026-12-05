@@ -233,23 +233,29 @@ button.gy-tg:active{opacity:.55}
 .gy-gs{margin-top:-4px}
 .gy-why{color:var(--label-2);line-height:1.4;max-width:62ch}
 .gy-items{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
-.gy-it{position:relative;display:flex;flex-direction:column;gap:8px;padding:10px 0}
+.gy-it{position:relative;display:flex;align-items:center;gap:8px;padding:8px 0}
 .gy-it::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
 .gy-it:last-child{padding-bottom:0}
-.gy-im{display:flex;align-items:center;gap:12px;min-height:50px;text-align:left;width:100%;color:inherit}
+.gy-im{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;text-align:left;color:inherit}
 .gy-im:active{opacity:.6}
+.gy-thumb{position:relative;flex:none;display:flex}
+.gy-tplay{
+  position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;
+  background:var(--acc);color:var(--on-acc);font-size:9px;box-shadow:0 0 0 2px var(--surface);
+}
+.gy-tplay .icn{fill:currentColor;stroke:none;margin-left:1px}
 .gy-in2{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .gy-inm{font-size:16px;font-weight:500;line-height:1.25;letter-spacing:-.009em;overflow-wrap:anywhere}
-.gy-irx{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--label-2)}
+.gy-irx{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-size:14px;color:var(--label-2)}
 .gy-irx b{font-weight:600;color:var(--label);font-variant-numeric:tabular-nums}
-.gy-watch{
-  flex:none;display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:99px;
-  background:var(--surface-2);font-size:13px;font-weight:600;color:var(--label);
-}
-.gy-watch .icn{font-size:11px;fill:currentColor;stroke:none}
+.gy-watch{font-size:13px;font-weight:600;color:var(--gy-ink)}
 .gy-picks{display:flex;gap:8px}
 .gy-picks .btn{flex:1 1 0;min-width:0;min-height:44px;font-weight:500}
 .gy-picks .btn .icn{--icon-stroke:2.4}
+.gy-picks.sm{flex:none;gap:6px}
+.gy-picks.sm .btn{flex:none;width:52px;padding:8px 0;gap:2px;font-weight:600}
+.gy-picks.sm .btn .icn{font-size:13px}
+.gy-how2{padding:0 4px 10px}
 .gy-foot{padding:4px 4px 0;max-width:62ch}
 
 /* ---------------------------------------------------- the tutorial sheet -- */

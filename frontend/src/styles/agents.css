@@ -281,7 +281,6 @@
 .ag-where[open] summary::after{transform:rotate(-135deg);margin-top:3px}
 .ag-where p{font-size:13px;line-height:1.38;padding-bottom:4px}
 
-.ag-sub{margin:0 4px 7px}
 .ag-pai-h{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:36px}
 .ag-open{
   display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:6px 6px 6px 10px;

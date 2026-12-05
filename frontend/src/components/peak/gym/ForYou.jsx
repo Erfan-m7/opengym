@@ -88,17 +88,17 @@ function Item({ x, rest, recover }) {
   return (
     <li className="gy-it">
       <button type="button" className="gy-im" onClick={watch} aria-label={`${ex.n}: watch the tutorial`}>
-        <Thumb ex={ex} />
+        <span className="gy-thumb"><Thumb ex={ex} /><span className="gy-tplay" aria-hidden="true"><Icon name="play" /></span></span>
         <span className="gy-in2">
           <span className="gy-inm capitalize">{ex.n}</span>
           <span className="gy-irx">
             <b>{x.rx.txt}</b>
             {x.easy && recover && <span className="tag nocap">Lighter</span>}
+            <span className="gy-watch">Watch</span>
           </span>
         </span>
-        <span className="gy-watch" aria-hidden="true"><Icon name="play" />Watch</span>
       </button>
-      <PickButtons pick={x.pick} name={ex.n} />
+      <PickButtons pick={x.pick} name={ex.n} compact />
     </li>
   )
 }
@@ -130,6 +130,7 @@ export default function ForYou() {
     <Prefs p={p} />
     {r.notes.map(n => <p className="pk-note" key={n.kind}>{n.text}</p>)}
     <WeekMap week={r.week} body={(state.prefs || {}).body} />
+    <p className="pk-tiny gy-how2">Tap an exercise to watch its demo. A and B add it to that session of your program.</p>
     {r.groups.map(g => <Group key={g.id} g={g} recover={r.mode === 'recover'} />)}
     <p className="pk-tiny gy-foot">Added exercises join that session the next time you start it. The layout is this guide’s inference from the evidence, not a tested programme.</p>
   </>

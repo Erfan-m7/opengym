@@ -426,7 +426,7 @@ describe('planPrintModel', () => {
   it('lays the plan out for paper: two days, the week, the rules, the areas', () => {
     const m = planPrintModel({ nameOf: id => ({ '0334': 'dumbbell lateral raise', '2135': 'weighted front plank' })[id] })
     expect(m).toMatchObject({
-      title: 'My plan', app: 'Peak System', created: '2026-11-30',
+      title: 'The plan', app: 'Peak System', created: '2026-11-30',
       who: 'Sleeps on schedule. Trains like it matters.',
       season: { name: 'Winter base', prio: ['Squat 100', 'Sleep by eleven'] },
       priority: 'Finish the tax return', money: true, lifting: 'Bench 60 kg for 8 by March',
