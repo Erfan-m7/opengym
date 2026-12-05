@@ -219,12 +219,22 @@ export function rxFor(item, goal, level, recover) {
   return { sets, lo, hi, unit, each, rest, txt }
 }
 
-/** What "Add to session" stores: {id, sets, reps, hi?, sec?, rx}. reps is the bottom of the range (0 for timed work). */
+/**
+ * What "Add to session" stores in state.gym.picks: {id, sets, reps, sec?, rx}.
+ * reps is text the workout builder reads back as "sets × reps": "8–12" for a rep range, "30–45 s" for a
+ * hold, "30 s each side" for a stretch, and seconds for steady cardio ("1200 s"). sec is the seconds per
+ * set for timed work, and rx is the prescription as shown on the card.
+ */
 export function pickOf(id, rx) {
-  const p = { id, sets: rx.sets, reps: rx.unit === 'reps' ? rx.lo : 0, rx: rx.txt }
-  if (rx.unit === 'reps' && rx.hi !== rx.lo) p.hi = rx.hi
-  if (rx.unit === 's') p.sec = rx.lo
-  if (rx.unit === 'min') p.sec = rx.lo * 60
+  const span = rx.lo === rx.hi ? String(rx.lo) : `${rx.lo}–${rx.hi}`
+  const p = { id, sets: rx.sets, reps: span, rx: rx.txt }
+  if (rx.unit === 's') {
+    p.reps = `${span} s${rx.each ? ' each side' : ''}`
+    p.sec = rx.lo
+  } else if (rx.unit === 'min') {
+    p.reps = `${rx.lo * 60} s`
+    p.sec = rx.lo * 60
+  }
   return p
 }
 

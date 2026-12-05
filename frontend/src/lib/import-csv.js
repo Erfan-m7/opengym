@@ -467,7 +467,8 @@ export function parseBodyweight(text, { assume = 'kg' } = {}) {
   const unitOf = new Map()       // iso date -> the unit that record named
   let fileUnit = '', source = 'CSV', sourceId = 'csv', askUnit = false
 
-  if (s.includes(HEALTH_MARK)) {
+  // markup is a Health export (or nothing usable), never a CSV
+  if (s.includes(HEALTH_MARK) || /^\uFEFF?\s*</.test(s)) {
     source = 'Apple Health'; sourceId = 'apple-health'
     const re = /<Record[^>]*type="HKQuantityTypeIdentifierBodyMass"[^>]*>/g
     let m

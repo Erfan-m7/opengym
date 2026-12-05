@@ -72,7 +72,7 @@ describe('parseRx', () => {
 describe('buildSession', () => {
   it('turns a Session B day into main lifts with reasons, then accessories', () => {
     const s = buildSession(K)
-    expect(s).toMatchObject({ k: K, session: 'B', name: 'Session B', sub: 'Deadlift, press, pull-up', mode: 'steady' })
+    expect(s).toMatchObject({ k: K, session: 'B', name: 'Session B', sub: 'Deadlift, press, pull-up', mode: null })
     expect(s.entries.map(e => [e.kind, e.id, e.slot || '', e.ex || e.label || '', e.target.txt])).toEqual([
       ['main', '0085', 'hinge', 'Romanian deadlift', '3 × 6 @ 35 kg'],
       ['main', '0091', 'press', 'Overhead press', '3 × 6 @ 20 kg'],
@@ -95,16 +95,17 @@ describe('buildSession', () => {
   })
 
   it('turns a Session A day into its lifts, with the plank as a timed entry', () => {
-    const s = buildSession(D(3))   // last Friday was a Session A day
-    expect(s.session).toBe('A')
+    const s = buildSession(D(3))   // last Friday was a Session A day, and a Push day
+    expect(s).toMatchObject({ session: 'A', mode: 'push' })
     expect(s.entries.map(e => [e.id, e.ex || e.label, e.target.txt])).toEqual([
-      ['0043', 'Back squat', '3 × 5 @ 67.5 kg'],
+      ['0043', 'Back squat', '3 × 6 @ 70 kg'],
       ['0025', 'Bench press', '3 × 8 @ 40 kg'],
       ['0027', 'Barbell row', '3 × 8 @ 25 kg'],
       ['0334', 'Lateral raise', '2 × 12–15'],
       ['2135', 'Plank', '3 × 30–45 s'],
     ])
     expect(s.entries[0].target.why).toEqual({ kind: 'up', text: 'Every set at the top of the range last time, so 5 kg more and back to 5 reps.' })
+    expect(s.entries[0].target.cap).toBe('Push day: one rep higher on this lift.')
     expect(s.entries[1].target.why).toEqual({ kind: 'deload', text: 'Stalled 3 sessions at 45 kg × 8, so 10% lighter.' })
     const plank = s.entries[4]
     expect(plank).toMatchObject({ kind: 'acc', timed: true, label: 'Plank', target: { sets: 3, lo: 30, hi: 45, sec: 30 } })
@@ -181,7 +182,7 @@ describe('estimates and the start model', () => {
   it('says so on a rest day, and names the next training day', () => {
     vi.setSystemTime(new Date(2026, 11, 1, 12))   // Tuesday
     const m = workoutStartModel()
-    expect(m).toMatchObject({ k: '2026-12-01', rest: true, restLine: 'Rest day. Next: Wed', session: 'A' })
+    expect(m).toMatchObject({ k: '2026-12-01', rest: true, restLine: 'Rest day. Next: Wed', session: 'B' })
     state.char.trainDays = []
     expect(workoutStartModel().restLine).toBe('Pick your training days')
   })
@@ -198,7 +199,7 @@ describe('estimates and the start model', () => {
     setL(K, 'energy', 1)
     flush()
     expect(workoutStartModel().cap).toMatchObject({ mode: 'recover', title: 'Recover day', c: 'l', text: 'Easy session: same weights, one set fewer on each lift, nothing to failure.' })
-    expect(workoutStartModel().cap.why).toMatch(/^Recover day \(5 h of sleep, energy drained\)\. Training still helps/)
+    expect(workoutStartModel().cap.why).toMatch(/^Recover day \(5 h 00 of sleep, energy drained\)\. Training still helps/)
     state.sleep[K] = { b: '23:00', w: '07:00' }
     setL(K, 'energy', 5)
     flush()
@@ -210,7 +211,7 @@ describe('the workout in progress', () => {
   it('begins once, keeps the session and saves it', () => {
     expect(activeWorkout()).toBe(null)
     const A = beginWorkout()
-    expect(A).toMatchObject({ d: K, k: K, name: 'Session B', session: 'B', mode: 'steady', cur: 0, start: Date.now() })
+    expect(A).toMatchObject({ d: K, k: K, name: 'Session B', session: 'B', mode: null, cur: 0, start: Date.now() })
     expect(A.id).toBeTruthy()
     expect(state.gym.active).toBe(A)
     expect(state.gym.workouts).toEqual([])

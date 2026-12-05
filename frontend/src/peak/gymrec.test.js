@@ -4,6 +4,7 @@ import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import { EXIDX } from '../lib/exercises.js'
 import { loadOf, musclesOf } from '../lib/muscles.js'
+import { parseRx } from './workout.js'
 import {
   GOALS, EQUIPS, LEVELS, EQUIP_OK, GROUPS, GOAL_GROUPS, MAJOR, MUSCLE_EX,
   fitsEquip, rxFor, pickOf, kindOfEx, rxForEx,
@@ -148,10 +149,22 @@ describe('rxFor', () => {
 })
 
 describe('pickOf', () => {
-  it('stores the bottom of the range, plus seconds for timed work', () => {
-    expect(pickOf('0043', rxFor({ kind: 'lift' }, 'muscle', 'regular'))).toEqual({ id: '0043', sets: 3, reps: 8, hi: 12, rx: '3 × 8–12' })
-    expect(pickOf('2135', rxFor({ kind: 'hold' }, 'muscle', 'regular'))).toEqual({ id: '2135', sets: 3, reps: 0, sec: 30, rx: '3 × 30–45 s' })
-    expect(pickOf('0685', rxFor({ kind: 'steady' }, 'lean', 'regular'))).toEqual({ id: '0685', sets: 1, reps: 0, sec: 1200, rx: '20–30 min, steady' })
+  it('stores sets and reps as the workout builder reads them, plus seconds for timed work', () => {
+    expect(pickOf('0043', rxFor({ kind: 'lift' }, 'muscle', 'regular'))).toEqual({ id: '0043', sets: 3, reps: '8–12', rx: '3 × 8–12' })
+    expect(pickOf('2135', rxFor({ kind: 'hold' }, 'muscle', 'regular'))).toEqual({ id: '2135', sets: 3, reps: '30–45 s', sec: 30, rx: '3 × 30–45 s' })
+    expect(pickOf('1511', rxFor({ kind: 'stretch' }, 'mobility', 'new'))).toEqual({ id: '1511', sets: 2, reps: '30 s each side', sec: 30, rx: '2 × 30 s each side' })
+    expect(pickOf('0630', rxFor({ kind: 'interval' }, 'fitness', 'regular'))).toEqual({ id: '0630', sets: 6, reps: '30 s', sec: 30, rx: '6 × 30 s hard' })
+    expect(pickOf('0685', rxFor({ kind: 'steady' }, 'lean', 'regular'))).toEqual({ id: '0685', sets: 1, reps: '1200 s', sec: 1200, rx: '20–30 min, steady' })
+  })
+
+  it('writes picks the workout builder can parse', () => {
+    for (const kind of ['lift', 'hold', 'stretch', 'interval', 'steady']) {
+      const p = pickOf('x', rxFor({ kind }, 'muscle', 'regular'))
+      const rx = parseRx(`${p.sets} × ${p.reps}`)
+      expect(rx, kind).toBeTruthy()
+      expect(rx.sets, kind).toBe(p.sets)
+      expect(rx.timed, kind).toBe(kind !== 'lift')
+    }
   })
 })
 
@@ -327,7 +340,7 @@ describe('recommend', () => {
     expect(r).toMatchObject({ set: true, goal: 'muscle', equip: 'gym', level: 'regular', mode: null, notes: [] })
     expect(ids(r.groups[0])).toEqual(['0043', '0739', '1760'])      // back squat, leg press, goblet squat
     expect(r.groups[0]).toMatchObject({ id: 'squat', title: 'Squat', sub: 'Quads and glutes', rest: 'Rest 90 s', signal: null })
-    expect(r.groups[0].items[0]).toMatchObject({ easy: false, rx: { txt: '3 × 8–12' }, pick: { id: '0043', sets: 3, reps: 8, hi: 12 } })
+    expect(r.groups[0].items[0]).toMatchObject({ easy: false, rx: { txt: '3 × 8–12' }, pick: { id: '0043', sets: 3, reps: '8–12' } })
     expect(r.groups[0].why).toBe('Any rep range grows muscle when the sets are hard. Stop 1 to 2 reps short of failure.')
 
     prefs('muscle', 'gym', 'new')
@@ -403,7 +416,7 @@ describe('recommend', () => {
     expect(r.groups[0].items.map(x => x.easy)).toEqual([true, true, false])
     expect(r.notes).toHaveLength(1)
     expect(r.notes[0].kind).toBe('recover')
-    expect(r.notes[0].text).toMatch(/^Recover day \(5 h 30 min of sleep, energy drained\): the lighter options are first and each drops a set\./)
+    expect(r.notes[0].text).toMatch(/^Recover day \(5 h 30 of sleep, energy drained\): the lighter options are first and each drops a set\./)
   })
 
   it('offers a variation for a stalled lift', () => {
@@ -434,7 +447,7 @@ describe('reasons', () => {
 })
 
 describe('picks', () => {
-  const squat = { id: '0043', sets: 3, reps: 8, hi: 12, rx: '3 × 8–12' }
+  const squat = { id: '0043', sets: 3, reps: '8–12', rx: '3 × 8–12' }
   it('adds to a session, once per exercise', () => {
     expect(picksOf('A')).toEqual([])
     expect(pickedIn('0043')).toEqual([])
@@ -452,7 +465,7 @@ describe('picks', () => {
 
   it('removes a pick and can undo it', () => {
     actPick('B', squat)
-    actPick('B', { id: '0334', sets: 2, reps: 12, rx: '2 × 12–15' })
+    actPick('B', { id: '0334', sets: 2, reps: '12–15', rx: '2 × 12–15' })
     expect(actUnpick('B', '0043')).toEqual({ ok: true })
     expect(picksOf('B').map(x => x.id)).toEqual(['0334'])
     expect(toasts[2][0]).toBe('Removed from Session B')

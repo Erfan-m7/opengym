@@ -35,7 +35,7 @@ function Picker({ m }) {
   const v = m.sup.verdict
   return (
     <section className="sect sm-sec" id="pick">
-      <SecHead title={<>Quick model</>} note={<>{m.sel.length} chosen</>} />
+      <SecHead title="Quick model" note={`${m.sel.length} chosen`} />
       <div className="sm-chips" role="group" aria-label="Changes to simulate">
         {m.sims.map(s => (
           <button key={s.id} type="button" className={'chip nocap' + (s.on ? ' on' : '')} aria-pressed={s.on} onClick={() => actSimTog(s.id)}>
@@ -54,7 +54,7 @@ function Picker({ m }) {
         />
       </div>
       {v && (
-        <div className="card sm-supc" role="status">
+        <div className="card sm-supc">
           <div className="sm-supc-h"><b>{v.name}</b><span className={'pk-pill ' + v.v}>{v.label}</span></div>
           <p className="small">{v.detail}</p>
           <p className="pk-tiny">{v.note}</p>
@@ -68,7 +68,7 @@ function Results({ m }) {
   const shown = m.tiles.find(t => t.on)
   return (
     <section className="sect sm-sec" id="res">
-      <SecHead title={<>By day {m.T}</>} note={<>Likely range</>} />
+      <SecHead title={`By day ${m.T}`} note="Likely range" />
       <div className="sm-tiles" role="group" aria-label="Metric to chart">
         {m.tiles.map(t => (
           <button key={t.m} type="button" className={'tile tappable sm-tile' + (t.on ? ' on' : '')} aria-pressed={t.on} onClick={() => actSimM(t.m)}>
