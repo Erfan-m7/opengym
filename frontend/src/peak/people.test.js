@@ -117,11 +117,12 @@ describe('pplNeeds', () => {
 
   it('reacts to low mood, missed sessions and a missing goal', () => {
     for (const d of ['2026-11-24', '2026-11-26', '2026-11-27']) state.log[d].mood = 2
+    // today's session is still open, so the window is the five training days before it
     for (const d of ['2026-11-23', '2026-11-25', '2026-11-27']) state.log[d].train = 'rest'
     state.goal = ''
     const N = Object.fromEntries(pplNeeds(K).map(x => [x.r, x]))
     expect(N.close).toEqual({ r: 'close', w: 1.2, why: 'Mood was low on 4 days this week. Time in person helps more than messages.' })
-    expect(N.train).toEqual({ r: 'train', w: 1, why: 'You missed 3 of your last 6 sessions. A set time with someone makes skipping harder.' })
+    expect(N.train).toEqual({ r: 'train', w: 1, why: 'You missed 3 of your last 5 sessions. A set time with someone makes skipping harder.' })
     expect(N.ahead).toBeUndefined()
   })
 })
