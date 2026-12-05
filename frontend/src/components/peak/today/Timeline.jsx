@@ -128,7 +128,6 @@ function CurStep({ cur, k }) {
           <span>{cur.rule.label}: {cur.rule.text}{cur.rule.kept && <span className="td-rk"> {cur.rule.kept}</span>}</span>
         </p>
       )}
-      {cur.targets && <TargetList k={k} fold />}
       {cur.feel && (
         <FeelTaps label="How do you feel?" aria="How do you feel this morning?" options={cur.feel} onPick={v => { actEnergy(v); focusSel('.td-cur .td-done') }} />
       )}
@@ -136,9 +135,13 @@ function CurStep({ cur, k }) {
         <Button variant="primary" className="td-done" onClick={() => runStep(cur.done.act, true)}>{cur.done.label}</Button>
         <Button variant="plain" size="sm" className="td-skip" onClick={() => runStep(cur.skip.act, true)}>{cur.skip.label}</Button>
       </div>
-      {/* under Done, so Done stays above the tab bar on a phone whatever the session's length */}
+      {/* The session sits under Done ("Your session is below"): however long it is, Done stays
+          above the tab bar on a phone. */}
       {cur.targets && (
-        <Button variant="tinted" size="sm" icon="play" className="td-guided" onClick={() => nav('/gym/workout')}>Start guided workout</Button>
+        <div className="td-tgts">
+          <TargetList k={k} fold />
+          <Button variant="tinted" size="sm" icon="play" className="td-guided" onClick={() => nav('/gym/workout')}>Start guided workout</Button>
+        </div>
       )}
       <div className="td-nowl">
         <details className="pk-why">
