@@ -74,7 +74,7 @@ describe('skin tools', () => {
   it('searches the looks claims of the guide', () => {
     expect(skinEvidence('retinoid benzoyl')).toEqual([{
       name: 'Benzoyl peroxide with a retinoid', verdict: 'Holds up',
-      detail: expect.stringMatching(/^Combinations cut more acne/)
+      detail: 'Strongly recommended together for acne (2024 guideline). Give it 2 to 3 months.'
     }])
     const all = skinEvidence('')
     expect(all).toHaveLength(12)
