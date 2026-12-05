@@ -113,13 +113,14 @@ function whyOf(t, m, last) {
 }
 
 // an engine target (exTarget / sessionTargets row) → the target an entry carries
-function mainTarget(t, m, k, cap) {
+// (`base` is the target before a Push day's extra rep: the reason is about the progression, not the day)
+function mainTarget(t, m, k, cap, base) {
   const last = lastRow(m.id, m.ex, k)
   return {
     sets: t.sets, reps: t.reps, kg: t.kg || 0, lo: t.lo, hi: t.hi,
     start: !!t.start, up: !!t.up, adj: t.adj || '', note: t.note || '',
     txt: tgtTxt(t), range: `${t.lo}–${t.hi} reps`, bw: BODYWEIGHT.test(m.ex),
-    why: whyOf(t, m, last), cap: cap || '',
+    why: whyOf(base || t, m, last), cap: cap || '',
     last: last ? {k: last.k, kg: +last.kg || 0, reps: +last.reps, sets: +last.sets || 0, txt: liftTxt(last)} : null,
   }
 }
@@ -127,10 +128,10 @@ function mainTarget(t, m, k, cap) {
 const repSets = (n, w, r) => Array.from({length: n}, () => ({w: kgOf(w), r: int(r), done: false}))
 const holdSets = (n, sec) => Array.from({length: n}, () => ({sec: int(sec), done: false}))
 
-function mainEntry(t, m, k, cap) {
+function mainEntry(t, m, k, cap, base) {
   return {
     id: exIdOf(m.ex), kind: 'main', slot: m.id, ex: m.ex,
-    target: mainTarget(t, m, k, cap),
+    target: mainTarget(t, m, k, cap, base),
     sets: repSets(t.sets, t.kg || 0, t.reps),
   }
 }
@@ -207,7 +208,7 @@ export function buildSession(k = runKey()) {
     const cap = t.reps > base.reps ? 'Push day: one rep higher on this lift.'
       : mode === 'recover' && t.sets < m.sets ? 'Recover day: one set fewer.' : ''
     taken[m.id] = 1
-    return mainEntry(t, m, k, cap)
+    return mainEntry(t, m, k, cap, base)
   })
   entries.forEach(e => { if (e.id) seen.add(e.id) })
   for (const [name, sr] of S.acc) {

@@ -154,14 +154,11 @@ function ListEditor({ l, focus, onStructure }) {
     return a
   }
   const patch = (i, p) => setRows(rows.map(r => r.i === i ? { ...r, ...p } : r))
-  const submit = e => {
-    e.preventDefault()
-    actClist(l.kind, out())
-  }
   const last = rows.length - 1
+  // a group, not a <form>: the shared rows are plain buttons and would submit one
   return (
     <>
-      <form className="sy-redit" onSubmit={submit}>
+      <div className="sy-redit" role="group" aria-label={'Edit: ' + l.title}>
         {rows.map((r, n) => (
           <div className="sect-b sy-rline" key={r.i}>
             <TextArea className="sy-ta" id={`ct-${l.kind}-${r.i}`} name={'t-' + r.i} maxLength={120} rows={2}
@@ -178,9 +175,9 @@ function ListEditor({ l, focus, onStructure }) {
         <div className="sy-acts">
           <Button variant="tinted" size="sm" type="button" icon="plus" autoFocus={focus === 'add'}
             onClick={() => { actCadd(l.kind, out()); onStructure('last') }}>Add a line</Button>
-          <Button variant="primary" size="sm" type="submit">Save</Button>
+          <Button variant="primary" size="sm" type="button" onClick={() => actClist(l.kind, out())}>Save</Button>
         </div>
-      </form>
+      </div>
       <p className="pk-tiny sy-under">Pick a check-in answer to track a line. Its dots show the last 14 days.</p>
     </>
   )

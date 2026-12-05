@@ -32,7 +32,8 @@ export default function Claims() {
             <TextArea id="claimq" rows={2} maxLength={300} placeholder="e.g. Cold showers raise testosterone"
               value={m.q} onChange={e => actClaimQ(e.target.value)} />
             {!m.busy && <Button variant="primary" type="submit">Check it</Button>}
-            <div className="ag-row">
+            {/* the status region stays in the page while idle, so its text is announced when a check starts */}
+            <div className={m.busy ? 'ag-row' : 'ag-sr'}>
               <Busy on={m.busy}>{m.stat}</Busy>
               {m.busy && <Button variant="plain" size="sm" className="ag-tap" type="button" onClick={actClaimStop}>Stop</Button>}
             </div>

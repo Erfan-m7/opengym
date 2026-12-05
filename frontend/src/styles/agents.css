@@ -34,7 +34,6 @@
 
 /* "working…" line: a spinner and what the agent is doing */
 .ag-busy{display:flex;align-items:center;gap:8px;color:var(--label-2);font-size:15px;line-height:1.33}
-.ag-busy:empty{display:none}
 .ag-spin{
   width:14px;height:14px;flex:none;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;animation:ag-spin .8s linear infinite;

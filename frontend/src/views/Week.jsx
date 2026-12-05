@@ -29,27 +29,33 @@ export default function Week() {
       </span>
     </Header>
 
-    <Section title="Scorecard">
-      <Scorecard grid={m.grid} />
-    </Section>
+    {/* two columns from 1000px up, one below; either way the reading order is the page order */}
+    <div className="cols">
+      <Section title="Scorecard">
+        <Scorecard grid={m.grid} />
+      </Section>
+      <div>
+        <WeekPlan plan={m.plan} />
+        <Proposals items={m.props} />
+      </div>
+    </div>
 
-    <WeekPlan plan={m.plan} />
-    <Proposals items={m.props} />
-
-    <ExpCard k={m.k} />
-
-    {m.review.show
-      ? <div className="wk-review"><ReviewCard n={m.n} /></div>
-      : <p className="pk-tiny wk-rvnext">{m.reviewNext}</p>}
-
-    <Section title="More for your week">
-      <CalRow />
-      <Row icon="clipboard" iconTint="var(--green)" title="Money check" subtitle={m.money.text}>
-        <label className="wk-sw">
-          <span className="wk-sr">Money check</span>
-          <Switch checked={m.money.on} onChange={actMoney} />
-        </label>
-      </Row>
-    </Section>
+    <div className="cols">
+      <div>
+        <ExpCard k={m.k} />
+        {m.review.show
+          ? <div className="wk-review"><ReviewCard n={m.n} /></div>
+          : <p className="pk-tiny wk-rvnext">{m.reviewNext}</p>}
+      </div>
+      <Section title="More for your week">
+        <CalRow />
+        <Row icon="clipboard" iconTint="var(--green)" title="Money check" subtitle={m.money.text}>
+          <label className="wk-sw">
+            <span className="wk-sr">Money check</span>
+            <Switch checked={m.money.on} onChange={actMoney} />
+          </label>
+        </Row>
+      </Section>
+    </div>
   </>
 }
