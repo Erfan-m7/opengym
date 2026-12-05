@@ -161,15 +161,17 @@ function ListEditor({ l, focus, onStructure }) {
       <div className="sy-redit" role="group" aria-label={'Edit: ' + l.title}>
         {rows.map((r, n) => (
           <div className="sect-b sy-rline" key={r.i}>
-            <TextArea className="sy-ta" id={`ct-${l.kind}-${r.i}`} name={'t-' + r.i} maxLength={120} rows={2}
-              aria-label={'Line ' + (n + 1)} value={r.t} onChange={e => patch(r.i, { t: e.target.value })}
-              autoFocus={focus === 'first' ? n === 0 : focus === 'last' && n === last} />
+            <div className="sy-rtop">
+              <TextArea className="sy-ta" id={`ct-${l.kind}-${r.i}`} name={'t-' + r.i} maxLength={120} rows={2}
+                aria-label={'Line ' + (n + 1)} value={r.t} onChange={e => patch(r.i, { t: e.target.value })}
+                autoFocus={focus === 'first' ? n === 0 : focus === 'last' && n === last} />
+              <button type="button" className="sy-rm" aria-label={'Remove line ' + (n + 1)}
+                onClick={() => { actCdel(l.kind, r.i, out()); onStructure('add') }}>
+                <Icon name="trash" />
+              </button>
+            </div>
             <SelectRow title="Track it with" sheetTitle="Track it with" value={r.m}
               options={l.options.map(o => ({ value: o.m, label: o.label }))} onChange={v => patch(r.i, { m: v })} />
-            <button type="button" className="lrow tap danger" aria-label={'Remove line ' + (n + 1)}
-              onClick={() => { actCdel(l.kind, r.i, out()); onStructure('add') }}>
-              <span className="lrow-m"><span className="lrow-t">Remove</span></span>
-            </button>
           </div>
         ))}
         <div className="sy-acts">
