@@ -143,6 +143,14 @@ describe('buildSession', () => {
     expect(s.entries[3].sets).toHaveLength(2)
   })
 
+  it('says to get back into the range when the last session fell short of it', () => {
+    nearTop()
+    state.lifts[D(9)].squat.reps = 3
+    const squat = buildSession(K).entries[0]
+    expect(squat.target).toMatchObject({ kg: 60, reps: 5, txt: '3 × 5 @ 60 kg', last: { kg: 60, reps: 3, txt: '60 kg × 3 × 3 sets' } })
+    expect(squat.target.why).toEqual({ kind: 'same', text: 'Same weight. First get to 5 reps on every set.' })
+  })
+
   it('appends the picks for that session, once each', () => {
     state.gym = { picks: {
       A: [{ id: '0032', sets: 2, reps: '5–8' }],

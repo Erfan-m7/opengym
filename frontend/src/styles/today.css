@@ -289,9 +289,15 @@ button.td-pill:active{background:var(--surface-3)}
 .td-rowin:focus{box-shadow:inset 0 0 0 2px var(--acc)}
 .td-setup .lrow .timef{flex:none;min-height:34px}
 .td-setup label.lrow-m{cursor:pointer}
-.td-err{color:var(--red);min-height:18px;margin:-10px 4px 10px}
+.td-err{color:var(--red);margin:-10px 4px 10px;font-weight:500}
+.td-err.td-err-picks{margin:8px 4px 0}
 .td-setup-note{text-align:center;margin-top:10px}
 
 @media (min-width:1000px){
   .td-cols{gap:20px}
+  /* room for the whole status line */
+  .td-due{flex-basis:auto}
+  .td-due::first-letter{text-transform:none}
+  .td-due::before{content:'· '}
+  .td-setup,.td-setup-lead{max-width:640px}
 }

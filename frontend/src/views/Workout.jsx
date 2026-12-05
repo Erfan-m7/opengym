@@ -40,7 +40,7 @@ function StartScreen() {
           {m.today.map(r => <li key={r.slot}><div className="ex">{r.ex}</div><div className="was">{r.txt}</div></li>)}
         </ul>
         <p className="muted small" style={{ margin: '0 0 12px' }}>You can still do it as a guided workout. What you tick then replaces these numbers.</p>
-        <Button icon="play" onClick={start}>Do {m.todayName} again</Button>
+        <Button variant="tinted" icon="play" onClick={start}>Do {m.todayName} again</Button>
       </div>
     )}
 

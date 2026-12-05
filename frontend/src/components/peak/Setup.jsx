@@ -16,14 +16,16 @@ export default function Setup() {
   const [cm, setCm] = useState(null)
   const [bed, setBed] = useState(p.bed)
   const [wake, setWake] = useState(p.wake)
-  const [err, setErr] = useState('')
+  // {msg, at}: the pick limit is said under the list, a refused Start next to the button
+  const [err, setErrAt] = useState({msg: '', at: 'start'})
+  const setErr = (msg, at = 'start') => setErrAt({msg, at})
 
   const toggle = id => {
     if (picks.includes(id)) {
       setPicks(picks.filter(x => x !== id))
       setErr('')
     } else if (picks.length >= 3) {
-      setErr(SETUP_MAX_MSG)
+      setErr(SETUP_MAX_MSG, 'picks')
     } else {
       setPicks(LIFE.map(a => a.id).filter(x => x === id || picks.includes(x)))
       setErr('')
@@ -59,6 +61,7 @@ export default function Setup() {
               )
             })}
           </div>
+          {err.at === 'picks' && err.msg && <p className="small td-err td-err-picks" id="s-err" role="alert">{err.msg}</p>}
           <p className="sect-f">A few at once works better than everything. Add more later.</p>
         </fieldset>
 
@@ -83,7 +86,7 @@ export default function Setup() {
           </div>
         </div>
 
-        <p className="small td-err" id="s-err" role="alert">{err}</p>
+        {err.at === 'start' && err.msg && <p className="small td-err" id="s-err" role="alert">{err.msg}</p>}
         <Button variant="primary" type="submit">Start</Button>
         <p className="pk-tiny td-setup-note">General information, not medical advice.</p>
       </form>

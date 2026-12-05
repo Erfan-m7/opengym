@@ -98,7 +98,7 @@ html.da-printing,html.da-printing body{overflow:hidden}
 .da-p-focus dt{flex:none;width:96px;color:var(--ink-3);font-size:13px}
 .da-p-focus dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 
-.da-p-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.da-p-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start;margin-bottom:12px}
 .da-p-cols.one{grid-template-columns:1fr}
 .da-p-cols>.da-p-block,.da-p-week,.da-paper>.da-p-list,.da-p-area{
   border:1px solid var(--line);border-radius:10px;padding:12px 14px;
@@ -125,7 +125,7 @@ html.da-printing,html.da-printing body{overflow:hidden}
 .da-p-session th,.da-p-session td{padding:5px 0;border-top:1px solid var(--line-2);font-size:14px;vertical-align:baseline}
 .da-p-session tr:first-child th,.da-p-session tr:first-child td{border-top:0}
 .da-p-session th{text-align:left;font-weight:600;padding-right:10px}
-.da-p-session th.cap{text-transform:capitalize}
+.da-p-session th.cap::first-letter{text-transform:uppercase}
 .da-p-session td{text-align:right;white-space:nowrap;color:var(--ink-2)}
 .da-p-session tr.acc th{font-weight:400}
 
