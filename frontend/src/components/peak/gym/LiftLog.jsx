@@ -110,7 +110,7 @@ function Form({ m }) {
     title: 'Delete this session?',
     message: `The lifts saved for ${m.isToday ? 'today' : m.title.replace('Lifts on ', '')} will be removed.`,
     confirmText: 'Delete session', danger: true,
-    onConfirm: () => actDellift(m.sel),
+    onConfirm: () => { ui.liftEdit = false; actDellift(m.sel) },
   })
   const shown = m.slots.filter(s => s.shown), more = m.slots.filter(s => !s.shown)
   return (

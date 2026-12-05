@@ -31,11 +31,16 @@ function RunDay({ n, today }) {
   const sub = (
     <span className="td-sub">
       <span className="tag nocap">Week {h.weekNo}</span>
-      <span>{h.dayKind}</span>
-      {h.mode && (
-        <button type="button" className={'td-mode ' + h.mode.c} aria-expanded={modeWhy} onClick={() => setModeWhy(!modeWhy)}>{h.mode.t}</button>
+      {h.mode ? (
+        <>
+          <span>{h.dayKind}</span>
+          <button type="button" className={'pk-pill td-mode ' + h.mode.c} aria-expanded={modeWhy} onClick={() => setModeWhy(!modeWhy)}>{h.mode.t}</button>
+          {/* with the mode chip the line is full, so what is still due takes its own */}
+          {h.due && <span className="td-due">{h.due}</span>}
+        </>
+      ) : (
+        <span className="td-nw">{h.dayKind}{h.due && ' · ' + h.due}</span>
       )}
-      {h.due && <span>· {h.due}</span>}
     </span>
   )
   const close = <CloseDay close={m.close} k={k} n={n} today={today} />
