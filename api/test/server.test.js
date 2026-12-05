@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../server.js';
 import { startApp } from './helpers.js';
@@ -67,7 +68,7 @@ test('session cookie: accepted, tamper-proof, expiring, revocable', async t => {
   assert.equal((await s.request('GET', '/api/me', { cookie: s.signIn('u1') })).status, 200);
 });
 
-test('data round-trip: per-user, stored as sent, survives a restart of storage', async t => {
+test('data round-trip: per-user and stored as sent', async t => {
   const s = await startApp();
   t.after(s.close);
   const ada = s.signIn('ada'), bob = s.signIn('bob');
@@ -147,7 +148,7 @@ test('storage: keeps an existing db.json and refuses to boot over a corrupt one'
   await s.close();
 
   const { openStorage } = await import('../storage.js');
-  const dir = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR || '/tmp'), 'peak-api-db-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'peak-api-db-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   // A db.json from before the slim-down: push subscriptions and invites are dropped on load.
   fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ users: [{ id: 'a', name: 'A' }], creds: [{ id: 'c', userId: 'a' }], subs: [{ endpoint: 'x' }], invites: [] }));

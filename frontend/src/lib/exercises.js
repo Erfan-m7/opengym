@@ -16,6 +16,9 @@ export function equipmentOf(list) {
 
 export { imgSrc, gifSrc } from './media-src.js'
 
+// Cardio exercises log time + speed instead of weight × reps.
+export const isCardio = idOrEx => (typeof idOrEx === 'string' ? EXIDX[idOrEx] : idOrEx)?.bp === 'cardio'
+
 // An id that resolves to nothing (state saved against a different exercise dataset) still
 // has to render. A placeholder keeps it visible instead of taking the view down on `ex.n`.
 export const exOr = id => EXIDX[id] ||
