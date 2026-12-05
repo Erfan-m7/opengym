@@ -1,0 +1,270 @@
+# Peak System — refactor plan and working contract
+
+This repository started as **openGym** (a self-hosted gym tracker: React + Vite frontend, Node API,
+passkeys, JSON storage) with a **Peak System** prototype added under `peak-system/` (one
+self-contained vanilla-JS page published as a claude.ai Artifact, "UI and plan only").
+
+**Goal:** Peak System becomes the product. openGym shrinks to one section of it, **Gym**, whose job
+is: recommend exercises for the user's goal, and let them watch the animated tutorials. Everything in
+openGym that does not serve Peak System is removed. Peak's hand-rolled UI is rebuilt on openGym's
+React components (charts, heatmap, body map, sheets, controls, icons).
+
+Every sub-agent reads this file first. Sections 3–6 are a contract: file ownership, names and rules
+are fixed so agents can work in parallel without colliding.
+
+---
+
+## 1. Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Frontend | One React 19 + Vite app (`frontend/`), HashRouter, zustand. Peak's views are rewritten as JSX on openGym's components and design system (`index.css`, `components/ui.jsx`, `LineChart`, `Heatmap`, `BodyMap`, `Media`, sheets, `Icon`). |
+| Peak logic | Ported **verbatim in behaviour** from `peak-system/src/*.js` into ES modules under `frontend/src/peak/`. Same identifier names, named exports. Only the HTML-string views are rewritten. |
+| State | Peak's state object (`peak-system-v1` shape) is the app state. Module-level, mutated in place, `save()` persists and re-renders (section 4). openGym's old state shape (`routines`, `workouts`, `bodyweight`, …) is gone. |
+| Backend | Kept and slimmed: passkey accounts, guest mode, per-user state sync (`/api/data`), invite-only signup. Added: a Claude proxy (`/api/ai/*`) that replaces the Artifact runtime's `sample`. |
+| AI | Server-side Claude via `ANTHROPIC_API_KEY`. No key, or guest mode → every AI feature falls back exactly as the prototype does outside claude.ai. |
+| Calendar | The Artifact's Google Calendar connector is replaced by a downloadable `.ics` file with the same repeating events. |
+| Dictation | Web Speech API where the browser has it; hidden otherwise. |
+| Gym | Peak's A/B program, double progression and lift log stay (they are Peak logic). From openGym: the 1,324-exercise library, images + GIF demos, step instructions, muscle data and body map. New: goal-based exercise recommendations; every program lift links to its tutorial. |
+| Language | English only. The 12 locale packs and translated instruction packs are removed, `t()` calls are inlined. |
+| Media | Unchanged: `media/img`, `media/gif` fetched once (`scripts/fetch-media.sh` or the compose `media` service), served by nginx. `VITE_IMG_BASE` / `VITE_GIF_BASE` can point at a CDN. |
+
+### Removed from openGym
+AI Coach (api/coach, Coach views, Agent SDK / Codex, OAuth), guided workouts, routines, weekly plan,
+day overrides, supersets, rest timer, wake lock, openGym's progression rules / 1RM / effort (RIR/RPE),
+body-weight sheets, stats and history views, plan sharing, CSV / FitNotes / Strong / Hevy / Apple Health
+import, custom exercises, admin dashboard and presence, web push and reminders, the Capacitor Android
+and iOS projects, the demo build and GitHub Pages workflow, the marketing `website/`, `ai-enablement/`,
+`openGym_AI_Strategy.pdf`, the Claude/ChatGPT setup guides, locale packs.
+
+### Kept from openGym
+`components/`: `ui.jsx`, `Icon.jsx`, `LineChart.jsx`, `Heatmap.jsx` (generalised), `BodyMap.jsx`,
+`Media.jsx`, `Modals.jsx`, `Toast.jsx`, `ErrorBoundary.jsx`. `lib/`: `api.js`, `exercises.js`,
+`exercises-data.js`, `muscles.js`, `body-paths.js`, `format.js`, `nav.js`. `store/useUI.js`,
+`index.css`, `views/Login.jsx`, the exercise library list and exercise detail sheet.
+API: sessions, WebAuthn, state storage, atomic writes. Infra: compose, nginx, Dockerfiles, media fetch.
+`LICENSE` (AGPL-3.0) and `NOTICE.md` stay: this is still a fork and the attribution is required.
+
+---
+
+## 2. Target layout
+
+```
+frontend/
+  src/
+    App.jsx  main.jsx  index.css
+    components/          openGym components (kept) + TabBar
+    components/peak/     Peak building blocks: Vis.jsx, Shared.jsx, Rich.jsx + cross-slice pieces (section 5)
+    lib/                 api.js ai.js dictation.js exercises*.js muscles.js body-paths.js format.js nav.js
+    peak/                Peak engine (no React except the usePeak hook in store.js)
+      util.js data.js store.js core.js vis.js
+      char.js log.js run.js cap.js adapt.js water.js gym.js week.js exp.js cal.js
+      links.js system.js sim.js twin.js skin.js people.js claim.js lib.js
+      gymrec.js          new: goal-based exercise recommendations
+      testing/fixture.js seeded states for tests
+    store/               useStore.js (session + sync), useUI.js (sheets, toast)
+    styles/              one CSS file per view slice
+    views/               Today Week Gym System Simulate Character Areas Area Protocol Claims Settings Login
+  e2e/                   Playwright smoke run over every route
+api/                     server.js (auth, data, config) + ai.js (Claude proxy) + tests
+web/  scripts/  docker-compose.yml  docs/
+```
+
+### Routes (HashRouter)
+
+| Route | View | Legacy hash |
+| --- | --- | --- |
+| `/today` | Today (setup shown here until `state.setup`) | `#today` |
+| `/week` | Week | `#week` |
+| `/gym` | Gym: program, lift log, recommended, library | new (program + lift log came from `#train`) |
+| `/system` | System overview | `#system`, `#you` |
+| `/system/simulate` | Simulator + AI twin | `#simulate` |
+| `/system/character` | Him: character, rules | `#character` |
+| `/system/areas` | Areas list | `#areas` |
+| `/area/:id` | Area page (`sleep train fuel focus mood people limits looks`) | `#<area id>` |
+| `/know` | Protocol | `#protocol` |
+| `/know/claims` | Claims | `#verdicts`, `#know` |
+| `/settings` | Profile, appearance, account, backup, AI status | new |
+
+Tab bar: **Today · Week · Gym · System · Know**. Settings is reached from a gear in the page header.
+
+---
+
+## 3. File ownership
+
+An agent edits **only** the files its brief assigns. To change a file someone else owns, report it in
+your final message instead of editing. Nobody runs `git commit`, `git stash`, `git checkout`,
+`git reset` or `git clean`; delete files with plain `rm`. The lead integrates and commits between phases.
+
+| Phase | Agent | Owns |
+| --- | --- | --- |
+| 1a | Shell | everything in `frontend/` **except** `src/peak/`, `src/components/peak/`, `src/lib/ai.js`, `src/styles/peak.css` |
+| 1a | Core | `frontend/src/peak/{util,data,store,core,vis}.js`, `peak/testing/`, `frontend/src/components/peak/{Vis,Shared,Rich}.jsx`, `frontend/src/styles/peak.css` |
+| 1a | API | `api/`, `web/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.dockerignore`, `.github/`, `frontend/src/lib/ai.js` |
+| 1b | Parts-1 | `frontend/src/peak/{char,log,run,cap,adapt,water,gym,week,exp,cal}.js` + their tests |
+| 1b | Parts-2 | `frontend/src/peak/{links,system,sim,twin,skin,people,claim,lib}.js` + their tests |
+| 3 | View agents | their `views/*.jsx`, `styles/<slice>.css`, the `components/peak/*` files listed for them in section 5 |
+| 4 | Finish | docs, `e2e/`, removal of `peak-system/`, root-level files |
+
+---
+
+## 4. Engine contract (`frontend/src/peak/`)
+
+### 4.1 Module map
+
+| Legacy file | Logic goes to | Notes |
+| --- | --- | --- |
+| `data.js` | `peak/data.js` | same constants, exported. Keep the verdict-source patching out: `VERDICTS` rows keep their committed shape. |
+| `app_a.js` | `peak/util.js` (pure helpers: `esc pad key addDays fromKey monday nice TIME sum avg sg plural`), `peak/store.js` (state), `peak/core.js` (everything else that is logic) | `core.js` **re-exports everything** from `util.js`, `store.js` and `data.js`, so any other module can take every `app_a.js`/`data.js` name from `./core.js`. |
+| `part_vis.js` | `peak/vis.js` | logic only (`STATS`, `LIFT_ALIAS`, `liftGoal`, `splitBody`, …) |
+| `part_<x>.js` | `peak/<x>.js` | `x` ∈ char log run gym links cap adapt week exp system cal sim twin skin people claim water lib |
+| `app_z.js` | nothing in the engine | shell helpers move to the React shell; the big `click`/`submit`/`change` handlers are ported by the view agent that owns each control |
+
+A list of every legacy top-level name per file is in `peak-system/SYMBOLS.md`.
+
+### 4.2 `peak/store.js`
+
+```js
+export const LS = 'peak-system-v1'
+export let state              // live binding. Mutated in place everywhere; reassigned only inside store.js
+export const ui               // transient UI state the engine reads (ui.day, ui.route, ui.llm, …). Never persisted
+export function fresh()       // legacy fresh(), plus prefs and gym (below)
+export function normalize(s)  // legacy normalize(), preserving prefs and gym
+export function save()        // legacy save(): stamp state.updated, prune, write localStorage; then notify + onSave hooks
+export function touch()       // re-render without saving (legacy render(1) after a ui.* change)
+export function subscribe(fn) // → unsubscribe
+export function getRev()      // monotonically increasing integer, bumped by save()/touch()/replaceState()
+export function usePeak()     // React hook (useSyncExternalStore). Returns state; the component re-renders on every bump
+export function replaceState(raw, {persist = true} = {})  // normalize(raw) → state. Used by sync pull, backup import, tests
+export function exportState() // deep JSON copy of state
+export function resetState()  // fresh() → state, persisted
+export function onSave(fn)    // called after every save(); the session store uses it to schedule a server push
+export function toast(msg, opts)   // opts.undo: () => void adds an Undo action. Delegates to setToast()'s handler
+export function setToast(fn)       // the shell registers the real toast
+export const L, setL          // legacy log accessors
+```
+
+State additions over the legacy shape (both survive `normalize`):
+`state.prefs = {theme: 'dark' | 'light', accent: 'lime' | …, body: 'male' | 'female'}` and
+`state.gym = {}` (owned by the Gym slice: goal, equipment, level, saved exercises).
+
+The legacy `connect()` / `push()` / `setSync()` (Artifact `db`) are **not** ported; sync is the
+session store's job through `onSave`, `exportState`, `replaceState` and `state.updated`.
+
+### 4.3 Porting rules
+
+1. **Same names, named exports.** Every legacy top-level function/constant that is logic is exported
+   under its legacy name from its target module. Import what you need by name; `./core.js` has
+   every `app_a.js` and `data.js` name.
+2. **Behaviour is frozen.** Do not "improve" thresholds, wording, rounding or maths. Copy the code,
+   change only what ES modules and the rules below force.
+3. **No DOM in the engine.** No `document`, `$()`, `innerHTML`, `location.hash`, focus handling.
+   - `render()` / `render(1)` → `touch()`.
+   - `toast(msg)` → `toast` from the store. `toastU(msg)` (undo toast) → `toast(msg, {undo: fn})`.
+   - Status text poked into the DOM (`$("#skinstat").textContent = …`) → set a `ui.*` field and `touch()`.
+   - `route()` → `ui.route` (the shell keeps it set to the legacy view id: `today`, `week`, `system`,
+     `simulate`, `character`, `areas`, `protocol`, `verdicts`, `gym`, `settings`, or an area id).
+   - `focusBack(...)`, `scrollIntoView`, `window.scrollTo` → dropped; views handle focus.
+4. **Views are not ported into the engine.** A legacy function whose job is to return page markup
+   (`vToday`, `programCard`, `expCard`, `skinSection`, …) is left for Phase 3. If such a function
+   contains real computation, extract that computation into an exported function named
+   `<legacyName>Model()` that returns plain data, so the JSX can stay thin. List every skipped view
+   function and every `…Model()` you created in your final report.
+5. **Inline markup in engine text is allowed, action attributes are not.** Short strings with
+   `<b>`, `<i>`, `<span class>` stay as they are and are rendered with `<Rich html={…}/>`; anything
+   user-typed inside them must still go through `esc()`. Attribute strings such as
+   `'data-act="go" data-v="train" data-to="k-squat"'` become plain objects with the same fields:
+   `{act: 'go', v: 'train', to: 'k-squat'}`. Views run them through `runAct` (section 5).
+6. **Platform calls.**
+   - `window.claude.use("sample")` → `getAI()` from `../lib/ai.js` (same `json()` / `limits()` shape).
+   - `window.claude.use("dictation")` → `getDictation()` from `../lib/dictation.js`.
+   - `window.claude.use("mcp")` calendar calls → `.ics` generation in `peak/cal.js` (`calEvents()` stays;
+     add `calICS()` returning the file text).
+7. **Tests.** Each engine module with real logic gets a `*.test.js` beside it (vitest), driven by
+   `peak/testing/fixture.js` (`threeWeeks()`, `seed(raw)`), asserting concrete numbers taken from the
+   legacy behaviour. Run `npx vitest run src/peak` and `npx eslint src/peak` before reporting.
+8. Lines in the legacy source are very long and dense. Reformat to readable multi-line code when
+   you port, but do not rename locals for the sake of it.
+
+---
+
+## 5. View contract
+
+- Views call engine functions directly while rendering and start with `const state = usePeak()`.
+  Handlers mutate `state` (or call an engine function), then `save()`; pure UI toggles use React state,
+  or a `ui.*` field + `touch()` when the engine reads that field.
+- **Reuse before writing.** Buttons, fields, switches, segmented controls, steppers, sliders, checks,
+  rows and sections come from `components/ui.jsx`; line charts from `LineChart`; year/14-day activity
+  from `Heatmap`; muscles from `BodyMap`; exercise demos from `Media`/`Thumb`; bottom sheets and
+  confirms from `useUI` (`openSheet`, `confirmSheet`); icons from `Icon`. A Peak-specific visual
+  (ring, range bar, ripple/flow map, radar, timeline) is written once in `components/peak/Vis.jsx`
+  and reused. No new hand-rolled chart where `LineChart` fits.
+- Styling uses openGym's CSS variables and classes from `index.css`. Slice-specific rules go in
+  `styles/<slice>.css`, imported by the view. Do not edit `index.css` or another slice's CSS.
+- Legacy HTML-string helpers become React components named in PascalCase after the legacy function:
+  `ring()` → `Ring`, `rangeBar()` → `RangeBar`, `insRow()` → `InsRow`.
+- `components/peak/Shared.jsx` exports `runAct(desc)` (executes an engine action object such as
+  `{act: 'go', v, to}`), `useArrive()` (scroll to / focus the element a `go(view, to)` asked for) and
+  the `app_a.js` shared pieces (`InsRow`, `Bars`, `Spark`, `GoalBar`, `CiRow`, …).
+- `lib/nav.js` exports `go(view, to)` (legacy view id → route, section 2) and `nav(path)`.
+- Wording is product copy that went through many review rounds: keep the text of the legacy views.
+- Accessibility carried over from the prototype: real buttons and labels, visible focus, 44 px tap
+  targets, `aria-pressed` / `aria-expanded` where the legacy markup had them.
+
+### Cross-slice components (Phase 3)
+
+| Component file (`components/peak/`) | From legacy | Owner | Used by |
+| --- | --- | --- | --- |
+| `TargetList.jsx` (`TargetList`) | `tgtList` | Gym | Today |
+| `LogForms.jsx` (`LogCard`, `SleepForm`, `WeightForm`, `LiftQuick`, `Pills`) | `part_log.js` views | Today | System (area pages) |
+| `ReviewCard.jsx` (`ReviewCard`), `Setup.jsx` (`Setup`) | `reviewCard`, `vSetup` | Today | Week, System, Simulate |
+| `WaterStrip.jsx` | `waterStrip` | Today | — |
+| `ExpCard.jsx` | `expCard` | Week | — |
+| `CalRow.jsx` | `calRow` | Week | — |
+| `Links.jsx` (`LinkMap`, `LinkRows`, `DrinkChain`) | `part_links.js` views | System | Today |
+| `Twin.jsx` (`TwinSection`) | `twinSection` | Simulate | — |
+| `Skin.jsx` (`SkinSection`), `People.jsx` (`PplSection`, `PplAISection`) | area extras | Agents slice | System (area pages) |
+
+View slices: **Today** (`part_run`, `part_log`, `part_adapt`, `part_cap`, `part_water`, `vToday`,
+`vSetup`, `reviewCard`), **Week** (`part_week`, `part_exp`, `part_cal`), **System** (`part_system`,
+`part_links`, `part_char`, `vAreas`, `vArea`, area charts), **Simulate** (`part_sim`, `part_twin`),
+**Agents** (`part_skin`, `part_people`, `part_claim`, `part_lib`: Claims, Protocol, Skin, People),
+**Gym** (`part_gym`, `liftLog`, `strengthChart`, library, tutorials, recommendations).
+
+---
+
+## 6. Backend contract
+
+```
+GET  /api/health                      { ok }
+GET  /api/config                      { name, inviteOnly, ai: boolean }
+GET  /api/me                          { user }                      401 when signed out
+POST /api/register/options|verify     passkey signup ({name, code?})
+POST /api/login/options|verify        passkey sign-in
+POST /api/logout  /api/logout/all
+GET  /api/data                        { state }                     per-user Peak state
+PUT  /api/data                        { state }  → { ok }
+GET  /api/ai/limits                   { tools, images: {mediaTypes, maxInputBytes, maxCount}, … }
+POST /api/ai/messages                 constrained Claude Messages relay (signed-in users only, rate-limited)
+```
+
+`frontend/src/lib/ai.js`: `getAI()` resolves to `null` (guest, or the server has no key) or to an
+object with the Artifact `sample` shape the prototype already uses:
+`json(prompt, {modelTier, images, tools: [{name, description, inputSchema, execute}], signal, cache})`
+and `limits()`, throwing `{code}` errors with the codes in `TWIN_ERR` (`part_twin.js`).
+The tool loop runs in the browser (tools read local state); the server never executes tools.
+
+---
+
+## 7. Phases
+
+1. **1a** (parallel): Shell, Core, API. **1b** (parallel, after Core): Parts-1, Parts-2.
+2. **Integrate**: lead builds, lints, runs tests, fixes seams, commits.
+3. **Views** (parallel): Today, Week, System, Simulate, Agents, Gym.
+4. **Finish**: remove `peak-system/` (research notes move to `docs/research/`), rewrite README and
+   docs, CI, Playwright smoke run over every route with a seeded state in light and dark, code review,
+   final fixes, commit and push.
+
+Done means: `npm run build`, `npm run lint`, `npm test` (frontend) and `npm test` (api) pass; the
+smoke run loads every route without console errors; no file in the repo belongs only to a removed
+feature.
