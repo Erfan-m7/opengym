@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { state, ui, setToast } from './core.js'
+import { state, ui, setToast, nice } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { getAI } from '../lib/ai.js'
 import { LINK_CACHE } from './links.js'
@@ -54,7 +54,7 @@ async function claude(reply, limits = { tools: { maxCount: 8 } }) {
       // like the model would: use each tool once before answering
       const used = {}, stats = []
       for (const t of o.tools || []) {
-        used[t.name] = await t.execute(t.name === 'lookup_guide' ? { query: 'creatine stronger' } : undefined, {})
+        used[t.name] = await t.execute(t.name === 'lookup_guide' ? { query: Q } : undefined, {})
         stats.push(vClaimsModel().stat)
       }
       calls.push({ p, o, used, stats })
@@ -253,7 +253,7 @@ describe('claimCheck', () => {
 
   it('can be stopped', async () => {
     state.claims = [CLEAN]
-    await claude((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('Stopped'), { name: 'AbortError', code: 'cancelled' })))))
+    await claude((p, o) => new Promise((_, reject) => o.signal.addEventListener('abort', () => reject(Object.assign(new Error('Stopped'), { name: 'AbortError', code: 'cancelled' })))), {})
     ui.claimQ = 'does zinc help'
     const run = claimCheck()
     // the last result is hidden while a check runs
@@ -277,8 +277,10 @@ describe('claim models', () => {
   })
 
   it('lays out one result', () => {
+    // the date follows the browser's locale
+    const date = nice(K, { day: 'numeric', month: 'short' })
     expect(claimResultModel(CLEAN)).toEqual({
-      c: CLEAN, q: Q, date: '30 Nov', head: '30 Nov · you asked', claim: 'Creatine increases strength', v: 'w', label: 'Holds up', conf: 'high confidence',
+      c: CLEAN, q: Q, date, head: `${date} · you asked`, claim: 'Creatine increases strength', v: 'w', label: 'Holds up', conf: 'high confidence',
       scale: claimScaleModel('w'),
       truth: CLEAN.truth, effect: CLEAN.effect,
       ev: [
