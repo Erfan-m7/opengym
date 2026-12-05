@@ -18,8 +18,10 @@ export default function Simulate() {
     <>
       <Header title="Simulate" subtitle="What-if, from your own numbers." />
       <SysNav cur="simulate" />
-      <QuickModel m={m} />
-      <TwinSection />
+      <div className="cols sm-cols">
+        <div><QuickModel m={m} /></div>
+        <div><TwinSection /></div>
+      </div>
     </>
   )
 }

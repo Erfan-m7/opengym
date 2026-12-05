@@ -1,0 +1,157 @@
+/* Simulate: the quick model and the AI twin. Tokens and base classes come from index.css and peak.css. */
+
+.sm-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.sm-nav{margin:0 0 22px}
+/* painted at the control's own height, tappable at 44px */
+.sm-nav .seg button::after,.sm-seg button::after{content:'';position:absolute;inset:-7px 0}
+
+/* section title with a note on the right ("2 chosen", "Likely range") */
+.sm-st{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sm-st>span:last-child{text-align:right}
+.sm-empty{padding:0 4px;margin-bottom:22px}
+
+/* small buttons keep their size; the hit area grows to 44px */
+.sm-sec .btn.sm{position:relative}
+.sm-sec .btn.sm::after{content:'';position:absolute;inset:-4px 0}
+
+/* ----------------------------------------------------------------- picker -- */
+.sm-chips{display:flex;flex-wrap:wrap;gap:8px}
+.sm-chips .chip,.sm-hist .chip{position:relative;display:inline-flex;align-items:center;min-height:40px;text-align:left}
+.sm-chips .chip::after,.sm-hist .chip::after{content:'';position:absolute;inset:-2px 0}
+.sm-hz{margin-top:14px}
+.sm-sup{margin-top:12px}
+.sm-sup .lrow-m{flex:0 0 auto}
+.sm-sup .lrow-v{flex:1 1 0;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-supc{margin:12px 0 0;display:flex;flex-direction:column;gap:6px}
+.sm-supc-h{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.sm-supc-h b{font-weight:600}
+
+/* ------------------------------------------------------------------ tiles -- */
+.sm-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.sm-tile{
+  display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;
+  transition:background var(--fast),box-shadow var(--fast);
+}
+.sm-tile:first-child{grid-column:1/-1}
+.sm-tile .v{font-size:19px;letter-spacing:-.02em;margin-top:2px}
+.sm-tile .pk-rgb{width:100%}
+.sm-tile.on{background:color-mix(in srgb,var(--acc) 10%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--acc)}
+
+/* ------------------------------------------------------------------ chart -- */
+.sm-chartc{margin-bottom:0}
+.sm-chart-i{position:relative;max-width:560px;margin:0 auto;touch-action:pan-y}
+.sm-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.sm-base{stroke:var(--label-3);stroke-width:1;stroke-dasharray:4 4}
+/* green whatever the accent: the caption names the colour */
+.sm-band{fill:color-mix(in srgb,var(--green) 22%,transparent)}
+.sm-line{fill:none;stroke:var(--green);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.sm-chart text{font-size:12px;font-weight:500;fill:var(--label-2)}
+.sm-chart text.sm-end{font-size:14px;font-weight:600;fill:var(--label)}
+.sm-cross{stroke:var(--label-3);stroke-width:1;stroke-dasharray:3 3}
+.sm-span{stroke:var(--green);stroke-width:2.5;stroke-linecap:round}
+.sm-dot{fill:var(--green);stroke:var(--surface);stroke-width:2}
+.sm-chart>.pk-tiny{margin-top:8px}
+.sm-tbl table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.sm-tbl th,.sm-tbl td{padding:8px 0;text-align:right;font-weight:400;border-top:var(--hair) solid var(--sep)}
+.sm-tbl th:first-child{text-align:left}
+.sm-tbl thead th{font-size:12px;color:var(--label-2);border-top:0}
+
+/* ----------------------------------------------------------- what changes -- */
+.sm-why{position:relative}
+.sm-why+.sm-why::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.sm-why summary{
+  display:flex;align-items:center;gap:10px;min-height:50px;padding:10px 14px;
+  cursor:pointer;list-style:none;outline-offset:-3px;
+}
+.sm-why summary::-webkit-details-marker{display:none}
+.sm-why summary b{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.3;letter-spacing:-.009em}
+.sm-why summary .tag{flex:none}
+.sm-why summary::after{
+  content:'';flex:none;width:7px;height:7px;margin:-3px 3px 0 2px;
+  border-right:1.5px solid var(--label-2);border-bottom:1.5px solid var(--label-2);
+  transform:rotate(45deg);transition:transform var(--fast);
+}
+.sm-why[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.sm-why-b{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:0 14px 14px}
+.sm-why-b p{max-width:62ch;color:var(--label-2)}
+
+/* ------------------------------------------------------------------- twin -- */
+.sm-twb,.sm-twp,.sm-twq{display:flex;flex-direction:column;gap:12px}
+.sm-twin .field{background:var(--surface-2)}
+.sm-twin .card .chip{background:var(--surface-2)}
+.sm-twin .card .chip:active{background:var(--surface-3)}
+.sm-twin .card .chip.on{background:var(--acc)}
+.sm-twin .card .seg{background:var(--surface-2)}
+:root[data-theme="light"] .sm-twin .card .seg{background:rgba(118,118,128,.12)}
+.sm-dl{font-size:13px;font-weight:600;line-height:1.3;color:var(--label-2)}
+.sm-twq>label.sm-dl{font-size:16px;color:var(--label);letter-spacing:-.009em}
+.sm-twq .sm-hz{margin-top:0}
+.sm-files,.sm-acts{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
+.sm-files .pk-tiny,.sm-acts .pk-tiny{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.btn.ghost.sm-forget{color:var(--red)}
+.sm-err{color:var(--red)}
+
+.sm-busy{display:flex;align-items:center;gap:8px;color:var(--label-2)}
+.sm-busy:empty{display:none}
+.sm-spin{
+  flex:none;width:14px;height:14px;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;animation:sm-spin .8s linear infinite;
+}
+@keyframes sm-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sm-spin{border-right-color:currentColor;opacity:.6}}
+
+/* profile */
+.sm-sum{font-size:17px;line-height:1.35}
+.sm-kv{display:inline-flex;align-items:center;gap:6px}
+.sm-kv b{font-weight:600;color:var(--label)}
+.sm-cf{flex:none;font-style:normal;font-size:12px;color:var(--label-2)}
+.sm-cf.high{font-weight:600;color:var(--label)}
+.sm-cf.medium{font-weight:600}
+.sm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.sm-grp ul{list-style:none;margin-top:6px}
+.sm-grp li{
+  display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+  padding:8px 0;border-top:var(--hair) solid var(--sep);font-size:15px;line-height:1.33;
+}
+.sm-it{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+
+/* ----------------------------------------------------------------- result -- */
+.sm-res{display:flex;flex-direction:column;gap:18px;margin-bottom:0}
+.sm-res-h{display:flex;flex-direction:column;gap:5px}
+.sm-eyebrow{font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--label-2)}
+.sm-hl{font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.021em}
+.sm-safe{padding:12px 14px;border-radius:var(--r-sm);background:var(--pk-bad-soft)}
+.sm-safe b{display:block;font-weight:600;margin-bottom:4px}
+.sm-adh{display:flex;align-items:center;gap:14px}
+.sm-adh .pk-ri small{font-size:11px;font-weight:500;color:var(--label-2);margin-left:1px}
+.sm-adh p{margin-top:2px}
+.sm-tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.sm-step{display:flex;flex-direction:column;gap:7px;padding:12px;border-radius:var(--r-sm);background:var(--surface-2)}
+.sm-when{font-size:13px;font-weight:600}
+.sm-trow{display:grid;grid-template-columns:16px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.36}
+.sm-trow .icn{font-size:16px;color:var(--label-2);margin-top:1px}
+.sm-met{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 10px;
+  padding:10px 0;border-top:var(--hair) solid var(--sep);
+}
+.sm-met:first-child{border-top:0;padding-top:0}
+.sm-met:last-child{padding-bottom:0}
+.sm-met .pk-rgb,.sm-met-v{grid-column:1/-1}
+.sm-met-n{font-size:15px;font-weight:600}
+.sm-met-b{font-size:12px;color:var(--label-2)}
+.sm-met-v{font-size:14px;color:var(--label-2)}
+.sm-met-v b{font-weight:600;color:var(--label)}
+.sm-rip,.sm-der,.sm-plan{display:flex;flex-direction:column;gap:6px}
+.sm-rip .pk-why p+p{margin-top:6px}
+.sm-rip b,.sm-der b{font-weight:600}
+.sm-plan ol{padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.33}
+.sm-plan .btn{align-self:flex-start;margin-top:6px}
+.sm-hist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:14px;border-top:var(--hair) solid var(--sep)}
+
+/* ---------------------------------------------------------------- desktop -- */
+/* two columns: the quick model on the left, the twin on the right */
+@media (min-width:1000px){
+  .sm-cols{gap:0 28px}
+  .sm-nav{max-width:520px}
+}
