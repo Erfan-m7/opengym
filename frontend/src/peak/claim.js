@@ -135,10 +135,16 @@ export const CVLAB = { w: 'Holds up', l: 'Partly', s: 'Doesn’t hold up', a: 'H
 export const CLAIM_EVI = { 'meta-analysis': '◆◆◆', trials: '◆◆', observational: '◆', mechanism: '◇', anecdote: '◇' }
 
 /* A 4-step scale from harmful to holds up, with a marker.
-   → {i, steps: [{v, on}], lo, hi}   (i = -1 and no step on for "Unclear") */
+   → {i, steps: [{v, t, on}], lo, hi, label}   (i = -1 and no step on for "Unclear")
+   t = the step's verdict wording; label = the whole scale in words, for a screen reader */
 export function claimScaleModel(v) {
   const i = CV_I[v]
-  return { i, steps: ['a', 's', 'l', 'w'].map((x, j) => ({ v: x, on: j === i })), lo: 'Harmful', hi: 'Holds up' }
+  return {
+    i,
+    steps: ['a', 's', 'l', 'w'].map((x, j) => ({ v: x, t: CVLAB[x], on: j === i })),
+    lo: 'Harmful', hi: 'Holds up',
+    label: i >= 0 ? `Verdict: ${CVLAB[v]}, step ${i + 1} of 4 from Harmful to Holds up` : 'Verdict: Unclear'
+  }
 }
 
 /* One checked claim c (an entry of state.claims), ready to show.

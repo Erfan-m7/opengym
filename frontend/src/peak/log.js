@@ -374,6 +374,30 @@ export function missing(k) {
   return f.slice(0, 3)
 }
 
+// "Same as yesterday" has something to copy: an answer from the day before that day `day` still lacks
+// (mood and energy are never copied; see actSameasy)
+export function canSameasy(day) {
+  const y = key(addDays(fromKey(day), -1))
+  return ciFields().some(f => f !== 'mood' && f !== 'energy' && L(y)[f] !== undefined && L(day)[f] === undefined)
+}
+
+/* The seven days up to today for the day picker on Today (a past day's page).
+   c = how many things are logged that day; pct = the little bar under the date. */
+export function dayStripModel(n, sel) {
+  const today = key(new Date()), out = []
+  for (let i = 6; i >= 0; i--) {
+    const d = addDays(new Date(), -i), k = key(d), c = pills(k, n).length
+    out.push({
+      k, today: k === today, sel: k === sel,
+      wd: nice(k, {weekday: 'short'}).slice(0, 3),
+      d: d.getDate(),
+      c, pct: Math.min(100, c * 12),
+      aria: `${nice(k, {weekday: 'long', day: 'numeric', month: 'long'})}, ${c} logged`,
+    })
+  }
+  return out
+}
+
 export const MISS_LABEL = {sleep: 'Sleep times', mood: 'Mood', energy: 'Energy', phone: 'Phone', train: 'Training', steps: 'Steps', protein: 'Protein', veg: 'Veg', crea: 'Creatine', caf: 'Caffeine', out: 'Outside', social: 'People', stress: 'Stress', drinks: 'Drinks', vice: 'Vices', sun: 'Sunscreen', skin: 'Skincare', blocks: 'Focus', water: 'Water'}
 
 /* The "describe your day" card for day `sel`.
@@ -393,6 +417,7 @@ export function logCardModel(n, sel, today) {
     groupLabel: `Logged for ${nice(sel, {weekday: 'long'})}`,
     pills: pills(sel, n).map(([t, c, f]) => ({t, c, f, open: pf === f})),
     missing: missing(sel).map(f => ({f, label: MISS_LABEL[f] || f, open: pf === f})),
+    sameasy: canSameasy(sel),   // offer "Same as yesterday"
     pf,
     pfKind: !pf ? null : pf === 'sleep' ? 'sleep' : pf === 'weight' ? 'weight' : pf.startsWith('lift:') ? 'lift' : FIELDS[pf] ? 'field' : null,
     pfLift: pf && pf.startsWith('lift:') ? pf.slice(5) : null,

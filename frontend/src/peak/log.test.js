@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { state, ui, setL, setToast, getRev, L, nums } from './core.js'
+import { state, ui, setL, setToast, getRev, L, nums, nice } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import { getAI } from '../lib/ai.js'
 import { getDictation } from '../lib/dictation.js'
 import {
   NUMW, toN, hhmm, EXALL, slotOf, exFromWord, CRISIS, localParse, llmPrompt, cleanParsed, applyParsed, PILL, pills, missing, MISS_LABEL,
-  logCardModel, sleepFormModel, weightFormModel, liftQuickModel, RELIABLE, sayDay, initVoice, initLlm,
+  logCardModel, sleepFormModel, weightFormModel, liftQuickModel, canSameasy, dayStripModel, RELIABLE, sayDay, initVoice, initLlm,
   actDay, actDraft, actSay, actMic, actPedit2, actPclose, actCi, actStep, actAsplan, actAsplan2, actSameasy, actLog, actLiftq, actWaist
 } from './log.js'
 
@@ -341,6 +341,33 @@ describe('the log card models', () => {
     expect(m).toMatchObject({ status: 'Logged 2. Tap a chip to fix.', pfKind: 'sleep' })
     ui.pf = 'weight'
     expect(logCardModel(nums(), FRI, K).pfKind).toBe('weight')
+  })
+
+  it('offers "Same as yesterday" only while yesterday has an answer today lacks', () => {
+    expect(canSameasy(K)).toBe(true)
+    expect(logCardModel(nums(), K, K).sameasy).toBe(true)
+    actSameasy(K)
+    expect(canSameasy(K)).toBe(false)
+    expect(logCardModel(nums(), K, K).sameasy).toBe(false)
+    // mood and energy are never copied, so they do not count
+    state.log[K] = {}
+    state.log[SUN] = { mood: 4, energy: 3 }
+    expect(canSameasy(K)).toBe(false)
+    // the first day has no yesterday
+    expect(canSameasy('2026-11-09')).toBe(false)
+  })
+
+  it('dayStripModel lists the seven days up to today with what is logged', () => {
+    const s = dayStripModel(nums(), FRI)
+    expect(s.map(x => x.k)).toEqual(['2026-11-24', '2026-11-25', '2026-11-26', FRI, '2026-11-28', SUN, K])
+    expect(s.map(x => x.wd)).toEqual(['Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'])
+    expect(s.filter(x => x.sel).map(x => x.k)).toEqual([FRI])
+    expect(s.filter(x => x.today).map(x => x.k)).toEqual([K])
+    expect(s[3]).toMatchObject({ d: 27, c: 15, pct: 100, aria: nice(FRI, { weekday: 'long', day: 'numeric', month: 'long' }) + ', 15 logged' })
+    expect(s[6]).toMatchObject({ d: 30, c: 0, pct: 0, sel: false, today: true })
+    expect(s[6].aria).toMatch(/^Monday.*30.*, 0 logged$/)
+    setL(K, 'mood', 4)
+    expect(dayStripModel(nums(), K)[6]).toMatchObject({ c: 1, pct: 12, sel: true })
   })
 
   it('the small forms start from what is saved', () => {

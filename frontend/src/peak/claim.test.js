@@ -270,8 +270,14 @@ describe('claim models', () => {
   it('places the verdict on the scale', () => {
     expect(claimScaleModel('l')).toEqual({
       i: 2, lo: 'Harmful', hi: 'Holds up',
-      steps: [{ v: 'a', on: false }, { v: 's', on: false }, { v: 'l', on: true }, { v: 'w', on: false }]
+      label: 'Verdict: Partly, step 3 of 4 from Harmful to Holds up',
+      steps: [
+        { v: 'a', t: 'Harmful', on: false }, { v: 's', t: 'Doesn’t hold up', on: false },
+        { v: 'l', t: 'Partly', on: true }, { v: 'w', t: 'Holds up', on: false }
+      ]
     })
+    expect(claimScaleModel('w').label).toBe('Verdict: Holds up, step 4 of 4 from Harmful to Holds up')
+    expect(claimScaleModel('u').label).toBe('Verdict: Unclear')
     expect(claimScaleModel('a').steps.map(s => s.on)).toEqual([true, false, false, false])
     expect(claimScaleModel('u').steps.some(s => s.on)).toBe(false)
   })

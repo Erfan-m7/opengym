@@ -260,9 +260,18 @@ export function readList(kind, rows) {
 
 /* ---------- actions ---------- */
 
+// A list as it was when its editor opened. Remove / Add change state.char in memory before Save,
+// so leaving the editor without saving has to put the stored list back.
+let listBack = null
+
 // "who" | "rules" | "wont" opens that editor; the same value again closes it
 export function actCedit(v) {
+  if (listBack && listBack.of === state.char && ui.cedit === listBack.kind) state.char[listBack.kind] = listBack.list
+  listBack = null
   ui.cedit = ui.cedit === v ? null : v
+  if (ui.cedit === 'rules' || ui.cedit === 'wont') {
+    listBack = {kind: ui.cedit, of: state.char, list: state.char[ui.cedit].map(r => ({...r}))}
+  }
   touch()
 }
 
@@ -289,6 +298,7 @@ export function actCadd(kind, rows) {
 
 export function actClist(kind, rows) {
   readList(kind, rows)
+  listBack = null
   ui.cedit = null
   save()
   toast('Saved')

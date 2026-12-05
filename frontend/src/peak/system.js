@@ -1,8 +1,8 @@
 /* System overview: the whole picture from his own last 7 days.
    Scores are simple, stated rules (shown under "How scores work"), never wearable estimates. */
 import {
-  state, ui, save, touch, toast, L, TIME, SLOTS, key, addDays, fromKey, monday, nice, sum, avg, plural, esc,
-  days, slept, hm, nums, fmtTime, liftHist, score
+  state, ui, save, touch, toast, L, TIME, SLOTS, FIELDS, AREA, key, addDays, fromKey, monday, nice, sum, avg, plural, esc,
+  days, slept, hm, nums, fill, fmtTime, liftHist, score
 } from './core.js'
 import { dMin, toMin } from './char.js'
 import { runKey } from './run.js'
@@ -247,13 +247,14 @@ export function sinceCardModel(e) {
 
 /* Everything the System overview shows. → null before setup (the view shows Setup), else
    {e, sc, prev, L0, daily, mom, delta,
-    score: {total, txt, spark, deltaTxt},
+    score: {total, txt, spark, deltaTxt, series: [{k, v}]},      series = the 14 daily totals that exist, oldest first
     season: {editing, name, start, week, span, prio, editLabel, form: {name, prio: [p0, p1, p2]}},
     balance: [{id, t, s}],                 s = null when the domain has no score
     exps: {summary, running, rows: [{id, t, hyp, metric, result, status, statusTxt}]},
     domains: [{id, t, area, s, word, cls, m, m2}],
     map: {model, cap, capKind: 'keystone'|'early'|'none'},   model = null when no link shows; cap is inline markup
-    rhythm, sleep, since, momentum: {weeks, label, spark}, radar, links: [linkRowsModel rows]} */
+    rhythm, sleep, since, momentum: {weeks, label, spark, series: [{k, v}]}, radar, links: [linkRowsModel rows]}
+   series rows carry the day (k) each total ends on, for charts that plot against time */
 export function vSystemModel() {
   if (!state.setup) return null
   const e = runKey(), sc = sysScores(e), prev = sysScores(weekAgo(e, 1)), L0 = linkStats(e)
@@ -263,6 +264,7 @@ export function vSystemModel() {
   const daily = Array.from({ length: 14 }, (_, i) => sysScores(key(addDays(fromKey(e), i - 13))).total)
   const mom0 = Array.from({ length: 12 }, (_, i) => sysScores(weekAgo(e, 11 - i)).total)
   const first = mom0.findIndex(v => v !== null), mom = first < 0 ? [] : mom0.slice(first)
+  const series = (vals, dayOf) => vals.map((v, i) => ({ k: dayOf(i), v })).filter(p => p.v !== null)
   const delta = sc.total !== null && prev.total !== null ? sc.total - prev.total : null
   const prio = (season.prio || []).filter(Boolean)
   const exps = state.exps || []
@@ -280,6 +282,7 @@ export function vSystemModel() {
       total: sc.total,
       txt: sc.total ?? '–',
       spark: sparkLineModel(daily, 220, 28),
+      series: series(daily, i => key(addDays(fromKey(e), i - 13))),
       deltaTxt: delta === null
         ? (sc.total === null ? 'Builds after a week of days' : 'First week')
         : `${delta >= 0 ? '▲ +' : '▼ −'}${Math.abs(delta)} vs last 7 days`
@@ -323,7 +326,8 @@ export function vSystemModel() {
     momentum: {
       weeks: mom.length || 1,
       label: `${mom.length || 1} ${mom.length === 1 ? 'week' : 'weeks'}`,
-      spark: mom.length >= 2 ? sparkLineModel(mom, 200, 56) : null
+      spark: mom.length >= 2 ? sparkLineModel(mom, 200, 56) : null,
+      series: series(mom, i => weekAgo(e, mom.length - 1 - i))
     },
     radar: radarModel(sc),
     links: L0.shown.length ? linkRowsModel(L0.shown, 5) : []
@@ -335,6 +339,12 @@ export function vSystemModel() {
 // "Edit season" / "Set 3 priorities": opens the season form (the engine reads ui.seasonEdit in vSystemModel)
 export function actSeasonEdit() {
   ui.seasonEdit = true
+  touch()
+}
+
+// "Cancel" on the season form: closes it and keeps the stored season
+export function actSeasonCancel() {
+  ui.seasonEdit = false
   touch()
 }
 
@@ -350,4 +360,52 @@ export function actSeason(v) {
   save()
   toast('Season saved')
   return { ok: true }
+}
+
+/* ---------- area page (the vArea controls) ---------- */
+
+// "Change" beside the goal: opens that area's goal choices, or closes them when they are open
+export function actGedit(id) {
+  ui.gedit = ui.gedit === id ? null : id
+  touch()
+}
+
+// one of the goal choices: v is the goal id (a.goals[i][0])
+export function actSetGoal(id, v) {
+  state.goals[id] = v
+  ui.gedit = null
+  save()
+  toast('Goal changed')
+}
+
+// "Edit" / "Cancel" on the if-then plan: opens that area's plan editor, or closes it
+export function actPedit(id) {
+  ui.pedit = ui.pedit === id ? null : id
+  touch()
+}
+
+/* The plan form. Empty text removes the plan (the area's default wording shows again). A plan for an
+   area he is not working on adds that area's questions to the check-in. → {ok, msg} */
+export function actPlan(id, text) {
+  const v = String(text || '').trim()
+  if (v) state.plans[id] = v
+  else delete state.plans[id]
+  ui.pedit = null
+  let msg = 'Plan saved'
+  if (v && !state.areas.includes(id)) {
+    const add = AREA[id].fields.filter(x => !(state.xf || []).includes(x))
+    if (add.length) {
+      state.xf = (state.xf || []).concat(add)
+      msg = `Plan saved. Added ${add.map(x => fill(FIELDS[x].t, nums()).toLowerCase()).join(' and ')} to your check-in`
+    }
+  }
+  save()
+  toast(msg)
+  return { ok: true, msg }
+}
+
+// "Log waist" on the Food page: opens the waist form (closed again by actWaist in log.js)
+export function actWaistOpen() {
+  ui.waist = true
+  touch()
 }

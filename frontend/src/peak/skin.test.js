@@ -277,13 +277,18 @@ describe('skin results', () => {
     expect(r.quality).toBe('Photos were hard to read; results are less certain.')
     expect(r.progress).toBe('Fewer breakouts than last time')
     expect(r.scores).toEqual([
-      { k: 'acne', t: 'Breakouts', v: 3, p: .3, cls: 'l', delta: { cls: 'up', txt: '▼ 2' } },
+      { k: 'acne', t: 'Breakouts', v: 3, p: .3, cls: 'l', delta: { cls: 'up', txt: '▼ 2', label: 'down 2 since the check before' } },
       { k: 'redness', t: 'Redness', v: 3, p: .3, cls: 'l', delta: null },
-      { k: 'oil', t: 'Oiliness', v: 7, p: .7, cls: 'a', delta: { cls: 'dn', txt: '▲ 1' } },
+      { k: 'oil', t: 'Oiliness', v: 7, p: .7, cls: 'a', delta: { cls: 'dn', txt: '▲ 1', label: 'up 1 since the check before' } },
       { k: 'pigment', t: 'Marks', v: 2, p: .2, cls: 'w', delta: null },
       { k: 'texture', t: 'Texture', v: 3, p: .3, cls: 'l', delta: null }
     ])
     expect(r.trend.points).toBe('0.0,16.0 220.0,10.4')
+    // the same trend as a series for the line chart: the breakouts score of each check
+    expect(r.series).toEqual({
+      label: 'Breakouts over 2 checks: 5 of 10 at first, 3 of 10 now. Lower is better.',
+      pts: [{ i: 0, k: state.skin[0].at, v: 5 }, { i: 1, k: state.skin[1].at, v: 3 }]
+    })
     expect(r.routine.map(x => [x.lab, x.ic, x.steps.length])).toEqual([['Morning', 'looks', 2], ['Evening', 'sleep', 1]])
     expect(r.products.map(x => [x.type, x.cls, x.sub])).toEqual([['Retinoid gel', 'w', 'adapalene · 0.1%'], ['Acne wash', 'l', 'benzoyl peroxide · 2.5-5%']])
     expect(r.history.map(h => [h.i, h.on])).toEqual([[0, false], [1, true]])
@@ -293,7 +298,10 @@ describe('skin results', () => {
     expect(first.x).toBe(state.skin[0])
     expect([first.see, first.quality, first.prev]).toEqual([null, null, null])
     expect(first.scores.every(s => s.delta === null)).toBe(true)
-    expect(skinResultModel(state.skin[0], [state.skin[0]])).toMatchObject({ trend: null, history: [] })
+    expect(skinResultModel(state.skin[0], [state.skin[0]])).toMatchObject({ trend: null, series: null, history: [] })
+    // a check without a breakouts score is left out of the line; one scored check is not a line
+    state.skin[0].r.scores.acne = null
+    expect(skinResultModel(state.skin[1], state.skin).series).toBe(null)
   })
 
   it('keeps the last 12 checks', async () => {

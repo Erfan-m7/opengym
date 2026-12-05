@@ -153,12 +153,17 @@ export function pplMark(id, how) {
 }
 
 const dueCls = d => d >= 1.5 ? 'over' : d >= .8 ? 'due' : 'ok'
+// the map key's wording for each, and the status letter the shared bars and pills use
+const DUE_T = { ok: 'On track', due: 'Due', over: 'Overdue' }
+const DUE_C = { ok: 'w', due: 'l', over: 'a' }
 
 /* The circle: you in the middle, closer roles on inner rings.
    → {n, label, rings: [radius % × 4], showKey,
       dots: [{kind: 'gap', role, t, left, top, label, act: {act: 'pplnew', role}}
-           | {kind: 'person', id, p, init, first, s, cls: 'ok' | 'due' | 'over', isTop, left, top, title}]}
-   left/top are percentages of the map box; isTop marks one of today's top three */
+           | {kind: 'person', id, p, init, first, s, cls: 'ok' | 'due' | 'over', status, isTop, left, top, title}],
+      key: [{cls: 'ok' | 'due' | 'over' | 'gap', t}]}
+   left/top are percentages of the map box; isTop marks one of today's top three;
+   status = cls in the key's words ('On track' | 'Due' | 'Overdue') */
 export function pplMapModel(k, recs, needs) {
   const P = ppl(), byRing = [[], [], [], []]
   const top = new Set(recs.slice(0, 3).filter(pplShown).map(r => r.p.id))
@@ -179,22 +184,27 @@ export function pplMapModel(k, recs, needs) {
       const s = pplSince(x.p, k), d = s === null ? 1.1 : s / PROLE[x.p.r].cad
       dots.push({
         kind: 'person', id: x.p.id, p: x.p, init: pplInit(x.p.n), first: x.p.n.split(' ')[0], s,
-        cls: dueCls(d), isTop: top.has(x.p.id), left, top: tp,
+        cls: dueCls(d), status: DUE_T[dueCls(d)], isTop: top.has(x.p.id), left, top: tp,
         title: `${x.p.n} · ${s === null ? 'not logged' : plural(s, 'day') + ' ago'}`
       })
     }
   }))
-  return { n: P.length, label: `Your circle: ${P.length} people`, rings: RR, dots, showKey: P.length > 0 }
+  return {
+    n: P.length, label: `Your circle: ${P.length} people`, rings: RR, dots, showKey: P.length > 0,
+    key: [{ cls: 'ok', t: DUE_T.ok }, { cls: 'due', t: DUE_T.due }, { cls: 'over', t: DUE_T.over }, { cls: 'gap', t: 'Missing' }]
+  }
 }
 
 /* One "who to see" card for a pplRecs() entry.
-   → {id, n, init, role, cls, dueCls, title, fill (0-100), dueTxt, how, why, laterLabel} */
+   → {id, n, init, role, cls, dueCls, bar, title, fill (0-100), dueTxt, how, why, laterLabel}
+   bar = the status letter for the shared progress bar: 'w' on track, 'l' due, 'a' overdue */
 export function pplCardModel(r) {
   const R = PROLE[r.p.r], fill = Math.min(1, r.s === null ? 1 : r.s / (R.cad * 2))
   return {
     id: r.p.id, n: r.p.n, init: pplInit(r.p.n), role: R.t,
     cls: dueCls(r.due),
     dueCls: r.due >= 1.5 ? 'over' : r.due >= .8 ? 'due' : '',
+    bar: DUE_C[dueCls(r.due)],
     title: r.s === null ? 'Not logged yet' : `${r.s} days since, aim every ${R.cad}`,
     fill: Math.round(fill * 100),
     dueTxt: r.s === null ? 'new' : r.s + 'd / ' + R.cad + 'd',

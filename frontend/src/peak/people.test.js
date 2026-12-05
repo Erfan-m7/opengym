@@ -294,8 +294,9 @@ describe('people models', () => {
       ['person', 'p2', 65.5, 31.6], ['person', 'p3', 34.5, 68.4], ['person', 'p1', 83.5, 44.2],
       ['gap', 'friend', 16.5, 55.8], ['gap', 'ahead', 88, 72.2], ['gap', 'fresh', 12, 27.8]
     ])
-    expect(m.dots[0]).toMatchObject({ init: 'AK', first: 'Alex', s: 10, cls: 'due', isTop: true, title: 'Alex Kim · 10 days ago' })
-    expect(m.dots[1]).toMatchObject({ cls: 'ok', isTop: false, title: 'Mum · 3 days ago' })
+    expect(m.dots[0]).toMatchObject({ init: 'AK', first: 'Alex', s: 10, cls: 'due', status: 'Due', isTop: true, title: 'Alex Kim · 10 days ago' })
+    expect(m.dots[1]).toMatchObject({ cls: 'ok', status: 'On track', isTop: false, title: 'Mum · 3 days ago' })
+    expect(m.key).toEqual([{ cls: 'ok', t: 'On track' }, { cls: 'due', t: 'Due' }, { cls: 'over', t: 'Overdue' }, { cls: 'gap', t: 'Missing' }])
     expect(m.dots[2]).toMatchObject({ cls: 'due', isTop: true, title: 'Sam · not logged' })
     expect(m.dots[3]).toMatchObject({ t: 'Friend', label: 'Add a friend', act: { act: 'pplnew', role: 'friend' } })
   })
@@ -305,11 +306,11 @@ describe('people models', () => {
     expect(m.sub).toBe('3 people in your circle')
     expect(m.cards).toEqual([
       {
-        id: 'p2', n: 'Alex Kim', init: 'AK', role: 'Close friend', cls: 'due', dueCls: 'due', title: '10 days since, aim every 7', fill: 71, dueTxt: '10d / 7d',
+        id: 'p2', n: 'Alex Kim', init: 'AK', role: 'Close friend', cls: 'due', dueCls: 'due', bar: 'l', title: '10 days since, aim every 7', fill: 71, dueTxt: '10d / 7d',
         how: 'In person: food, a walk or a game.', why: '10 days since you last talked; you aim for every 7.', laterLabel: 'Ask about Alex Kim next week'
       },
       {
-        id: 'p1', n: 'Sam', init: 'S', role: 'Training partner', cls: 'due', dueCls: 'due', title: 'Not logged yet', fill: 100, dueTxt: 'new',
+        id: 'p1', n: 'Sam', init: 'S', role: 'Training partner', cls: 'due', dueCls: 'due', bar: 'l', title: 'Not logged yet', fill: 100, dueTxt: 'new',
         how: 'Ask them to train with you today at 5:30 pm.', why: 'Not logged yet.', laterLabel: 'Ask about Sam next week'
       }
     ])
@@ -330,7 +331,8 @@ describe('people models', () => {
   it('says so when everyone is on track or nobody is there yet', () => {
     for (const p of state.people) p.last = K
     expect(pplSectionModel()).toMatchObject({ cards: [], allOnTrack: true })
-    expect(pplCardModel({ p: state.people[2], s: 12, due: 12 / 7, how: 'h', why: 'w' })).toMatchObject({ cls: 'over', dueCls: 'over', fill: 86, dueTxt: '12d / 7d' })
+    expect(pplCardModel({ p: state.people[2], s: 12, due: 12 / 7, how: 'h', why: 'w' })).toMatchObject({ cls: 'over', dueCls: 'over', bar: 'a', fill: 86, dueTxt: '12d / 7d' })
+    expect(pplCardModel({ p: state.people[2], s: 2, due: 2 / 7, how: 'h', why: 'w' })).toMatchObject({ cls: 'ok', dueCls: '', bar: 'w' })
     seed(threeWeeks())
     const m = pplSectionModel()
     expect(m).toMatchObject({ sub: 'From your goals and check-ins', cards: [], allOnTrack: false, gapsTitle: 'Who your goals call for' })

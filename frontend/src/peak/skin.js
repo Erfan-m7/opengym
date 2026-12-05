@@ -218,13 +218,22 @@ export function skinSectionModel() {
   }
 }
 
+// breakouts over the checks, for a line chart: null with fewer than two scored checks
+function skinSeries(hist) {
+  const pts = hist.map((y, i) => ({ i, k: y.at, v: y.r.scores.acne })).filter(p => p.v !== null)
+  if (pts.length < 2) return null
+  return { pts, label: `Breakouts over ${pts.length} checks: ${pts[0].v} of 10 at first, ${pts[pts.length - 1].v} of 10 now. Lower is better.` }
+}
+
 /* One skin check x (an entry of state.skin), ready to show.
    → {x, r, prev, date, head, summary, progress,
       see: null | why,                         "See a doctor about this"
       quality: null | text,                    shown when the photos were hard to read
       face: faceMapModel,
-      scores: [{k, t, v, p: v / 10, cls: 'a' | 'l' | 'w', delta: null | {cls: 'up' | 'dn', txt}}],
+      scores: [{k, t, v, p: v / 10, cls: 'a' | 'l' | 'w', delta: null | {cls: 'up' | 'dn', txt, label}}],
       trend: null | sparkLineModel,            breakouts over time, with more than one check
+      series: null | {label, pts: [{i, k, v}]} the same as a line: the breakouts score (0-10, lower is better)
+                                               of every check that has one; i = the check's place in hist
       findings, routine: [{lab, ic, steps}], products: [{…product, cls, sub}],
       lifestyle, doctor, history: [{i, on, label}]} */
 export function skinResultModel(x, hist) {
@@ -246,11 +255,12 @@ export function skinResultModel(x, hist) {
         k, t, v, p: v / 10,
         cls: v >= 6 ? 'a' : v >= 3 ? 'l' : 'w',
         delta: p !== null && p !== undefined && p !== v
-          ? { cls: v < p ? 'up' : 'dn', txt: `${v < p ? '▼' : '▲'} ${Math.abs(v - p)}` }
+          ? { cls: v < p ? 'up' : 'dn', txt: `${v < p ? '▼' : '▲'} ${Math.abs(v - p)}`, label: `${v < p ? 'down' : 'up'} ${Math.abs(v - p)} since the check before` }
           : null
       }
     }).filter(Boolean),
     trend: hist.length > 1 ? sparkLineModel(hist.map(y => y.r.scores.acne === null ? null : (10 - y.r.scores.acne) * 10), 220, 32) : null,
+    series: hist.length > 1 ? skinSeries(hist) : null,
     findings: r.findings,
     routine: [['Morning', 'looks', r.routine.am], ['Evening', 'sleep', r.routine.pm]]
       .filter(([, , steps]) => steps.length)
