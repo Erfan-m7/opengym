@@ -148,6 +148,9 @@ npm run build && npm run e2e                       # e2e/smoke.mjs: every route,
 node e2e/shot.mjs --route /week --seed 3weeks --out /tmp/week.png   # one screenshot (needs a dev server on :5173)
 ```
 
+The smoke run loads every route with the seeded three-week state (dark at phone width, light at
+1280 px), plus a fresh state and a stubbed signed-in profile on a few routes, and fails on a
+console error, an error screen, a nearly empty page, a wrong route or sideways overflow.
 `e2e/kit.mjs` is the same thing as a library: it seeds a state, can freeze the clock, and can
 stub the API as a signed-in profile with a canned Claude reply.
 

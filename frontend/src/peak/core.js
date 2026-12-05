@@ -629,8 +629,8 @@ export function liftLogModel() {
     const bw = /Pull-up|Push-up/.test(ex)
     const hint = bw && !last ? 'Bodyweight: leave added kg empty and log reps. Add weight once you reach 12.'
       : last ? (cur[id]
-        ? `Saved. <b>Next session: ${last.reps >= 12 ? 'add 2.5 kg and drop back to 6 to 8 reps' : `${last.kg ? last.kg + ' kg for ' : ''}${+last.reps + 1} reps`}.</b>`
-        : `Last: ${esc(last.ex || label)} ${liftTxt(last)}, ${nice(last.k, {day: 'numeric', month: 'short'})}. ` + (last.reps >= 12 ? '<b>You hit 12. Add 2.5 kg and drop back to 6 to 8.</b>' : `<b>Beat it: ${+last.reps + 1} reps.</b>`))
+        ? `Saved. <b>Next session: ${last.reps >= 12 ? 'add 2.5 kg and drop back to 6 to 8 reps' : `${last.kg ? esc(last.kg) + ' kg for ' : ''}${+last.reps + 1} reps`}.</b>`
+        : `Last: ${esc(last.ex || label)} ${esc(liftTxt(last))}, ${nice(last.k, {day: 'numeric', month: 'short'})}. ` + (last.reps >= 12 ? '<b>You hit 12. Add 2.5 kg and drop back to 6 to 8.</b>' : `<b>Beat it: ${+last.reps + 1} reps.</b>`))
         : 'First time: pick a weight you could lift for 8 to 10 clean reps.'
     return {
       id, label, opts, ex, hint, shown: shown.includes(id),

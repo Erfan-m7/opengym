@@ -1,7 +1,6 @@
 // Peak System content: the ranked protocol, life-area notes, claim verdicts and nutrient gaps.
 // Rows keep their committed shape: VERDICTS = [name, verdict, category index, detail, source key?, added?].
 /* All content below is condensed from "Peak Performance Guide: Body and Mind at 22" unless a row is flagged added:1. */
-export const GUIDE_URL = "https://claude.ai/artifact/QyJvRfpygFEWp6VWrby3QW";
 
 /* The ranked protocol. cad: d = daily, w = times a week. {p} protein g, {coffee} cut-off time, {phone} phone-down time. */
 export const HABITS = [

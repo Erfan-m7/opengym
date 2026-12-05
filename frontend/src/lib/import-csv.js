@@ -5,7 +5,7 @@
 // So this reads a column MAP built from the header rather than fixed positions, which
 // means a new app is usually a few header aliases rather than another importer.
 //
-// Verified against real exports:
+// Column headers handled (from the apps' documented export formats):
 //   FitNotes (Android) Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment
 //   FitNotes 2 (iOS)   Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind
 //   Strong             Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
@@ -18,7 +18,7 @@
 // body-weight records are interesting here. They are pulled out with a scan, without
 // building a DOM (parseBodyweight), and without holding the file in memory (readImportFile).
 //
-// What comes out is Peak's shape (PLAN.md 4.4), and nothing here touches the state:
+// What comes out is Peak's shape (docs/ARCHITECTURE.md, "state.gym"), and nothing here touches the state:
 //   workouts  {id, d, start?, end?, name, session: null, imported: 'strong' | 'hevy' | 'fitnotes' | 'csv',
 //              entries: [{id, slot?, timed?, sets} | {id: null, name, timed?, sets}]}
 //              sets: {w (kg), r, sec?, km?, warm?, done: true}

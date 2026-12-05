@@ -28,7 +28,7 @@ function circle() {
   return s
 }
 
-// the stub of review-kit/ppltest.js: one pick is not in his circle
+// the stub of the prototype's ppltest.js: one pick is not in his circle
 const REPLY = {
   summary: 'Lock training in with Sam and see Alex in person.',
   picks: [

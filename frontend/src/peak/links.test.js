@@ -8,7 +8,7 @@ import {
 
 const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 
-// The synthetic 49-day states of review-kit/linktest.js: pure noise, a planted sleep -> energy
+// The synthetic 49-day states of the prototype's linktest.js: pure noise, a planted sleep -> energy
 // effect, and a weekend confound (drinks and good mood both happen on weekends).
 function linkSeed(kind, n) {
   let z = n >>> 0

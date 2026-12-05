@@ -1,7 +1,7 @@
 /* The guided workout: Peak's program walked through set by set, and the one-way bridge from a
    finished (or imported) workout to the lift log the rest of the engine reads.
 
-   Shapes (state.gym, PLAN 4.4)
+   Shapes (state.gym; see docs/ARCHITECTURE.md)
      set       {w, r, done}                     weight in kg (added kg for bodyweight lifts), reps
                {sec, done}                      a timed hold, seconds
      entry     {id, kind, sets, target,         id: library exercise id, or null

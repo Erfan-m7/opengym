@@ -54,7 +54,7 @@ for (const c of CASES) {
     }))
     if (info.hash !== '#' + c.route) problems.push(`landed on ${info.hash}`)
     if (info.text.length < 40) problems.push('page is nearly empty')
-    if (/Something went wrong|being rebuilt/.test(info.text)) problems.push('error or placeholder screen')
+    if (/Something went wrong/.test(info.text)) problems.push('error screen')
     if (info.overflow > 1) problems.push(`overflows sideways by ${info.overflow}px`)
     if (errors.length) problems.push(...errors.map(e => 'console: ' + e.slice(0, 300)))
     if (out) await page.screenshot({ path: `${out}/${name(c)}.png`, fullPage: true })

@@ -1,69 +1,83 @@
-# Contributing to openGym
+# Contributing to Peak System
 
-Thanks for taking a look! openGym is intentionally small and dependency-light, and the goal is
-to keep it that way — easy to read, easy to self-host.
+Peak System is small and dependency-light on purpose: easy to read, easy to self-host. Changes
+that keep it that way are welcome.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. It describes the layout, the rules the
+code follows and how to add a view, an engine module or an AI feature.
 
 ## Project layout
 
 ```
-frontend/  React + Vite app (src/views, src/components, src/store, src/lib). Builds to static files.
-           android/ + ios/ are the Capacitor shells for the standalone mobile app (docs/MOBILE.md).
-api/       backend — server.js (Node, no framework), one dependency (@simplewebauthn/server).
-web/       multi-stage Dockerfile (builds frontend → nginx) + nginx.conf (serves app, proxies /api).
-media/     exercise img/gif (gitignored, fetched at runtime).
-docs/      self-hosting guide.
+frontend/  React + Vite app. src/peak is the engine (state and all product logic),
+           src/views and src/components render it, src/lib holds browser helpers.
+api/       Node API with no framework: passkeys, sessions, per-user state, the Claude relay.
+web/       Dockerfile (builds the frontend, serves it with nginx) and nginx.conf.
+scripts/   fetch-media.sh.
+docs/      architecture, self-hosting, prototype history and research notes.
+media/     exercise images and GIFs (gitignored, fetched at runtime).
+data/      runtime data (gitignored).
 ```
 
 ## Running for development
 
 ```bash
-cp .env.example .env
-docker compose up -d --build      # api + web + media on :8080
-# frontend hot reload:
-cd frontend && npm install && npm run dev
-# training logic (progression rules, 1RM, how a session is read back):
-cd frontend && npm test
+# API on :3000 (ORIGIN lets passkeys work against the Vite dev server)
+cd api && npm i && ORIGIN=http://localhost:5173 DATA_DIR=./data node server.js
+
+# frontend with hot reload on :5173
+cd frontend && npm i && npm run dev
 ```
+
+Guest mode ("Continue without an account") needs no API. Exercise media comes from a CDN in
+development (`frontend/.env.development`). To run the whole thing as it is deployed:
+`cp .env.example .env && docker compose up -d --build`, then <http://localhost:8080>.
+
+## Before you open a pull request
+
+```bash
+cd frontend && npm run lint && npm test && npm run build
+cd api && npm test
+```
+
+CI runs the same commands and builds both Docker images. If you changed a view, also run the
+browser smoke test (`npm run build && npm run e2e` in `frontend/`; it needs Playwright with
+Chromium, see the README) and look at the page at phone width in both themes.
 
 ## Guidelines
 
-- **Keep it dependency-light.** The frontend uses React + Router + Zustand and nothing else;
-  new deps (front or back) are a hard sell. `api/` has two (`@simplewebauthn/server` for passkeys,
-  `web-push` for notifications) — keep it near that.
-- **Match the style.** Small components, clear names, comments only where the "why" isn't obvious.
-  State lives in the Zustand store (`src/store`); pure helpers in `src/lib`.
-- **Don't commit** the exercise media (`media/`) or `data/` — they're gitignored.
-- **Test the flow** you touched — click through the affected screens (and the workout flow) in a
-  browser before opening a PR.
-- **Training logic gets a unit test.** Anything deciding what you lift next, or reading a logged
-  session back, belongs in a pure helper in `src/lib` with tests beside it (`npm test`). These
-  rules are easy to get subtly wrong and nearly impossible to verify by clicking — the
-  progression engine grew two real bugs that only a test pinned down.
+- **Logic goes in the engine, with a test.** Anything that decides a number, a threshold, a
+  wording or what happens next belongs in `frontend/src/peak/` as a `…Model()` or `act…()`
+  function, with a test beside it that asserts concrete values. Components render models and
+  call actions; they do not derive anything.
+- **No DOM in the engine.** See the rules in the architecture document, including the note on
+  the import cycle around `core.js`.
+- **Behaviour of ported logic is deliberate.** Thresholds, rounding and product copy in the
+  engine came from many review rounds of the prototype. Change them on purpose, say why, and
+  update the tests.
+- **Reuse before writing.** Controls, charts, sheets and icons already exist in
+  `src/components/`. Use CSS variables so both themes work.
+- **Keep the exercise dataset out of the first chunk.** Anything that imports
+  `lib/exercises.js` is loaded with `import()`.
+- **Keep it dependency-light.** The frontend's runtime dependencies are React, React Router and
+  Zustand. The API has two: `@simplewebauthn/server` and `@anthropic-ai/sdk`. A new dependency
+  needs a good reason.
+- **The AI relay is an allowlist.** Do not widen what `api/ai.js` accepts or forwards without a
+  test and a reason. Never log prompt content. When a feature sends something new to Claude,
+  update "What is sent to Claude" in the README.
+- **Health wording.** Text learned from the user's own data is hedged and non-causal ("goes
+  with", not "causes"). The app does not diagnose; AI prompts route anything prescription-only
+  to "ask a doctor".
+- **Don't commit** `media/`, `data/` or `.env`.
 
-## Good first issues
+## Reporting bugs and asking questions
 
-- Additional starter plans (upper/lower, full-body, 5×5…)
-- More languages for the exercise instructions (the dataset ships several)
-- Percentage / training-max programming (5/3/1-style) on top of the progression engine in
-  `src/lib/progression.js` — the policy interface is already there
-- Accessibility passes on the workout and chart screens
+Open an [issue](https://github.com/Erfan-m7/opengym/issues) with what you did, what you expected,
+what happened, and your browser and OS. For sign-in problems include your `RP_ID` and `ORIGIN`
+(never the contents of `data/`); most of them are an origin mismatch. For anything
+security-related, follow [SECURITY.md](SECURITY.md) instead.
 
-## Where to ask what
+## Licence
 
-| You have | Goes to |
-| --- | --- |
-| A question, or self-hosting that won't behave | [Discussions → Q&A](https://github.com/DuarteSantos8/openGym/discussions/categories/q-a) |
-| An idea you're not sure about yet | [Discussions → Ideas](https://github.com/DuarteSantos8/openGym/discussions/categories/ideas) |
-| A reproducible bug | [Issues](https://github.com/DuarteSantos8/openGym/issues) |
-| A change you've already built | A pull request |
-
-An answered question in Q&A is worth more than the same answer buried in a closed issue — the
-next person searching "passkey login fails behind my reverse proxy" actually finds it.
-
-## Reporting bugs
-
-Open an issue with: what you did, what you expected, what happened, and your browser/OS. If it's
-about login/passkeys, include your `RP_ID`/`ORIGIN` (not the `data/` contents) — most login
-issues are an origin mismatch.
-
-By contributing you agree your work is licensed under the project's [GNU AGPL v3.0](LICENSE).
+By contributing you agree that your work is licensed under the project's
+[GNU AGPL v3.0](LICENSE).

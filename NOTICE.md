@@ -1,29 +1,51 @@
-# Third-party notices
+# Notices
 
-openGym — Copyright (C) 2026 Duarte Santos.
-openGym's own code is licensed under the **GNU AGPL v3.0** (see [LICENSE](LICENSE)).
+## Peak System and openGym
 
-## App store exception
+Peak System is a modified version of **openGym**.
 
-As an additional permission under section 7 of the AGPL v3.0, the copyright holder permits
-distribution of the openGym mobile application through app store platforms (such as the
-Apple App Store and Google Play) whose terms of service would otherwise be incompatible
-with the AGPL, provided the corresponding source code remains available under the AGPL at
-the project repository. This permission applies to the distribution channel only and does
-not otherwise limit the license.
+openGym — Copyright (C) 2026 Duarte Santos — <https://github.com/DuarteSantos8/openGym>.
+openGym is licensed under the **GNU AGPL v3.0** (see [LICENSE](LICENSE)).
 
-## Bundled AI provider CLI
+The changes made in this fork are copyright their respective authors (see the git history) and
+are licensed under the same GNU AGPL v3.0. If you run a modified version of Peak System as a
+network service, the AGPL requires you to offer its users the corresponding source.
 
-The api image installs the [**Claude Code CLI**](https://github.com/anthropics/claude-code)
-(`@anthropic-ai/claude-code`, pinned in `api/Dockerfile`) so the optional AI Coach works
-without the instance owner installing anything. openGym invokes it as a separate process at
-runtime and does not link against it or include its source; this is mere aggregation, and
-openGym's own AGPL v3.0 licensing is unchanged.
+### What this fork changes
 
-The CLI is distributed under its own terms, and using it requires an account with the
-provider. Both are matters between the instance owner and Anthropic — openGym ships no
-credentials and asks its users for none. Instances that would rather not carry it can leave
-the Coach disabled (the default) or set `COACH_DISABLED=1`.
+Peak System turns openGym, a gym and body-weight tracker, into a personal life-system app in
+which the gym tracker is one section.
+
+- Kept from openGym: the React frontend shell and design system, the exercise library and its
+  detail view, the guided workout, the training-history importers, plan sharing (widened to the
+  whole system), the Node API with passkey accounts, sessions and per-user JSON storage, and the
+  Docker Compose deployment.
+- Added: the Peak System engine and views (Today, Week, System, Know), a Gym program with double
+  progression and goal-based exercise recommendations, and a server-side relay to the Anthropic
+  API for the optional AI features.
+- Removed: openGym's routines, weekly plan, progression policies, statistics and body-weight
+  views, admin dashboard, push notifications, translations, mobile app projects, demo build and
+  marketing site, and the "AI Coach" an earlier stage of this fork had added.
+
+[CHANGELOG.md](CHANGELOG.md) has the full list.
+
+### Upstream's app-store permission
+
+Upstream openGym's notice grants an additional permission under section 7 of the AGPL v3.0 for
+distributing the openGym mobile application through app stores whose terms would otherwise be
+incompatible with the AGPL. This fork contains no mobile application and grants no additional
+permission of its own for the changes made here. For the exact wording of upstream's permission,
+see the `NOTICE.md` in the openGym repository.
+
+## Runtime dependencies
+
+The API depends on [`@simplewebauthn/server`](https://github.com/MasterKale/SimpleWebAuthn) and
+on [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript); the frontend on
+React, React Router and Zustand. They are installed from npm at build time, are not included in
+this repository, and are distributed under their own licences.
+
+Using the optional AI features requires an Anthropic API key and is subject to Anthropic's terms.
+That is a matter between the instance owner and Anthropic; Peak System ships no credentials.
 
 ## Body diagram geometry
 
@@ -57,13 +79,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Exercise data & media
+## Exercise data and media
 
-The exercise names, instructions (English in `frontend/src/lib/exercises-data.js`, other
-languages in `frontend/src/instr/`, regenerated via `scripts/build-instructions.mjs`), images
-and animations (fetched into `media/` at build time) come from
+The exercise names and instructions (`frontend/src/lib/exercises-data.js`), and the images and
+animations (fetched into `media/` on first run, or loaded from a CDN in development), come from
 [**hasaneyldrm/exercises-dataset**](https://github.com/hasaneyldrm/exercises-dataset)
-and are **not** covered by openGym's AGPL license — they remain under that dataset's own terms.
-The media files are not distributed in this repository; they are downloaded from the upstream
-source on first run. If you redistribute openGym with the media included, review the upstream
-license first.
+and are **not** covered by the AGPL licence of this project: they remain under that dataset's own
+terms. The media files are not distributed in this repository. If you redistribute Peak System
+with the media included, review the dataset's licence first.

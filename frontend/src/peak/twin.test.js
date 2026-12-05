@@ -14,7 +14,7 @@ vi.mock('../lib/ai.js', () => ({ getAI: vi.fn() }))
 
 const LIMITS = { tools: { maxCount: 8 }, images: { mediaTypes: ['image/png', 'image/jpeg'], maxInputBytes: 5e6, maxCount: 2 } }
 
-// the stubs of review-kit/twintest.js
+// the stubs of the prototype's twintest.js
 const PROFILE = {
   summary: 'You run late and train hard. Sleep is the weak link.',
   chronotype: { label: 'night owl', evidence: '"gaming till late"', confidence: 'high' },

@@ -14,7 +14,7 @@ vi.mock('../lib/ai.js', () => ({ getAI: vi.fn() }))
 const K = '2026-11-30'
 const Q = 'creatine makes you stronger'
 
-// the stub of review-kit/claimtest.js
+// the stub of the prototype's claimtest.js
 const REPLY = {
   claim: 'Creatine increases strength', verdict: 'Holds up', confidence: 'high',
   truth: 'With training, creatine adds a little more strength than training alone.',

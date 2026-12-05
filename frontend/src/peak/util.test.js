@@ -4,7 +4,7 @@ import {
   days, clock, fmtTime, hm, toMin, dMin, score, liftTxt, liftStalled
 } from './util.js'
 
-// Expected values were read from the prototype (peak-system/src/app_a.js) running in a browser.
+// Expected values were read from the prototype (the prototype's app_a.js) running in a browser.
 
 describe('date keys', () => {
   it('key is the local calendar day, zero padded', () => {

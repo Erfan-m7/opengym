@@ -12,7 +12,7 @@ vi.mock('../lib/ai.js', () => ({ getAI: vi.fn() }))
 
 const LIMITS = { tools: { maxCount: 8 }, images: { mediaTypes: ['image/png', 'image/jpeg'], maxInputBytes: 5e6, maxCount: 5 } }
 
-// the stub of review-kit/skintest.js
+// the stub of the prototype's skintest.js
 const REPLY = {
   quality: { ok: true, issue: '' }, type: 'combination',
   scores: { acne: 5, redness: 3, oil: 6, dry: 1, pigment: 2, texture: 3 },
