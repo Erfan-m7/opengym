@@ -381,6 +381,18 @@ describe('recommend', () => {
     expect(ids(g)).toEqual(['0739', '1409', '0586'])                 // leg press, glute bridge, leg curl
     expect(r.groups.slice(1).map(x => x.id)).toEqual(GOAL_GROUPS.muscle)
 
+    // dumbbells: the Romanian deadlift is first for glutes and for hamstrings, and is offered once
+    prefs('muscle', 'dumbbells', 'regular')
+    const rd = recommend(K, { loadOf })
+    expect(ids(rd.groups[0])).toEqual(['1760', '1459', '1757'])       // goblet squat, dumbbell RDL, single-leg deadlift
+    for (const [goal] of GOALS) for (const [equip] of EQUIPS) {
+      prefs(goal, equip, 'regular')
+      const g0 = recommend(K, { loadOf }).groups[0]
+      expect(g0.id).toBe('missed')
+      expect(new Set(ids(g0)).size, `${goal}/${equip}`).toBe(g0.items.length)
+    }
+    prefs('muscle', 'gym', 'regular')
+
     // one muscle missed: both of its exercises
     state.lifts = { [D(1)]: {
       squat: { ex: 'Back squat', kg: 60, reps: 8, sets: 3 }, push: { ex: 'Bench press', kg: 50, reps: 8, sets: 3 },

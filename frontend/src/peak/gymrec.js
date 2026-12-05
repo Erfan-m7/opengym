@@ -472,7 +472,13 @@ export function recommend(k, opts = {}) {
   if (week.missed.length) {
     const ms = week.missed.slice(0, 3)
     const per = ms.length === 1 ? 2 : 1
-    const items = ms.flatMap(m => MUSCLE_EX[m][p.equip].slice(0, per)).slice(0, 3).map(item)
+    // one exercise per muscle (both when only one muscle is missed), never the same exercise twice
+    const chosen = []
+    for (const m of ms) {
+      const fresh = MUSCLE_EX[m][p.equip].filter(x => !chosen.some(y => y.id === x.id))
+      chosen.push(...fresh.slice(0, per))
+    }
+    const items = chosen.slice(0, 3).map(item)
     const names = ms.map(mname), more = week.missed.length - ms.length
     groups.push({
       id: 'missed', kind: 'lift',
