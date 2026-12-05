@@ -308,3 +308,80 @@ The tool loop runs in the browser (tools read local state); the server never exe
 Done means: `npm run build`, `npm run lint`, `npm test` (frontend) and `npm test` (api) pass; the
 smoke run loads every route without console errors; no file in the repo belongs only to a removed
 feature.
+
+---
+
+## 8. Phase 3 handbook (view agents)
+
+Phase 1 is integrated: the shell, the engine (561 tests) and the API build and pass. Every route
+renders a placeholder from `components/Placeholder.jsx`; your job is to replace yours.
+
+### Where things are
+- **Legacy reference** (wording, structure, behaviour): `peak-system/src/*.js` (views are HTML-string
+  functions; `app_z.js` has the click/submit/change handlers), `peak-system/src/style.css`. Lines are
+  very long: read with `fold -w 300` or Read with offset/limit, never from truncated output. To see the
+  legacy page: `cd peak-system/src && HARNESS=harness-dev.html python3 build.py`, then open
+  `harness-dev.html` with Playwright (`peak-system/review-kit/kit.js` shows seeding).
+- **Engine**: `frontend/src/peak/<x>.js`. `grep -n "^export" frontend/src/peak/<x>.js` lists the API.
+  For each legacy view function `foo()` there is a `fooModel()` returning plain data (numbers, labels,
+  flags, action objects) and for each legacy control an `act<Name>()` function. **Do not re-derive
+  logic in a component**: if a model lacks something, add a field to the model in the engine module
+  (you may edit the engine modules of your own slice; keep their tests green and add a test).
+- **Original openGym files** for features being adapted (Workout, imports, plan share):
+  `git show 59fa429:frontend/src/<path>`.
+
+### Building blocks
+- `components/ui.jsx`: `Button({variant: plain|primary|tinted|danger|ghost, size: sm|xs, icon, trailingIcon})`,
+  `NumberField`, `TextField`, `TextArea`, `SearchField`, `Switch`, `Segmented({options:[{value,label,icon?}], value, onChange})`,
+  `Stepper`, `Slider`, `Check`, `Section({title, footer})`, `Row({icon, iconTint, title, subtitle, value, accessory, onClick})`, `SelectRow`.
+- `components/Header.jsx`: `Header({title, subtitle, back, onBack, gear = true, children})`.
+- `components/LineChart.jsx`: `LineChart({points:[{t, y, d?, m?, note?}], h, unit, color, axes, goal, invert})`.
+- `components/Heatmap.jsx`: `Heatmap({values: {'YYYY-MM-DD': n}, onDay, weeks, label})`.
+- `components/BodyMap.jsx`: `BodyMap({load, body, onMuscle, selected})`, `BodyMapLegend`. `Media({ex})`, `Thumb({ex})`.
+- `components/Icon.jsx`: `<Icon name>`; every Peak area id and tab id is a valid name (`sleep`, `train`, `fuel`,
+  `focus`, `mood`, `people`, `limits`, `looks`, `today`, `week`, `gym`, `system`, `know`), plus the openGym set.
+- `store/useUI.js`: `useUI.getState().openSheet(close => <JSX/>, {kind: 'sheet'|'center'})`, `confirmSheet({title, message, confirmText, danger, onConfirm})`, `toast(msg, {undo})`.
+- `components/peak/Vis.jsx`: `PIcon`, `Ring({p, c, size, children})`, `Fact`, `Facts({items, n, trio})`, `Tile`, `ARow`,
+  `BedChart`, `StrengthChart`, `Dots14`, `IfThen({plan})`, `RangeBar({now, lo, hi})`, `FlowMap({edges})`, `Days14`.
+- `components/peak/Shared.jsx`: `runAct(desc)`, `useArrive()`, `flash()`, `InsRow({x, showArea, noPlan})`, `Bars`, `Spark`,
+  `AreaChart({a, e, n})`, `GoalBar`, `CiRow({f, k, n})`. `components/peak/Rich.jsx`: `<Rich html>` for engine markup.
+- `lib/nav.js`: `go(view, to)`, `nav(path)`, `ROUTES`. `lib/exercise-sheet.jsx`: `openExercise(idOrEx)` — outside the
+  Gym chunk load it with `import('../lib/exercise-sheet.jsx')` so the 888 KB dataset stays out of the first chunk.
+  `peak/gymmap.js`: `exIdOf(name)`, `accIds(name)`, `nameOfEx(id)`, `slotOfEx(id)` (ids only, safe anywhere).
+- CSS: openGym tokens and classes from `index.css` (`.card`, `.list`, `.item`, `.chips`/`.chip`, `.tag`, `.tiles`,
+  `.sect`/`.sect-b`, `.btn`, `.input`, `.muted`, `.small`, `.dim`, `.row`, `.grow` …). Peak building blocks are in
+  `styles/peak.css` with a `pk-` prefix; status letters used as classes: `w` on track, `l` partly, `a` act now,
+  `s` no data, `p` accent. Put your own rules in `styles/<slice>.css` with a slice prefix, import it from your view.
+  Both themes must work: use variables, never literal colours.
+
+### Rules that came out of phase 1
+- `vSystemModel()`, `vSimModel()`, `vWeekModel()` signal "not set up yet" (`null` / `{setup: false}`): render `<Setup/>`
+  (`components/peak/Setup.jsx`, owned by the Today slice) in that case.
+- Season form: use `actSeason` / `actSeasonEdit` from `peak/system.js`. Area on/off: `actAreaOn` / `actAreaOff` from
+  `peak/lib.js`. "Try it for 7 days" buttons anywhere: `actExpStart(id, now)` from `peak/exp.js`.
+- Every button on the weekly review card must also call `actReviewed` (`peak/week.js`).
+- Claude availability: `SAMPLE` / `SAMPLE_LIMITS` (live bindings from `peak/twin.js`) and `ui.llm`; the models expose
+  `can`. Where legacy copy said "open this page in claude.ai", write: "Needs Claude: sign in on a server with a
+  Claude key." Guests never have Claude.
+- `actDraft(text)` (day note) does not re-render: keep the textarea value in component state and re-sync from
+  `ui.draft` when the engine changes it (dictation, parse result).
+- Never use `LIFE`, `AREA`, `H`, `GROUPS`, `TONE`, `VLABEL` at module top level in an **engine** file (import cycle);
+  in components and inside functions it is fine.
+- Typing actions (`actTwinQ`, `actClaimQ`, …) call `touch()`, so inputs can be controlled from the model.
+- Views that the user can reach by `go(view, to)` call `useArrive()` once; keep the legacy element ids that
+  engine actions target (`k-<slot>`, `lifts`, `program`, `plan-<area>`, `goal`, `say`, …).
+
+### Checking your work
+Other agents are editing other views at the same time, so `npm run build` may fail for reasons that
+are not yours. Use, from `frontend/`:
+- `npx eslint <your files>` (must be clean) and `npx vitest run <your tests>`.
+- A dev server on **your own port** (`npx vite --port <port> --strictPort &`; kill it when done) and
+  `node e2e/shot.mjs --port <port> --route <route> --seed 3weeks --out <png> [--light] [--full] [--at 08:30] [--signed-in]`,
+  which prints console errors. `e2e/kit.mjs` (`open({port, route, seed, scheme, at, signedIn, aiReply})`) is the
+  same thing as a library for scripted interaction: click through your controls, assert on text, and stub
+  Claude's answer with `aiReply`. Look at your screenshots (Read the PNG) in dark and light at 390 × 844 and
+  at 1280 wide; fix overlap, clipped text and unreadable contrast.
+- Screenshots and scratch scripts go in `/tmp/claude-0/s/316821025117/scratchpad/<slice>/`, never in the repo.
+- Exercise images come from a CDN this sandbox blocks; broken thumbnails in screenshots are expected.
+
+Ports: Today 5201 · Week 5202 · System 5203 · Simulate 5204 · Agents 5205 · Gym 5206 · Workout 5207 · Data 5208.
