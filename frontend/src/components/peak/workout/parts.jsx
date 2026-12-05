@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { exOr } from '../../../lib/exercises.js'
 import { Thumb } from '../../Media.jsx'
 import Icon from '../../Icon.jsx'
+import '../../../styles/workout.css'
 
 const KIND = { acc: 'Accessory', pick: 'Your pick', extra: 'Added today' }
 

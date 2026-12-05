@@ -100,6 +100,7 @@ button.wo-prow:active{background:var(--surface-2)}
 .wo-nav .btn{flex:1;min-width:0}
 .wo-nav .btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wo-end{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.btn.wo-discard{color:var(--red)}
 
 /* ---- sheets ---- */
 .wo-sheet-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}

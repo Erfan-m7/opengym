@@ -7,6 +7,7 @@ import { bindUI } from './components/ui.jsx'
 import { ACCENTS } from './lib/format.js'
 import { setNav, routeId } from './lib/nav.js'
 import { resetAI } from './lib/ai.js'
+import { useWakeLock } from './lib/wakelock.js'
 import { twinInit } from './peak/twin.js'
 import { initLlm, initVoice } from './peak/log.js'
 import Icon from './components/Icon.jsx'
@@ -76,6 +77,8 @@ function Shell() {
     initLlm()
   }, [ready, uid])
   useEffect(() => { if (!voiceAsked) { voiceAsked = true; initVoice() } }, [])
+  // the screen stays awake for the whole guided workout, whatever tab is showing
+  useWakeLock(!!(state.gym && state.gym.active))
 
   const authed = user || isGuest
   if (!ready && !authed) return <div id="app"><Splash /></div>
