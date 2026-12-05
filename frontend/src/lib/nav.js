@@ -16,7 +16,7 @@ export const ROUTES = {
 }
 
 const ROUTE_ID = {
-  '/today': 'today', '/week': 'week', '/gym': 'gym', '/system': 'system',
+  '/today': 'today', '/week': 'week', '/gym': 'gym', '/gym/workout': 'gym', '/system': 'system',
   '/system/simulate': 'simulate', '/system/character': 'character', '/system/areas': 'areas',
   '/know': 'protocol', '/know/claims': 'verdicts', '/settings': 'settings',
 }
