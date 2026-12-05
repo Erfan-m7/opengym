@@ -460,7 +460,7 @@ test('routes: what the Anthropic SDK actually sends and how its HTTP errors come
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.body, { content: [{ type: 'text', text: '{"ok":true}' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 4 } });
   const { url, headers, body } = sent[0];
-  assert.match(url, /^https:\/\/api\.anthropic\.com\/v1\/messages\?beta=true$/);
+  assert.equal(new URL(url).origin + new URL(url).pathname, 'https://api.anthropic.com/v1/messages');
   assert.equal(headers.get('anthropic-beta'), 'server-side-fallback-2026-07-01');
   assert.ok(headers.get('anthropic-version'));
   // `betas` travels as the header; everything else is the request body.

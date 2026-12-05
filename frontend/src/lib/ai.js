@@ -13,6 +13,7 @@
 // The tool loop runs here: the server only relays, so tools read local state and their results
 // go back to Claude as the next request.
 
+const CONFIG_URL = '/api/config'
 const LIMITS_URL = '/api/ai/limits'
 const MESSAGES_URL = '/api/ai/messages'
 
@@ -70,11 +71,19 @@ export function resetAI() {
   answers.clear()
 }
 
+// Resolves to null for any answer that is not usable JSON; rejects only when the request itself fails.
+async function getJSON(url) {
+  const r = await fetch(url, { credentials: 'same-origin' })
+  return r.ok ? r.json().catch(() => null) : null
+}
+
 async function load() {
-  const r = await fetch(LIMITS_URL, { credentials: 'same-origin' })
-  // 401: signed out or guest. 503: the server has no ANTHROPIC_API_KEY.
-  if (!r.ok) return null
-  const server = await r.json()
+  // The public config is asked first so a server without a key costs signed-out visitors no 401.
+  const config = await getJSON(CONFIG_URL)
+  if (!config || !config.ai) return null
+  // 401 here: signed out or guest mode.
+  const server = await getJSON(LIMITS_URL)
+  if (!server) return null
   const images = server.images && Array.isArray(server.images.mediaTypes) ? server.images : null
   const limits = {
     ...server,

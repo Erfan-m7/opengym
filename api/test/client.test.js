@@ -30,7 +30,7 @@ test('getAI: null when signed out or when the server has no key; cached until re
   const out = await browser(t, { signedIn: false });
   assert.equal(await getAI(), null);
   assert.equal(await getAI(), null);
-  assert.equal(out.state.requests, 1, 'the answer is cached');
+  assert.equal(out.state.requests, 2, 'config, then limits; after that the answer is cached');
 
   // Signing in changes the answer only after resetAI().
   out.state.cookie = out.s.signIn('u1');
@@ -40,9 +40,19 @@ test('getAI: null when signed out or when the server has no key; cached until re
   assert.equal(typeof ai.json, 'function');
   assert.equal(await getAI(), ai);
 
+  // Without a key the public config already says so, and the session-only route is never asked.
   const off = await browser(t, { env: {} });
   assert.equal(await getAI(), null);
-  assert.equal(off.stub.calls.length, 0);
+  assert.equal(await getAI(), null);
+  assert.equal(off.state.requests, 1);
+
+  // A static host that answers every path with the app shell is "no AI", and stays cached.
+  let hits = 0;
+  globalThis.fetch = async () => { hits++; return new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }); };
+  resetAI();
+  assert.equal(await getAI(), null);
+  assert.equal(await getAI(), null);
+  assert.equal(hits, 1);
 });
 
 test('getAI: a network failure is not cached as "AI is off"', async t => {
