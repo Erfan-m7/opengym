@@ -3,7 +3,7 @@ import { state, ui, setL, setToast, L, nums } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import {
-  PROG, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel,
+  PROG, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel, gymTodayModel,
   actLift, actDellift, actGoal
 } from './gym.js'
 
@@ -275,6 +275,55 @@ describe('programCardModel', () => {
   it('asks for training days when none are picked', () => {
     state.char.trainDays = []
     expect(programCardModel().days).toBe('Pick training days')
+  })
+})
+
+describe('gymTodayModel', () => {
+  it('shows today’s session on a training day', () => {
+    // Monday 30 November is a training day (Mon, Wed, Fri) and nothing is logged yet
+    expect(gymTodayModel()).toEqual({
+      k: K, logged: false, planned: true, nextDay: 'Wednesday', active: false,
+      session: 'B', title: 'Session B', eyebrow: 'Today’s session',
+      restNote: '', doneNote: '', startLabel: 'Start workout', cap: null,
+    })
+  })
+
+  it('says so on a rest day and still offers the session', () => {
+    state.char.trainDays = [2, 4]
+    expect(gymTodayModel()).toMatchObject({
+      planned: false, nextDay: 'Tuesday', eyebrow: 'Next session', session: 'B',
+      restNote: 'Not a training day in your plan. Next one: Tuesday.',
+    })
+    state.char.trainDays = []
+    expect(gymTodayModel()).toMatchObject({ planned: false, nextDay: '', restNote: 'Not a training day in your plan.' })
+  })
+
+  it('carries the Train step’s wording on a Recover or Push day', () => {
+    state.sleep[K] = { b: '01:30', w: '07:00' }
+    setL(K, 'energy', 1)
+    flush()
+    expect(gymTodayModel().cap).toEqual({
+      mode: 'recover', title: 'Recover day', c: 'l',
+      do: 'Easy session: same weights, 2 sets each, nothing to failure. Or a 30-minute walk.',
+      why: 'Recover day (5 h 30 of sleep, energy drained). Training still helps; grinding does not.',
+    })
+    state.sleep[K] = { b: '22:30', w: '07:00' }
+    setL(K, 'energy', 5)
+    flush()
+    expect(gymTodayModel().cap).toMatchObject({
+      mode: 'push', title: 'Push day', c: 'w',
+      do: 'Push day: aim for one more rep than the target on your first lift.',
+    })
+  })
+
+  it('reports a logged session and a workout in progress', () => {
+    state.lifts[K] = { hinge: { ex: 'Romanian deadlift', kg: 35, reps: 6, sets: 3 } }
+    expect(gymTodayModel()).toMatchObject({
+      logged: true, session: 'B', eyebrow: 'Logged today', cap: null,
+      doneNote: 'Session B is logged. Session A is next, on Wednesday.',
+    })
+    state.gym.active = { id: 'w1', d: K, entries: [] }
+    expect(gymTodayModel()).toMatchObject({ active: true, eyebrow: 'Workout in progress', startLabel: 'Resume workout' })
   })
 })
 

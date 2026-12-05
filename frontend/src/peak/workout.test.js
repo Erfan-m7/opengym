@@ -146,13 +146,20 @@ describe('buildSession', () => {
   it('appends the picks for that session, once each', () => {
     state.gym = { picks: {
       A: [{ id: '0032', sets: 2, reps: '5–8' }],
-      B: [{ id: '0334', sets: 3, reps: 12 }, { id: '2135', sets: 2, reps: '30 s' }, { id: '0294', sets: 4, reps: 8 }, { id: '0032', sets: 2, reps: '5–8' }, null],
+      // the shapes gymrec.js pickOf() stores: a rep range, a hold, a stretch, steady cardio; and a bare number
+      B: [
+        { id: '0334', sets: 3, reps: 12 }, { id: '2135', sets: 2, reps: '30–45 s', sec: 30, rx: '2 × 30–45 s' },
+        { id: '0294', sets: 4, reps: '8–12' }, { id: '0032', sets: 2, reps: '5–8', rx: '2 × 5–8' }, null,
+        { id: '1512', sets: 2, reps: '30 s each side', sec: 30 }, { id: '3666', sets: 1, reps: '1200 s', sec: 1200 },
+      ],
     } }
     const b = buildSession(K).entries.slice(6)
     // the curl is already an accessory of Session B, so its pick is not added twice
     expect(b.map(e => [e.kind, e.id, e.target.txt, e.sets.length])).toEqual([
-      ['pick', '0334', '3 × 12', 3], ['pick', '2135', '2 × 30 s', 2], ['pick', '0032', '2 × 5–8', 2],
+      ['pick', '0334', '3 × 12', 3], ['pick', '2135', '2 × 30–45 s', 2], ['pick', '0032', '2 × 5–8', 2],
+      ['pick', '1512', '2 × 30 s each side', 2], ['pick', '3666', '1 × 20 min', 1],
     ])
+    expect(b[4]).toMatchObject({ timed: true, sets: [{ sec: 1200, done: false }] })
     expect(b[1]).toMatchObject({ timed: true, sets: [{ sec: 30, done: false }, { sec: 30, done: false }] })
     // Session B already has a hinge lift, so the picked deadlift is not a second hinge row
     expect(b[2].slot).toBeUndefined()

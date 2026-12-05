@@ -81,7 +81,10 @@ export function parseRx(sr) {
 }
 
 function rxTxt(rx) {
-  return `${rx.sets} × ${rx.lo}${rx.hi > rx.lo ? '–' + rx.hi : ''}${rx.timed ? ' s' : ''}${rx.each ? ' ' + rx.each : ''}`
+  // long timed work (steady cardio) reads in minutes
+  const min = rx.timed && rx.lo >= 120 && rx.lo % 60 === 0 && rx.hi % 60 === 0
+  const n = v => (min ? v / 60 : v)
+  return `${rx.sets} × ${n(rx.lo)}${rx.hi > rx.lo ? '–' + n(rx.hi) : ''}${min ? ' min' : rx.timed ? ' s' : ''}${rx.each ? ' ' + rx.each : ''}`
 }
 
 /** The program parameters ({id, ex, sets, lo, hi, inc, bw}) for lift `ex` in `slot`: the program's own
@@ -179,9 +182,15 @@ function plainEntry(id, kind, rx, k, taken, more) {
   return e
 }
 
-// state.gym.picks rows are {id, sets, reps}; reps may be a number, "8–12" or "30 s"
+// state.gym.picks rows are {id, sets, reps, sec?, rx} (gymrec.js pickOf): reps is "8–12", "30–45 s",
+// "30 s each side" or a plain number
 function pickRx(p) {
-  return parseRx(`${int(p.sets) || 3} × ${typeof p.reps === 'number' ? int(p.reps) || 10 : p.reps || 10}`) || parseRx('3 × 10')
+  const sets = int(p.sets) || 3
+  if (typeof p.reps === 'number') {
+    const lo = int(p.reps) || 10
+    return {sets, lo, hi: Math.max(lo, int(p.hi)), timed: false, each: ''}
+  }
+  return parseRx(`${sets} × ${p.reps || 10}`) || parseRx(`${sets} × 10`)
 }
 
 /* ---------- the session ---------- */
