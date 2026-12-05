@@ -47,7 +47,7 @@ export default function Week() {
           ? <div className="wk-review"><ReviewCard n={m.n} /></div>
           : <p className="pk-tiny wk-rvnext">{m.reviewNext}</p>}
       </div>
-      <Section title="More for your week">
+      <Section title="More for your week" className="wk-rows">
         <CalRow />
         <Row icon="clipboard" iconTint="var(--green)" title="Money check" subtitle={m.money.text}>
           <label className="wk-sw">

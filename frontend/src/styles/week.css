@@ -67,6 +67,9 @@
 .wk-h{display:inline-flex;align-items:center;gap:8px}
 .wk-h:focus-visible{outline-offset:4px}
 
+/* the list card clips what leaves it, so a row's focus ring is drawn just inside the row */
+.wk-rows .lrow:focus-visible{outline-offset:-2.5px;border-radius:10px}
+
 /* the priority, edited in place: label beside the icon, then the field and Save on their own lines */
 .lrow.wk-pri{flex-wrap:wrap}
 .wk-pri .field{flex:1 1 100%;background:var(--surface-2)}

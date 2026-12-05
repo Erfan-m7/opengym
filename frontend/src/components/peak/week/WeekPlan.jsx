@@ -40,6 +40,7 @@ export function WeekPlan({ plan }) {
 
   return (
     <Section
+      className="wk-rows"
       title={(
         <span className="wk-h" ref={title} tabIndex={-1}>
           Your plan{plan.ok && <span className="tag acc nocap">Set</span>}

@@ -20,7 +20,7 @@ export default function ExpCard({ k }) {
   const m = expCardModel(k)
   if (!m) return null
   return (
-    <section className={'card wk-exp' + (m.kind === 'result' ? ' ' + m.status : '')} aria-label="Experiment">
+    <section id="exp" className={'card wk-exp' + (m.kind === 'result' ? ' ' + m.status : '')} aria-label="Experiment">
       <span className="wk-eyebrow">{m.eyebrow}</span>
       <h2 className="wk-et">{m.title}</h2>
       <p className="small muted">{m.text}</p>
