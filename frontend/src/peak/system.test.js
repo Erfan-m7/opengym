@@ -4,7 +4,8 @@ import { runKey } from './run.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import {
   DOMAINS, SCORE_WORD, SCORE_CLS, SYS_CACHE, sysScores, weekAgo, sysNav, sparkLineModel, radarModel, rhythmModel,
-  sleepPanelModel, sinceCardModel, vSystemModel, actSeasonEdit, actSeason
+  sleepPanelModel, sinceCardModel, vSystemModel, actSeasonEdit, actSeasonCancel, actSeason,
+  actGedit, actSetGoal, actPedit, actPlan, actWaistOpen
 } from './system.js'
 
 let toasts
@@ -13,6 +14,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 30, 12))
   for (const k in SYS_CACHE) delete SYS_CACHE[k]
   delete ui.seasonEdit
+  delete ui.gedit
+  delete ui.pedit
+  delete ui.waist
   toasts = []
   setToast(m => toasts.push(m))
   seed(threeWeeks())
@@ -128,6 +132,10 @@ describe('system models', () => {
     expect(m.mom).toEqual([69, 69, 68])
     expect(m.momentum.label).toBe('3 weeks')
     expect(m.momentum.spark.points).toBe('0.0,18.1 100.0,18.1 200.0,18.6')
+    expect(m.momentum.series).toEqual([{ k: '2026-11-16', v: 69 }, { k: '2026-11-23', v: 69 }, { k: '2026-11-30', v: 68 }])
+    expect(m.score.series).toHaveLength(14)
+    expect(m.score.series[0]).toEqual({ k: '2026-11-17', v: 71 })
+    expect(m.score.series[13]).toEqual({ k: '2026-11-30', v: 68 })
     expect(m.season).toMatchObject({ editing: false, name: 'Build momentum', start: '2026-11-09', week: 4, prio: [], editLabel: 'Set 3 priorities' })
     expect(m.balance.map(b => b.s)).toEqual([79, 58, 66, 80, 67, null, null, 60])
     expect(m.domains.map(d => [d.id, d.area, d.word, d.cls, d.m])).toEqual([
@@ -173,11 +181,90 @@ describe('season', () => {
     expect(s.form.prio).toEqual(['Sleep by 11', '', 'Bench 60'])
   })
 
+  it('cancels the form without touching the season', () => {
+    state.season = { name: 'Old', start: '2026-11-16', prio: ['a', '', ''] }
+    actSeasonEdit()
+    actSeasonCancel()
+    expect(vSystemModel().season).toMatchObject({ editing: false, name: 'Old', prio: ['a'] })
+    expect(toasts).toEqual([])
+  })
+
   it('falls back to the default name and keeps the start day', () => {
     state.season = { name: 'Old', start: '2026-11-16', prio: [] }
     actSeason({ name: '', p0: 'x'.repeat(80), p1: undefined, p2: null })
     expect(state.season.name).toBe('Build momentum')
     expect(state.season.start).toBe('2026-11-16')
     expect(state.season.prio).toEqual(['x'.repeat(60), '', ''])
+  })
+})
+
+describe('series for charts', () => {
+  it('leaves out days and weeks without a total', () => {
+    state.started = '2026-11-25'
+    for (const k in SYS_CACHE) delete SYS_CACHE[k]
+    const m = vSystemModel()
+    expect(m.score.series.map(p => p.k)).toEqual(m.daily.map((v, i) => v === null ? null : `2026-11-${17 + i}`).filter(Boolean))
+    expect(m.score.series.every(p => p.v !== null)).toBe(true)
+    expect(m.momentum.series).toEqual([{ k: '2026-11-30', v: m.sc.total }])
+  })
+})
+
+describe('area page actions', () => {
+  it('opens and closes the goal choices, one area at a time', () => {
+    actGedit('sleep')
+    expect(ui.gedit).toBe('sleep')
+    actGedit('fuel')
+    expect(ui.gedit).toBe('fuel')
+    actGedit('fuel')
+    expect(ui.gedit).toBeNull()
+  })
+
+  it('changes the goal and closes the choices', () => {
+    actGedit('sleep')
+    actSetGoal('sleep', 'avg')
+    expect(state.goals.sleep).toBe('avg')
+    expect(ui.gedit).toBeNull()
+    expect(toasts).toEqual(['Goal changed'])
+  })
+
+  it('toggles the plan editor', () => {
+    actPedit('train')
+    expect(ui.pedit).toBe('train')
+    actPedit('train')
+    expect(ui.pedit).toBeNull()
+  })
+
+  it('saves a plan, and removes it when the text is empty', () => {
+    ui.pedit = 'sleep'
+    expect(actPlan('sleep', '  If it is 10 pm, then I plug my phone in the hall  ')).toEqual({ ok: true, msg: 'Plan saved' })
+    expect(state.plans.sleep).toBe('If it is 10 pm, then I plug my phone in the hall')
+    expect(ui.pedit).toBeNull()
+    expect(state.xf).toEqual([])
+    actPlan('sleep', '   ')
+    expect('sleep' in state.plans).toBe(false)
+    expect(toasts).toEqual(['Plan saved', 'Plan saved'])
+  })
+
+  it('adds the questions of an area he is not working on to the check-in', () => {
+    const r = actPlan('limits', 'If it is Friday, then I stop at four')
+    expect(state.xf).toEqual(['drinks', 'vice'])
+    expect(r.msg).toBe('Plan saved. Added standard drinks and nicotine, cannabis or betting to your check-in')
+    expect(toasts).toEqual([r.msg])
+    // the second time there is nothing left to add
+    expect(actPlan('limits', 'If it is Friday, then I stop at three').msg).toBe('Plan saved')
+    expect(state.xf).toEqual(['drinks', 'vice'])
+  })
+
+  it('fills the clock time in a question it names', () => {
+    state.areas = ['train']
+    const r = actPlan('sleep', 'If it is late, then I go to bed')
+    expect(state.xf).toEqual(['phone', 'caf'])
+    expect(r.msg).toMatch(/^Plan saved\. Added phone down by \d.* and last caffeine to your check-in$/)
+    expect(r.msg).not.toContain('{')
+  })
+
+  it('opens the waist form', () => {
+    actWaistOpen()
+    expect(ui.waist).toBe(true)
   })
 })

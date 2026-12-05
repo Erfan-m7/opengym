@@ -29,7 +29,7 @@ export default function Week() {
       </span>
     </Header>
 
-    <Section title="Scorecard" className="wk-card-sect">
+    <Section title="Scorecard">
       <Scorecard grid={m.grid} />
     </Section>
 

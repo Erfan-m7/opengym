@@ -17,7 +17,7 @@ export default function Scorecard({ grid }) {
     nav('/today')
   }
   return (
-    <div className="card wk-grid">
+    <div className="wk-grid">
       <table>
         <caption className="wk-sr">Each area, day by day</caption>
         <thead>

@@ -388,6 +388,27 @@ describe('editing the lists', () => {
     expect(state.char.rules[8]).toEqual({ t: '', m: 'none' })
   })
 
+  it('actCedit puts the list back when its editor is left without saving', () => {
+    actCedit('rules')
+    const before = JSON.parse(JSON.stringify(state.char.rules))
+    const r = rows('rules')
+    r[0].t = 'Up at seven.'
+    actCdel('rules', '1', r)
+    actCadd('rules', rows('rules'))
+    expect(state.char.rules).not.toEqual(before)
+    actCedit('rules')                     // Cancel
+    expect(ui.cedit).toBeNull()
+    expect(state.char.rules).toEqual(before)
+    // a saved list stays as saved
+    actCedit('wont')
+    actCdel('wont', '0', rows('wont'))
+    actClist('wont', rows('wont'))
+    expect(state.char.wont).toHaveLength(7)
+    actCedit('wont')
+    actCedit('wont')
+    expect(state.char.wont).toHaveLength(7)
+  })
+
   it('actCedit opens one editor at a time and toggles it', () => {
     actCedit('who')
     expect(ui.cedit).toBe('who')
