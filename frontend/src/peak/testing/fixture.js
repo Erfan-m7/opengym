@@ -1,7 +1,7 @@
 // Seeded states for tests. Dates are relative to the (possibly faked) current day, so freeze the
 // clock first: vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 30, 12)).
 import { replaceState } from '../store.js'
-import v14raw from './fixture-v14.json'
+import v14raw from './fixture-v14.json' with { type: 'json' }
 
 // A realistic, imperfect 22-year-old over the 21 days before today: weekend late nights, protein
 // misses, Friday drinks, lifts on Monday, Wednesday and Friday. offset shifts "today" by that many days.
