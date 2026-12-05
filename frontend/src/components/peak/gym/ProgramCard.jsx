@@ -18,7 +18,7 @@ export function PickRows({ session }) {
     return (
       <li className="acc gy-pk" key={p.id}>
         <LiftBtn ids={ex ? [p.id] : []}>
-          <span className="gy-tn capitalize">{name}<span className="pk-tiny gy-rr">Added by you</span></span>
+          <span className="gy-tn"><span className="capitalize">{name}</span><span className="pk-tiny gy-rr">Added by you</span></span>
           <span className="gy-num">{p.rx || `${p.sets} × ${p.reps}`}</span>
         </LiftBtn>
         <button type="button" className="gy-x" aria-label={`Remove ${name} from session ${session}`} onClick={() => actUnpick(session, p.id)}>
