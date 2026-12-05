@@ -25,15 +25,17 @@ are fixed so agents can work in parallel without colliding.
 | AI | Server-side Claude via `ANTHROPIC_API_KEY`. No key, or guest mode → every AI feature falls back exactly as the prototype does outside claude.ai. |
 | Calendar | The Artifact's Google Calendar connector is replaced by a downloadable `.ics` file with the same repeating events. |
 | Dictation | Web Speech API where the browser has it; hidden otherwise. |
-| Gym | Peak's A/B program, double progression and lift log stay (they are Peak logic). From openGym: the 1,324-exercise library, images + GIF demos, step instructions, muscle data and body map. New: goal-based exercise recommendations; every program lift links to its tutorial. |
+| Gym | Peak's A/B program, double progression and lift log stay (they are Peak logic). From openGym: the 1,324-exercise library, images + GIF demos, step instructions, muscle data and body map, and the **guided workout** (set-by-set logging with the demo on screen, rest timer, screen wake lock), now driven by Peak's program. New: goal-based exercise recommendations; every program lift links to its tutorial. |
+| Imports | Kept: training history from FitNotes, Strong, Hevy and generic CSV, body weight from Apple Health. Imported sessions land in `state.gym.workouts` and feed Peak's lift log and weight log (section 4.4). |
+| Plan sharing | Kept and widened to the whole system: one small file with the user's *plan* (rules, goals, if-then plans, training days, program, gym goal and picks) and no logs or measurements; importing merges. Plus a printable page of the plan. |
 | Language | English only. The 12 locale packs and translated instruction packs are removed, `t()` calls are inlined. |
 | Media | Unchanged: `media/img`, `media/gif` fetched once (`scripts/fetch-media.sh` or the compose `media` service), served by nginx. `VITE_IMG_BASE` / `VITE_GIF_BASE` can point at a CDN. |
 
 ### Removed from openGym
-AI Coach (api/coach, Coach views, Agent SDK / Codex, OAuth), guided workouts, routines, weekly plan,
-day overrides, supersets, rest timer, wake lock, openGym's progression rules / 1RM / effort (RIR/RPE),
-body-weight sheets, stats and history views, plan sharing, CSV / FitNotes / Strong / Hevy / Apple Health
-import, custom exercises, admin dashboard and presence, web push and reminders, the Capacitor Android
+AI Coach (api/coach, Coach views, Agent SDK / Codex, OAuth), user-built routines, the weekly plan and
+day overrides (Peak's program and training days replace them), supersets, openGym's progression rules /
+1RM / effort (RIR/RPE) (Peak's double progression replaces them), body-weight sheets, stats and history
+views, admin dashboard and presence, web push and reminders, the Capacitor Android
 and iOS projects, the demo build and GitHub Pages workflow, the marketing `website/`, `ai-enablement/`,
 `openGym_AI_Strategy.pdf`, the Claude/ChatGPT setup guides, locale packs.
 
@@ -41,7 +43,9 @@ and iOS projects, the demo build and GitHub Pages workflow, the marketing `websi
 `components/`: `ui.jsx`, `Icon.jsx`, `LineChart.jsx`, `Heatmap.jsx` (generalised), `BodyMap.jsx`,
 `Media.jsx`, `Modals.jsx`, `Toast.jsx`, `ErrorBoundary.jsx`. `lib/`: `api.js`, `exercises.js`,
 `exercises-data.js`, `muscles.js`, `body-paths.js`, `format.js`, `nav.js`. `store/useUI.js`,
-`index.css`, `views/Login.jsx`, the exercise library list and exercise detail sheet.
+`index.css`, `views/Login.jsx`, the exercise library list and exercise detail sheet, the guided
+workout view with `RestTimer`, `lib/sound.js` and `lib/wakelock.js`, `lib/import-csv.js`, `lib/plan-share.js`
+(the last three views/libs are adapted to Peak's state in Phase 3; originals are at git commit `59fa429`).
 API: sessions, WebAuthn, state storage, atomic writes. Infra: compose, nginx, Dockerfiles, media fetch.
 `LICENSE` (AGPL-3.0) and `NOTICE.md` stay: this is still a fork and the attribution is required.
 
@@ -77,6 +81,7 @@ web/  scripts/  docker-compose.yml  docs/
 | `/today` | Today (setup shown here until `state.setup`) | `#today` |
 | `/week` | Week | `#week` |
 | `/gym` | Gym: program, lift log, recommended, library | new (program + lift log came from `#train`) |
+| `/gym/workout` | Guided workout (today's Peak session) | openGym `/workout` |
 | `/system` | System overview | `#system`, `#you` |
 | `/system/simulate` | Simulator + AI twin | `#simulate` |
 | `/system/character` | Him: character, rules | `#character` |
@@ -103,7 +108,10 @@ your final message instead of editing. Nobody runs `git commit`, `git stash`, `g
 | 1a | API | `api/`, `web/`, `scripts/`, `docker-compose.yml`, `.env.example`, `.dockerignore`, `.github/`, `frontend/src/lib/ai.js` |
 | 1b | Parts-1 | `frontend/src/peak/{char,log,run,cap,adapt,water,gym,week,exp,cal}.js` + their tests |
 | 1b | Parts-2 | `frontend/src/peak/{links,system,sim,twin,skin,people,claim,lib}.js` + their tests |
+| 2 | Lead | `frontend/src/peak/gymmap.js` (Peak lift names ↔ library exercise ids) |
 | 3 | View agents | their `views/*.jsx`, `styles/<slice>.css`, the `components/peak/*` files listed for them in section 5 |
+| 3 | Workout | `views/Workout.jsx`, `peak/workout.js`, `components/RestTimer.jsx`, `lib/{sound,wakelock}.js`, timer parts of `store/useUI.js`, `styles/workout.css` |
+| 3 | Data | `lib/import-csv.js`, `peak/importer.js`, `peak/share.js`, `lib/plan-share.js`, `views/Settings.jsx`, `views/PlanPrint.jsx`, `styles/data.css` |
 | 4 | Finish | docs, `e2e/`, removal of `peak-system/`, root-level files |
 
 ---
@@ -186,6 +194,35 @@ session store's job through `onSave`, `exportState`, `replaceState` and `state.u
 8. Lines in the legacy source are very long and dense. Reformat to readable multi-line code when
    you port, but do not rename locals for the sake of it.
 
+### 4.4 Gym data (`state.gym`)
+
+```js
+state.gym = {
+  goal, equip, level,        // recommendation inputs (Gym slice)
+  picks: { A: [{id, sets, reps}], B: [...] },   // exercises the user added to a session from recommendations
+  restSec: 90,
+  workouts: [                // finished guided or imported sessions, oldest first
+    { id, d: 'YYYY-MM-DD', start, end, name, session: 'A' | 'B' | null, imported?: 'strong' | …,
+      entries: [{ id /* library exercise id */, slot?: 'squat'|'hinge'|'push'|'press'|'pull', sets: [{ w, r, sec?, done }] }] }
+  ],
+  active: null,              // the workout in progress, same shape plus { cur, k }
+  customEx: []               // exercises an import could not match to the library
+}
+```
+
+Peak's engine keeps reading `state.lifts[day][slot] = {ex, kg, reps, sets}` and `state.log[day].train`;
+it never reads `state.gym.workouts`. The bridge is one-way and lives in `peak/workout.js`:
+
+- **Start**: `buildSession(k)` turns `sessionFor(k)` + `sessionTargets(k)` (main lifts with their kg × reps
+  × sets targets), the session's accessories and `state.gym.picks` into workout entries. Library ids come
+  from `peak/gymmap.js` (`exIdOf(name)`, `nameOfEx(id)`, `slotOfEx(id)`).
+- **Finish**: `finishWorkout()` appends to `state.gym.workouts` and calls `workoutToLifts(workout)`, which
+  writes one `state.lifts[day][slot]` row per program lift (working weight, lowest reps reached across the
+  done sets, number of done sets — the convention Peak's double progression expects) and marks the day's
+  training step done exactly as the legacy lift form does.
+- **Imports** use the same `workoutToLifts` for days that have no lift row yet, set `log[day].train = 'lift'`
+  when unset, and write Apple Health body weight to `state.w[day]`. Existing entries are never overwritten.
+
 ---
 
 ## 5. View contract
@@ -229,7 +266,10 @@ View slices: **Today** (`part_run`, `part_log`, `part_adapt`, `part_cap`, `part_
 `vSetup`, `reviewCard`), **Week** (`part_week`, `part_exp`, `part_cal`), **System** (`part_system`,
 `part_links`, `part_char`, `vAreas`, `vArea`, area charts), **Simulate** (`part_sim`, `part_twin`),
 **Agents** (`part_skin`, `part_people`, `part_claim`, `part_lib`: Claims, Protocol, Skin, People),
-**Gym** (`part_gym`, `liftLog`, `strengthChart`, library, tutorials, recommendations).
+**Gym** (`part_gym`, `liftLog`, `strengthChart`, library, tutorials, recommendations),
+**Workout** (guided workout from openGym's `views/Workout.jsx` and the workout lifecycle in `sheets.jsx`,
+rebuilt on `state.gym` and Peak's program), **Data** (imports, whole-system plan sharing and print,
+Settings wiring).
 
 ---
 
@@ -260,7 +300,7 @@ The tool loop runs in the browser (tools read local state); the server never exe
 
 1. **1a** (parallel): Shell, Core, API. **1b** (parallel, after Core): Parts-1, Parts-2.
 2. **Integrate**: lead builds, lints, runs tests, fixes seams, commits.
-3. **Views** (parallel): Today, Week, System, Simulate, Agents, Gym.
+3. **Views** (parallel): Today, Week, System, Simulate, Agents, Gym, Workout, Data.
 4. **Finish**: remove `peak-system/` (research notes move to `docs/research/`), rewrite README and
    docs, CI, Playwright smoke run over every route with a seeded state in light and dark, code review,
    final fixes, commit and push.
