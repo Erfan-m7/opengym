@@ -70,12 +70,12 @@ export function calEvents() {
 /* ---------- the same events as an iCalendar file ---------- */
 
 // TEXT values: backslash, semicolon, comma and line breaks are escaped (RFC 5545, 3.3.11)
-function icsText(s) {
+export function icsText(s) {
   return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
 }
 
 // content lines are folded at 75 octets; a continuation starts with one space
-function icsFold(line) {
+export function icsFold(line) {
   const enc = new TextEncoder()
   const out = []
   let cur = '', bytes = 0
