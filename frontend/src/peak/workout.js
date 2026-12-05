@@ -1,0 +1,561 @@
+/* The guided workout: Peak's program walked through set by set, and the one-way bridge from a
+   finished (or imported) workout to the lift log the rest of the engine reads.
+
+   Shapes (state.gym, PLAN 4.4)
+     set       {w, r, done}                     weight in kg (added kg for bodyweight lifts), reps
+               {sec, done}                      a timed hold, seconds
+     entry     {id, kind, sets, target,         id: library exercise id, or null
+                slot?, ex?,                     Peak slot + lift name: this entry feeds state.lifts
+                label?, timed?, note?}          kind: 'main' | 'acc' | 'pick' | 'extra'
+     active    {id, d, k, start, name, session, mode, cur, entries}
+     finished  {id, d, start, end, name, session, entries}   only entries with a done set are kept
+
+   No React and no DOM here, and no exercise dataset: the importer loads this module in the first chunk. */
+import {
+  state, ui, save, L, setL,
+  SLOTS, key, addDays, fromKey, liftHist, liftTxt,
+} from './core.js'
+import { PROG, sessionFor, sessionTargets, exTarget, tgtTxt, tgtListModel } from './gym.js'
+import { capacity, MODES } from './cap.js'
+import { runKey } from './run.js'
+import { exIdOf, accIds, nameOfEx, slotOfName } from './gymmap.js'
+
+export const REST_DEFAULT = 90
+const REST_MIN = 15, REST_MAX = 600
+
+// lifts logged as reps, with kg meaning weight added on top of body weight
+const BODYWEIGHT = /Pull-up|Push-up/
+// First-session estimate (× body weight) for a slot option the program does not prescribe.
+// Dumbbell lifts are per hand: half the barbell estimate. Lat pulldown is the engine's own
+// "about 40% of body weight". Anything not listed starts from its slot's program lift.
+const SWAP_BW = {
+  'Push-up': 0, 'Pull-up': 0, 'Lat pulldown': .4,
+  'Dumbbell press': .2, 'Dumbbell shoulder press': .125, 'Goblet squat': .25,
+}
+const ACC_NOTE = {Plank: 'The demo shows a plate on the back. Hold the same position without it.'}
+// exercises that are held for time, not counted in reps (for ones added from the library by name)
+const HOLD = /\b(plank|hold|hang|l-sit|wall sit)\b/i
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+const int = v => Math.max(0, Math.round(+v || 0))
+const kgOf = v => Math.max(0, Math.round((+v || 0) * 100) / 100)
+// A set counts unless it is explicitly not done: imported sets may leave `done` out.
+const isDone = s => !!s && s.done !== false
+const doneSets = e => (e.sets || []).filter(isDone)
+
+/* ---------- state access ---------- */
+
+function G() {
+  const g = state.gym && typeof state.gym === 'object' ? state.gym : (state.gym = {})
+  if (!Array.isArray(g.workouts)) g.workouts = []
+  return g
+}
+const workouts = () => (state.gym && Array.isArray(state.gym.workouts) ? state.gym.workouts : [])
+
+/** The workout in progress, or null. */
+export function activeWorkout() { return (state.gym && state.gym.active) || null }
+
+/** Seconds of rest the timer starts with after a set. */
+export function restSec() {
+  const v = +(state.gym || {}).restSec
+  return v >= REST_MIN && v <= REST_MAX ? v : REST_DEFAULT
+}
+export function setRestSec(sec) {
+  G().restSec = Math.min(REST_MAX, Math.max(REST_MIN, Math.round(+sec || 0)))
+  save()
+  return state.gym.restSec
+}
+
+/** True for an exercise name that is held for time ("front plank", "dead hang"). */
+export function isHold(name) { return HOLD.test(String(name || '')) }
+
+/* ---------- prescriptions ---------- */
+
+/** "2 × 12–15" | "3 × 30–45 s" | "2 × 8–12 each leg" → {sets, lo, hi, timed, each}, or null. */
+export function parseRx(sr) {
+  const m = /^\s*(\d+)\s*[×x]\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*(.*)$/i.exec(String(sr || ''))
+  if (!m) return null
+  const tail = m[4].trim(), timed = /^(s|sec|secs|seconds)\b/i.test(tail)
+  const lo = +m[2], hi = Math.max(lo, +(m[3] || m[2]))
+  return {sets: Math.max(1, +m[1]), lo, hi, timed, each: timed ? tail.replace(/^\S+\s*/, '') : tail}
+}
+
+function rxTxt(rx) {
+  return `${rx.sets} × ${rx.lo}${rx.hi > rx.lo ? '–' + rx.hi : ''}${rx.timed ? ' s' : ''}${rx.each ? ' ' + rx.each : ''}`
+}
+
+/** The program parameters ({id, ex, sets, lo, hi, inc, bw}) for lift `ex` in `slot`: the program's own
+    row when it prescribes that lift, else the session's lift for the slot with the name swapped in. */
+export function liftSpec(slot, ex, session) {
+  const all = [...PROG.A.main, ...PROG.B.main]
+  const exact = all.find(m => m.ex === ex && m.id === slot)
+  if (exact) return exact
+  const base = (PROG[session] && PROG[session].main.find(m => m.id === slot)) || all.find(m => m.id === slot)
+  if (!base) return null
+  const bw = Object.hasOwn(SWAP_BW, ex) ? SWAP_BW[ex] : base.bw || (all.find(m => m.id === slot && m.bw) || {bw: .3}).bw
+  return Object.assign({}, base, {ex, bw})
+}
+
+// the last logged row of this exact lift before day k
+function lastRow(slot, ex, k) {
+  const h = liftHist(slot).filter(r => r.k < k && (r.ex || '') === ex)
+  return h[h.length - 1] || null
+}
+
+/* Why the target is what it is, in the program's own words.
+   kind: start (no history) | deload (10% lighter) | up (more weight) | rep (one more rep) | same */
+function whyOf(t, m, last) {
+  if (t.adj) return {kind: 'deload', text: t.adj}
+  if (t.start) return {kind: 'start', text: t.note || ''}
+  if (t.up) return {kind: 'up', text: t.note || `Every set at the top of the range last time, so ${m.inc} kg more and back to ${m.lo} reps.`}
+  if (last && +last.reps + 1 === t.reps) return {kind: 'rep', text: 'Same weight, one more rep.'}
+  return {kind: 'same', text: `Same weight. First get to ${m.lo} reps on every set.`}
+}
+
+// an engine target (exTarget / sessionTargets row) → the target an entry carries
+function mainTarget(t, m, k, cap) {
+  const last = lastRow(m.id, m.ex, k)
+  return {
+    sets: t.sets, reps: t.reps, kg: t.kg || 0, lo: t.lo, hi: t.hi,
+    start: !!t.start, up: !!t.up, adj: t.adj || '', note: t.note || '',
+    txt: tgtTxt(t), range: `${t.lo}–${t.hi} reps`, bw: BODYWEIGHT.test(m.ex),
+    why: whyOf(t, m, last), cap: cap || '',
+    last: last ? {k: last.k, kg: +last.kg || 0, reps: +last.reps, sets: +last.sets || 0, txt: liftTxt(last)} : null,
+  }
+}
+
+const repSets = (n, w, r) => Array.from({length: n}, () => ({w: kgOf(w), r: int(r), done: false}))
+const holdSets = (n, sec) => Array.from({length: n}, () => ({sec: int(sec), done: false}))
+
+function mainEntry(t, m, k, cap) {
+  return {
+    id: exIdOf(m.ex), kind: 'main', slot: m.id, ex: m.ex,
+    target: mainTarget(t, m, k, cap),
+    sets: repSets(t.sets, t.kg || 0, t.reps),
+  }
+}
+
+/* What was done the last time exercise `id` shows up in a finished workout:
+   {w: working weight, r: lowest reps at it, sec: longest hold}, or null. */
+export function lastDone(id) {
+  if (!id) return null
+  const ws = workouts()
+  for (let i = ws.length - 1; i >= 0; i--) {
+    for (const e of ws[i].entries || []) {
+      if (e.id !== id) continue
+      const done = doneSets(e)
+      if (!done.length) continue
+      const w = Math.max(0, ...done.map(s => +s.w || 0))
+      const atW = done.filter(s => (+s.w || 0) === w && +s.r > 0).map(s => +s.r)
+      return {d: ws[i].d, w, r: atW.length ? Math.min(...atW) : 0, sec: Math.max(0, ...done.map(s => +s.sec || 0))}
+    }
+  }
+  return null
+}
+
+// an exercise outside the program's main lifts: an accessory, a pick or one added mid-session
+function plainEntry(id, kind, rx, k, taken, more) {
+  const ex = nameOfEx(id), slot = ex ? slotOfName(ex) : null
+  const last = lastDone(id), clamp = v => Math.min(rx.hi, Math.max(rx.lo, v))
+  const e = Object.assign({id, kind}, more)
+  if (rx.timed) {
+    e.timed = true
+    e.target = {sets: rx.sets, lo: rx.lo, hi: rx.hi, sec: rx.lo, txt: rxTxt(rx)}
+    e.sets = holdSets(rx.sets, last && last.sec ? clamp(last.sec) : rx.lo)
+    return e
+  }
+  let w = last ? last.w : 0
+  // a Peak lift done outside its session still lands in the lift log, under its slot
+  if (slot && !(taken && taken[slot])) {
+    e.slot = slot
+    e.ex = ex
+    if (taken) taken[slot] = 1
+    const row = lastRow(slot, ex, k)
+    if (!last && row) w = +row.kg || 0
+  }
+  e.target = {sets: rx.sets, lo: rx.lo, hi: rx.hi, reps: rx.lo, txt: rxTxt(rx), bw: !!ex && BODYWEIGHT.test(ex)}
+  e.sets = repSets(rx.sets, w, last && last.r ? clamp(last.r) : rx.lo)
+  return e
+}
+
+// state.gym.picks rows are {id, sets, reps}; reps may be a number, "8–12" or "30 s"
+function pickRx(p) {
+  return parseRx(`${int(p.sets) || 3} × ${typeof p.reps === 'number' ? int(p.reps) || 10 : p.reps || 10}`) || parseRx('3 × 10')
+}
+
+/* ---------- the session ---------- */
+
+function capNote(k) {
+  const c = capacity(k)
+  if (c.mode !== 'recover' && c.mode !== 'push') return null
+  const because = c.why.slice(0, 2).join(', ')
+  return c.mode === 'recover'
+    ? {mode: c.mode, c: MODES.recover.c, title: MODES.recover.t,
+      text: 'Easy session: same weights, one set fewer on each lift, nothing to failure.',
+      why: `Recover day${because ? ` (${because})` : ''}. Training still helps; grinding does not.`}
+    : {mode: c.mode, c: MODES.push.c, title: MODES.push.t,
+      text: 'The first lift aims one rep higher today.',
+      why: `Push day (${because || 'well rested'}). Use it on the lift that matters most.`}
+}
+
+/** Day k's session as workout entries: the main lifts with their targets, the accessories, the user's picks. */
+export function buildSession(k = runKey()) {
+  const session = sessionFor(k), S = PROG[session], mode = capacity(k).mode
+  const targets = sessionTargets(k), taken = {}, seen = new Set()
+  const entries = S.main.map((m, i) => {
+    const t = targets[i], base = exTarget(m, k, mode)
+    const cap = t.reps > base.reps ? 'Push day: one rep higher on this lift.'
+      : mode === 'recover' && t.sets < m.sets ? 'Recover day: one set fewer.' : ''
+    taken[m.id] = 1
+    return mainEntry(t, m, k, cap)
+  })
+  entries.forEach(e => { if (e.id) seen.add(e.id) })
+  for (const [name, sr] of S.acc) {
+    const rx = parseRx(sr), ids = accIds(name)
+    if (!rx) continue
+    const more = Object.assign({acc: name}, ids.length === 1 ? {label: name} : null, ACC_NOTE[name] ? {note: ACC_NOTE[name]} : null)
+    if (!ids.length) entries.push(plainEntry(null, 'acc', rx, k, taken, Object.assign(more, {label: name, name})))
+    for (const id of ids) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      entries.push(plainEntry(id, 'acc', rx, k, taken, more))
+    }
+  }
+  const picks = ((state.gym || {}).picks || {})[session]
+  for (const p of Array.isArray(picks) ? picks : []) {
+    if (!p || !p.id || seen.has(p.id)) continue
+    seen.add(p.id)
+    entries.push(plainEntry(p.id, 'pick', pickRx(p), k, taken))
+  }
+  return {k, session, name: S.t, sub: S.sub, mode, entries}
+}
+
+/** Rough length of a session in minutes, to the nearest 5: warm-up, sets with rest, changeovers. */
+export function estMinutes(entries, rest = restSec()) {
+  let min = 8
+  for (const e of entries || []) {
+    min += 2
+    for (const s of e.sets || []) min += ((e.timed ? +s.sec || 30 : 45) + rest) / 60
+  }
+  return Math.max(5, Math.round(min / 5) * 5)
+}
+
+/** Sets and exercises ticked off in a workout (the active one by default). */
+export function workoutProgress(w = activeWorkout()) {
+  const entries = (w && w.entries) || []
+  const sets = entries.reduce((n, e) => n + (e.sets || []).length, 0)
+  const done = entries.reduce((n, e) => n + (e.sets || []).filter(s => s.done).length, 0)
+  const entriesDone = entries.filter(e => (e.sets || []).length && e.sets.every(s => s.done)).length
+  return {sets, done, left: sets - done, entries: entries.length, entriesDone, all: entries.length > 0 && entriesDone === entries.length}
+}
+
+const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/* What the Workout page shows before a workout starts: today's session (or, once today is logged,
+   the next one), whether today is a rest day, and how the day's capacity changes the targets. */
+export function workoutStartModel(now) {
+  const k = runKey(now), dow = fromKey(k).getDay()
+  const logged = !!state.lifts[k]
+  const td = (state.char && state.char.trainDays) || []
+  const rest = !logged && !(td.includes(dow) || !!(state.moved || {})[k])
+  const pk = logged ? key(addDays(fromKey(k), 1)) : k
+  const s = buildSession(pk)
+  let nextDay = ''
+  for (let i = 1; i <= 7 && !nextDay; i++) if (td.includes((dow + i) % 7)) nextDay = DN[(dow + i) % 7]
+  const minutes = estMinutes(s.entries)
+  return {
+    k, logged, rest,
+    restLine: nextDay ? `Rest day. Next: ${nextDay}` : 'Pick your training days',
+    today: logged ? SLOTS.filter(([id]) => state.lifts[k][id]).map(([id, label]) => {
+      const r = state.lifts[k][id]
+      return {slot: id, ex: r.ex || label, txt: liftTxt(r)}
+    }) : [],
+    todaySession: sessionFor(k), todayName: PROG[sessionFor(k)].t,
+    session: s.session, name: s.name, sub: s.sub, entries: s.entries,
+    minutes, about: `about ${minutes} minutes`,
+    sets: s.entries.reduce((n, e) => n + e.sets.length, 0),
+    cap: logged ? null : capNote(k),
+    warm: tgtListModel(pk).warm,
+    restSec: restSec(),
+  }
+}
+
+/* ---------- lifecycle ---------- */
+
+/** Start day k's session. A workout already in progress is returned as it is. */
+export function beginWorkout(k = runKey()) {
+  const g = G()
+  if (g.active) return g.active
+  const s = buildSession(k)
+  g.active = {id: uid(), d: k, k, start: Date.now(), name: s.name, session: s.session, mode: s.mode, cur: 0, entries: s.entries}
+  save()
+  return g.active
+}
+
+const entryAt = ei => { const A = activeWorkout(); return (A && A.entries[ei]) || null }
+const setAt = (ei, si) => { const e = entryAt(ei); return (e && e.sets[si]) || null }
+
+/** Change a set's weight, reps or seconds: patch = {w?, r?, sec?}. */
+export function updateSet(ei, si, patch = {}) {
+  const s = setAt(ei, si)
+  if (!s) return null
+  if (patch.w !== undefined) s.w = kgOf(patch.w)
+  if (patch.r !== undefined) s.r = int(patch.r)
+  if (patch.sec !== undefined) s.sec = int(patch.sec)
+  save()
+  return s
+}
+
+// what ticking a set means for the flow: rest, move on, or finish
+function after(ei, s) {
+  const e = entryAt(ei)
+  return {done: !!s.done, entryDone: e.sets.every(x => x.done), allDone: workoutProgress().all}
+}
+
+/** Tick or untick a set. → {done, entryDone, allDone}, or null when there is no such set. */
+export function toggleSet(ei, si, on) {
+  const s = setAt(ei, si)
+  if (!s) return null
+  s.done = on === undefined ? !s.done : !!on
+  save()
+  return after(ei, s)
+}
+
+/** A timed set that was held for `sec` seconds: logs the time and ticks the set. */
+export function logHold(ei, si, sec) {
+  const s = setAt(ei, si)
+  if (!s) return null
+  s.sec = Math.max(1, int(sec))
+  s.done = true
+  save()
+  return after(ei, s)
+}
+
+/** One more set, copied from the last one. */
+export function addSet(ei) {
+  const e = entryAt(ei)
+  if (!e) return null
+  const l = e.sets[e.sets.length - 1], t = e.target || {}
+  e.sets.push(e.timed
+    ? {sec: l ? l.sec : t.sec || 30, done: false}
+    : {w: l ? l.w : t.kg || 0, r: l ? l.r : t.reps || 0, done: false})
+  save()
+  return e
+}
+
+/** Drop set `si` (the last one when left out). An entry keeps at least one set. */
+export function removeSet(ei, si) {
+  const e = entryAt(ei)
+  if (!e || e.sets.length <= 1) return null
+  e.sets.splice(si === undefined ? e.sets.length - 1 : si, 1)
+  save()
+  return e
+}
+
+/** Show exercise `i`. */
+export function setCur(i) {
+  const A = activeWorkout()
+  if (!A) return null
+  A.cur = Math.min(Math.max(0, int(i)), Math.max(0, A.entries.length - 1))
+  save()
+  return A.cur
+}
+
+// slots that already have an entry feeding the lift log
+function takenSlots(A, skip) {
+  const t = {}
+  A.entries.forEach((e, i) => { if (i !== skip && e.slot) t[e.slot] = 1 })
+  return t
+}
+
+/** Add a library exercise to the workout and show it. opts = {sets, reps, sec, timed}. */
+export function addExercise(id, opts = {}) {
+  const A = activeWorkout()
+  if (!A || !id) return null
+  const at = A.entries.findIndex(e => e.id === id)
+  if (at >= 0) {   // already in the session: go there instead of adding it twice
+    A.cur = at
+    save()
+    return A.entries[at]
+  }
+  const timed = !!opts.timed
+  const n = timed ? int(opts.sec) || 30 : int(opts.reps) || 10
+  const rx = {sets: int(opts.sets) || 3, lo: n, hi: n, timed, each: ''}
+  const e = plainEntry(id, 'extra', rx, A.k || A.d, takenSlots(A))
+  A.entries.push(e)
+  A.cur = A.entries.length - 1
+  save()
+  return e
+}
+
+export function removeEntry(ei) {
+  const A = activeWorkout()
+  if (!A || !A.entries[ei]) return null
+  A.entries.splice(ei, 1)
+  if (A.cur > ei || A.cur >= A.entries.length) A.cur = Math.max(0, A.cur - 1)
+  save()
+  return A
+}
+
+/** The lifts entry `ei` can be swapped for: the options of its slot, with the target each would get. */
+export function swapOptions(ei) {
+  const A = activeWorkout(), e = entryAt(ei)
+  if (!e || !e.slot) return []
+  const slot = SLOTS.find(s => s[0] === e.slot)
+  return (slot ? slot[2] : []).map(name => {
+    const m = liftSpec(e.slot, name, A.session), t = exTarget(m, A.k || A.d, A.mode)
+    return {name, id: exIdOf(name), on: name === e.ex, txt: tgtTxt(t), start: !!t.start}
+  })
+}
+
+/** Swap a slot's lift for another option of the same slot. Its sets start over from the new target. */
+export function swapExercise(ei, name) {
+  const A = activeWorkout(), e = entryAt(ei)
+  if (!e || !e.slot || slotOfName(name) !== e.slot) return null
+  if (name === e.ex) return e
+  const m = liftSpec(e.slot, name, A.session), k = A.k || A.d
+  const t = exTarget(m, k, A.mode)
+  const fresh = mainEntry(t, m, k, t.sets < m.sets ? 'Recover day: one set fewer.' : '')
+  fresh.kind = e.kind
+  A.entries[ei] = fresh
+  save()
+  return fresh
+}
+
+export function discardWorkout() {
+  const g = G()
+  if (!g.active) return false
+  g.active = null
+  save()
+  return true
+}
+
+/* ---------- the bridge to the lift log ---------- */
+
+// the Peak lift an entry stands for, or null
+function liftNameOf(e) {
+  if (e.ex && slotOfName(e.ex)) return e.ex
+  return nameOfEx(e.id) || (e.name && slotOfName(e.name) ? e.name : null)
+}
+
+/* The lift-log rows a workout stands for, one per slot (the first entry of a slot wins):
+   kg = the working weight (heaviest done set), reps = the lowest reps reached at that weight,
+   sets = done sets. Pure: reads the workout only. */
+export function liftRows(workout) {
+  const out = [], seen = {}
+  for (const e of (workout && workout.entries) || []) {
+    if (e.timed) continue
+    const ex = liftNameOf(e), slot = ex && slotOfName(ex)
+    if (!slot || seen[slot]) continue
+    const done = doneSets(e).filter(s => +s.r > 0)
+    if (!done.length) continue
+    const kg = Math.max(0, ...done.map(s => kgOf(s.w)))
+    const reps = Math.min(...done.filter(s => kgOf(s.w) === kg).map(s => int(s.r)))
+    seen[slot] = 1
+    // a session done at a 10%-lighter target is a deload: the stall check skips it, as on Today
+    const dl = e.target && e.target.adj && /lighter/.test(e.target.adj)
+    out.push(Object.assign({slot, ex, kg, reps, sets: done.length}, dl ? {dl: 1} : null))
+  }
+  return out
+}
+
+/* Write a workout into the lift log: state.lifts[day][slot] = {ex, kg, reps, sets}, the slot's
+   remembered exercise (state.ex) and the day's training answer, as the lift form does. Mutates
+   state; does not save and does not toast. With overwrite: false a slot that already has a row
+   for that day is left alone and an existing training answer is kept. Returns the rows written,
+   [{d, slot, ex, kg, reps, sets}]. */
+export function workoutToLifts(workout, {overwrite = false} = {}) {
+  const day = workout && workout.d
+  if (!day) return []
+  const rows = liftRows(workout), written = []
+  const D = (state.done || {})[day], auto = !!(D && D.trainAuto)
+  // "Done, as planned" on Today filled the day with its targets; a real session replaces all of it
+  let cur = overwrite && auto && rows.length ? null : state.lifts[day]
+  for (const r of rows) {
+    if (!overwrite && cur && cur[r.slot]) continue
+    cur = cur || {}
+    const row = Object.assign({ex: r.ex, kg: r.kg, reps: r.reps, sets: r.sets}, r.dl ? {dl: 1} : null)
+    cur[r.slot] = row
+    // the slot remembers its exercise, unless a later day already says otherwise (old imports)
+    if (!Object.keys(state.lifts).some(d => d > day && state.lifts[d] && state.lifts[d][r.slot])) state.ex[r.slot] = r.ex
+    written.push(Object.assign({d: day, slot: r.slot}, row))
+  }
+  if (written.length) {
+    state.lifts[day] = cur
+    if (auto && overwrite) delete D.trainAuto
+    ui.liftEdit = false
+  }
+  const trained = ((workout && workout.entries) || []).some(e => doneSets(e).length)
+  if (trained && (overwrite || L(day).train === undefined)) setL(day, 'train', 'lift')
+  return written
+}
+
+// Peak's next target for each row, read from the lift log as it stands (the rows must be in it)
+function nextTargets(workout, rows) {
+  const nk = key(addDays(fromKey(workout.d), 1))
+  return rows.map(r => {
+    const m = liftSpec(r.slot, r.ex, workout.session), t = exTarget(m, nk, null)
+    return {
+      slot: r.slot, ex: r.ex, id: exIdOf(r.ex), logged: liftTxt(r),
+      target: t, txt: tgtTxt(t), why: whyOf(t, m, r),
+    }
+  })
+}
+
+// the finished form of a workout in progress
+function finished(A, end) {
+  const entries = A.entries.filter(e => e.sets.some(s => s.done)).map(e => {
+    const o = {id: e.id, kind: e.kind}
+    for (const f of ['slot', 'ex', 'label', 'name', 'timed']) if (e[f]) o[f] = e[f]
+    if (e.target) {
+      const t = e.target
+      o.target = Object.assign({sets: t.sets, lo: t.lo, hi: t.hi}, t.sec ? {sec: t.sec} : {reps: t.reps}, t.kg ? {kg: t.kg} : null, t.adj ? {adj: t.adj} : null)
+    }
+    o.sets = e.sets.map(s => Object.assign({}, s))
+    return o
+  })
+  return {id: A.id, d: A.d, start: A.start, end, name: A.name, session: A.session, entries}
+}
+
+function summary(w, lifts, next) {
+  const p = workoutProgress(w)
+  return {workout: w, lifts, next, stats: {sets: p.done, exercises: w.entries.length, ms: Math.max(0, w.end - w.start)}}
+}
+
+/* What finishing now would save, without saving it: the same {workout, lifts, next, stats} that
+   finishWorkout() returns, plus what is still open. null when there is no workout. */
+export function finishPreview(now = Date.now()) {
+  const A = activeWorkout()
+  if (!A) return null
+  const w = finished(A, now), rows = liftRows(w), p = workoutProgress(A)
+  // next targets come from the lift log, so the rows go in for the length of this call
+  const had = Object.hasOwn(state.lifts, w.d), old = state.lifts[w.d]
+  let next = []
+  try {
+    state.lifts[w.d] = Object.assign({}, old, Object.fromEntries(rows.map(r => [r.slot, r])))
+    next = nextTargets(w, rows)
+  } finally {
+    if (had) state.lifts[w.d] = old
+    else delete state.lifts[w.d]
+  }
+  return Object.assign(summary(w, rows.map(r => Object.assign({d: w.d}, r)), next), {left: p.left, empty: !p.done, all: p.all})
+}
+
+/* Finish the workout in progress: file it under state.gym.workouts, write the lift log, save.
+   → {workout, lifts, next, stats}; next = Peak's next target for every lift just logged.
+   A workout with no set ticked is dropped ({workout: null, lifts: [], next: []}). */
+export function finishWorkout() {
+  const g = G(), A = g.active
+  if (!A) return null
+  const w = finished(A, Date.now())
+  g.active = null
+  if (!w.entries.length) {
+    save()
+    return {workout: null, lifts: [], next: [], stats: {sets: 0, exercises: 0, ms: 0}}
+  }
+  g.workouts.push(w)
+  const lifts = workoutToLifts(w, {overwrite: true})
+  const next = nextTargets(w, lifts)
+  save()
+  return summary(w, lifts, next)
+}
