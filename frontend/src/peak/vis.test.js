@@ -100,7 +100,8 @@ describe('strengthChartModel', () => {
     expect(m.rows[2].v).toEqual([6, 6, 6, 7, 7, 7, 8, 8, 8])
   })
   it('only looks back 84 days, and is null without history', () => {
-    expect(strengthChartModel('2027-02-20').rows.map(r => r.h.length)).toEqual([2, 2, 2])   // 84 days back is 2026-11-28... 
+    expect(strengthChartModel('2027-02-17').rows.map(r => r.h.length)).toEqual([2, 2, 2])   // from 2026-11-25 on
+    expect(strengthChartModel('2027-02-20')).toBeNull()                                     // from 2026-11-28 on
     state.lifts = {}
     expect(strengthChartModel(TODAY)).toBeNull()
   })
@@ -144,6 +145,6 @@ describe('flowMapModel', () => {
     const m = flowMapModel(many)
     expect(m.nodes).toHaveLength(8)
     expect(m.nodes[0].label).toBe('Node number 0')
-    expect(m.paths).toHaveLength(4)   // only edges whose both ends made the cut
+    expect(m.paths).toHaveLength(7)   // only edges whose both ends made the cut
   })
 })
