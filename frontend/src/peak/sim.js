@@ -160,8 +160,11 @@ export function simRun(sel, T) {
 
 /* The projection chart for one metric of a simRun() result R over T days.
    → {W, H, P, n, T, metric, base, pts (days), lo, hi, mid (values), y0, y1,
-      band, line (svg point strings), baseY, x1, x2, endY, value, valueY, label,
-      rows: [{t, lo, hi, mid}]}   value = the text at the end of the line, e.g. "Strength +12%" */
+      band, line (svg point strings), baseY, x1, x2, endY, value, valueY, label, baseTxt,
+      rows: [{t, lo, hi, mid, x, yLo, yHi, yMid, day, loTxt, hiTxt, midTxt}],
+      table: every fourth row (7 of them), for the text alternative}
+   value = the text at the end of the line, e.g. "Strength +12%"; x / y… are svg coordinates;
+   day is "Now" or "Day 15"; …Txt are the values as the chart writes them ("+12%", "71.4 kg", "7 h 40", "3.6") */
 export function simChartModel(R, metric, T) {
   const W = 320, H = 150, P = 28, n = 24, B = R.B
   const base = { strength: 100, kg: B.kg, sleep: B.sleep, energy: B.energy, mood: B.mood }[metric]
@@ -177,6 +180,13 @@ export function simChartModel(R, metric, T) {
   const xy = (v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`
   const fmt = v => metric === 'strength' ? Math.round(v - 100) + '%' : metric === 'kg' ? v.toFixed(1) : metric === 'sleep' ? hm(v) : v.toFixed(1)
   const name = { strength: 'Strength ', kg: '', sleep: 'Sleep ', energy: 'Energy ', mood: 'Mood ' }[metric]
+  const txt = v => `${metric === 'strength' ? '+' : ''}${fmt(v)}${metric === 'kg' ? ' kg' : ''}`
+  const rows = pts.map((t, i) => ({
+    t, lo: lo[i], hi: hi[i], mid: mid[i],
+    x: +X(i).toFixed(1), yLo: +Y(lo[i]).toFixed(1), yHi: +Y(hi[i]).toFixed(1), yMid: +Y(mid[i]).toFixed(1),
+    day: i ? `Day ${Math.round(t)}` : 'Now',
+    loTxt: txt(lo[i]), hiTxt: txt(hi[i]), midTxt: txt(mid[i])
+  }))
   return {
     W, H, P, n, T, metric, base, pts, lo, hi, mid, y0, y1,
     band: hi.map(xy).concat(lo.map(xy).reverse()).join(' '),
@@ -184,10 +194,12 @@ export function simChartModel(R, metric, T) {
     baseY: +Y(base).toFixed(1),
     x1: P, x2: W - 8,
     endY: +Y(mid[n]).toFixed(1),
-    value: `${name}${metric === 'strength' ? '+' : ''}${fmt(mid[n])}${metric === 'kg' ? ' kg' : ''}`,
+    value: `${name}${txt(mid[n])}`,
     valueY: +(Y(mid[n]) - 8).toFixed(1),
     label: `Projected ${metric} over ${T} days`,
-    rows: pts.map((t, i) => ({ t, lo: lo[i], hi: hi[i], mid: mid[i] }))
+    baseTxt: txt(base),
+    rows,
+    table: rows.filter((_, i) => i % 4 === 0)
   }
 }
 
