@@ -360,7 +360,6 @@ function spark(e) { const ws = []; for (let i = 83; i >= 0; i--) { const v = +st
     h += `<svg class="spark" viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="Weight over ${ws.length} weigh-ins, ${ws[0][1]} to ${ws[ws.length - 1][1]} kg"><polyline points="${ws.map(w => pt(w).join(",")).join(" ")}"/></svg>`; }
   else h += `<p class="note">Weigh in from the check-in on Today. After two weeks this shows your weekly gain against the target.</p>`;
   return h + `</div></section>`; }
-const helpRow = r => `<div class="help"><div><span class="nm">${esc(r[0])}</span><a class="ph" href="tel:${r[1].replace(/\s/g, "")}">${r[1]}</a></div><div class="small muted">${esc(r[2])}</div><div class="hb2"><a class="btn ghost sm" href="tel:${r[1].replace(/\s/g, "")}" aria-label="Call ${esc(r[0])}">Call</a><button class="icb" data-act="copy" data-v="${r[1]}" aria-label="Copy ${esc(r[0])} number" title="Copy number"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div></div>`;
 function goalBar(m, st) { return `<span class="bar ${st.c}"><i style="width:${m ? Math.round(m.p * 100) : 0}%"></i></span>`; }
 
 /* ---------- today ---------- */

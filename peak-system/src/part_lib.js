@@ -15,21 +15,4 @@ function vProtocol() {
   return h;
 }
 
-function vVerdicts() {
-  const base = matchV();
-  const rows = base.filter(r => !ui.fv || r[1] === ui.fv);
-  const cnt = v => base.filter(r => r[1] === v).length;
-  let h = `${knowNav("verdicts")}<div class="head"><h1>Claims</h1></div>
-   <div class="qbar"><label class="skip" for="q">Search claims</label><input class="inp" id="q" type="search" placeholder="Search creatine, cold plunge, mewing\u2026" value="${esc(ui.q)}" autocomplete="off" style="background:var(--surface)"></div><div class="tools">
-   <div class="fwrap" role="group" aria-label="Filter by verdict"><button class="f" data-act="fv" data-v="" aria-pressed="${!ui.fv}">All <span class="num">${base.length}</span></button>${["w", "l", "s", "a"].map(v => `<button class="f" data-act="fv" data-v="${v}" aria-pressed="${ui.fv === v}">${VLABEL[v]} <span class="num">${cnt(v)}</span></button>`).join("")}</div>
-   <label class="skip" for="topic">Topic</label><select class="inp topic" id="topic" data-topic="1"><option value="-1"${ui.fc < 0 ? " selected" : ""}>Every topic</option>${CATS.map((c, i) => `<option value="${i}"${ui.fc === i ? " selected" : ""}>${c}</option>`).join("")}</select></div>
-   <div id="vlist">${vList(rows)}</div>`;
-  return h;
-}
-function vList(all) {
-  const cap = !ui.all && !ui.q.trim() && all.length > 24, rows = cap ? all.slice(0, 24) : all;
-  if (!rows.length) return `<div class="card empty">Nothing matches. Try a shorter search, or <button class="link" data-act="clear" style="min-height:0">clear the filters</button>.</div>`;
-  return `<div class="card list">` + rows.map(r => `<div class="v" tabindex="0" role="button" aria-expanded="false"><div class="n"><span>${esc(r[0])}</span>${r[5] ? `<span class="tag" title="Not from your guide; checked separately">Added</span>` : ""}</div><span class="pill ${r[1]}">${VLABEL[r[1]]}</span><p>${esc(r[3])}</p>
-    <div class="meta">${r[6] ? `<a href="${esc(r[6])}" target="_blank" rel="noopener">Source</a>` : ""}</div></div>`).join("") + `</div>` + (cap ? `<div><button class="btn ghost" data-act="all">Show all ${all.length}</button></div>` : "");
-}
 

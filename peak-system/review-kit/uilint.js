@@ -1,8 +1,8 @@
 // Strict UI lint. node uilint.js [--json]. Budgets per screen at 390x844.
 const kit = require('./kit.js');
-const VIEWS = ['today', 'week', 'character', 'areas', 'sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks', 'verdicts', 'protocol', 'care'];
+const VIEWS = ['today', 'week', 'character', 'areas', 'sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks', 'verdicts', 'protocol'];
 const BUDGET = {density: 50, pageWords: 200, pageWordsRef: 400, inputs: 2, small: 0, tap: 0, contrast: 0, longLines: 0, overflow: 0};
-const REF = ['verdicts', 'protocol', 'care'];
+const REF = ['verdicts', 'protocol'];
 async function measure(page) {
   return page.evaluate(() => {
     const vis = el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]') && !el.closest('details:not([open]) > :not(summary)'); };

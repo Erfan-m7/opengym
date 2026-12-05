@@ -1598,36 +1598,6 @@ const LINES = [
  ["Sunscreen","SPF 50","when UV is 3 or above"]
 ];
 
-const ONCE = [
- ["bp","Blood pressure check","Recommended from age 18."],
- ["hpv","Immunisation record review","Includes the free HPV vaccine before you turn 26, and two measles doses."],
- ["sti","STI test","If you are sexually active, then yearly."],
- ["vitd","Ask about a vitamin D test","If you work indoors, cover up, have darker skin, or it is winter in the south."],
- ["fam","Tell the GP about family heart disease","A close relative with early heart disease (a man under 55 or a woman under 65) is the one reason to test cholesterol at your age."]
-];
-const SYMPTOMS = [
- ["Low mood, anxiety or loss of interest for 2 weeks or more","A mental health treatment plan gives Medicare rebates for up to 10 sessions a year. If you have thoughts of suicide, call Lifeline 13 11 14 or 000 now."],
- ["Tiredness lasting over 2 weeks","Often a wait of a few weeks first, then blood tests. Depression is the most common finding."],
- ["Loud snoring, gasping in sleep, unrefreshing sleep","Referral for a sleep study."],
- ["Trouble sleeping 3 nights a week for 3 months","Cognitive behavioural therapy for insomnia, which works better than pills."],
- ["Cannot fall asleep before the early hours","Delayed sleep phase: timed morning light and, on prescription, melatonin."],
- ["Low libido with fatigue, low mood or loss of body hair","Two fasted morning blood tests on separate days."],
- ["A hard lump, swelling or dull ache in a testicle","See a GP promptly: examination and ultrasound."],
- ["Weight will not rise despite eating more, or falls without trying","Blood tests for thyroid, coeliac or other gut disease."],
- ["Blood in stools, or ongoing gut symptoms","See a GP promptly. Get tested for coeliac disease before cutting out gluten."],
- ["Acne that is severe, scarring or not improving after 3 months","Prescription treatment or a dermatologist referral."],
- ["A mole that is new, changing or unlike your others","Skin examination."]
-];
-const HELPLINES = [
- ["Lifeline","13 11 14","24 h \u00b7 crisis"],
- ["headspace","1800 650 890","3\u201310 pm \u00b7 ages 12\u201325"],
- ["Beyond Blue","1300 22 4636","24 h \u00b7 anxiety, depression"],
- ["MensLine Australia","1300 78 99 78","24 h \u00b7 men\u2019s counselling"],
- ["Butterfly","1800 33 4673","8 am\u2013midnight \u00b7 body image"],
- ["Quitline","13 7848","Smoking, vaping"],
- ["Gambling Help","1800 858 858","Gambling"],
- ["Alcohol and Drug Hotline","1800 250 015","24 h \u00b7 alcohol, drugs"]
-];
 
 (() => {
 "use strict";
@@ -1992,7 +1962,6 @@ function spark(e) { const ws = []; for (let i = 83; i >= 0; i--) { const v = +st
     h += `<svg class="spark" viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="Weight over ${ws.length} weigh-ins, ${ws[0][1]} to ${ws[ws.length - 1][1]} kg"><polyline points="${ws.map(w => pt(w).join(",")).join(" ")}"/></svg>`; }
   else h += `<p class="note">Weigh in from the check-in on Today. After two weeks this shows your weekly gain against the target.</p>`;
   return h + `</div></section>`; }
-const helpRow = r => `<div class="help"><div><span class="nm">${esc(r[0])}</span><a class="ph" href="tel:${r[1].replace(/\s/g, "")}">${r[1]}</a></div><div class="small muted">${esc(r[2])}</div><div class="hb2"><a class="btn ghost sm" href="tel:${r[1].replace(/\s/g, "")}" aria-label="Call ${esc(r[0])}">Call</a><button class="icb" data-act="copy" data-v="${r[1]}" aria-label="Copy ${esc(r[0])} number" title="Copy number"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div></div>`;
 function goalBar(m, st) { return `<span class="bar ${st.c}"><i style="width:${m ? Math.round(m.p * 100) : 0}%"></i></span>`; }
 
 /* ---------- today ---------- */
@@ -3852,23 +3821,6 @@ function vProtocol() {
   return h;
 }
 
-function vVerdicts() {
-  const base = matchV();
-  const rows = base.filter(r => !ui.fv || r[1] === ui.fv);
-  const cnt = v => base.filter(r => r[1] === v).length;
-  let h = `${knowNav("verdicts")}<div class="head"><h1>Claims</h1></div>
-   <div class="qbar"><label class="skip" for="q">Search claims</label><input class="inp" id="q" type="search" placeholder="Search creatine, cold plunge, mewing\u2026" value="${esc(ui.q)}" autocomplete="off" style="background:var(--surface)"></div><div class="tools">
-   <div class="fwrap" role="group" aria-label="Filter by verdict"><button class="f" data-act="fv" data-v="" aria-pressed="${!ui.fv}">All <span class="num">${base.length}</span></button>${["w", "l", "s", "a"].map(v => `<button class="f" data-act="fv" data-v="${v}" aria-pressed="${ui.fv === v}">${VLABEL[v]} <span class="num">${cnt(v)}</span></button>`).join("")}</div>
-   <label class="skip" for="topic">Topic</label><select class="inp topic" id="topic" data-topic="1"><option value="-1"${ui.fc < 0 ? " selected" : ""}>Every topic</option>${CATS.map((c, i) => `<option value="${i}"${ui.fc === i ? " selected" : ""}>${c}</option>`).join("")}</select></div>
-   <div id="vlist">${vList(rows)}</div>`;
-  return h;
-}
-function vList(all) {
-  const cap = !ui.all && !ui.q.trim() && all.length > 24, rows = cap ? all.slice(0, 24) : all;
-  if (!rows.length) return `<div class="card empty">Nothing matches. Try a shorter search, or <button class="link" data-act="clear" style="min-height:0">clear the filters</button>.</div>`;
-  return `<div class="card list">` + rows.map(r => `<div class="v" tabindex="0" role="button" aria-expanded="false"><div class="n"><span>${esc(r[0])}</span>${r[5] ? `<span class="tag" title="Not from your guide; checked separately">Added</span>` : ""}</div><span class="pill ${r[1]}">${VLABEL[r[1]]}</span><p>${esc(r[3])}</p>
-    <div class="meta">${r[6] ? `<a href="${esc(r[6])}" target="_blank" rel="noopener">Source</a>` : ""}</div></div>`).join("") + `</div>` + (cap ? `<div><button class="btn ghost" data-act="all">Show all ${all.length}</button></div>` : "");
-}
 
 /* ---------- shell ---------- */
 const VIEWS = {today: vToday, week: vWeek, system: vSystem, simulate: vSim, character: vChar, you: vSystem, areas: vAreas, verdicts: vClaims, know: vClaims, protocol: vProtocol};
@@ -3925,12 +3877,10 @@ function go(view, to) { ui.to = to || null; if (to && /^k-/.test(to)) ui.liftEdi
 function arrive() { window.scrollTo(0, 0); const el = ui.to && document.getElementById(ui.to); ui.to = null; if (el) { const d = el.closest("details"); if (d) d.open = true; }
   if (el) { el.scrollIntoView({block: "center"}); (el.matches("input,select,button") ? el : el.querySelector("input,select,button") || el).focus({preventScroll: true}); }
   else $("#view").focus({preventScroll: true}); }
-const matchV = () => { const q = ui.q.trim().toLowerCase(); return VERDICTS.filter(r => (ui.fc < 0 || r[2] === ui.fc) && (!q || (r[0] + " " + r[3] + " " + CATS[r[2]]).toLowerCase().includes(q))); };
 const parseV = v => /^\d+$/.test(v) ? +v : v;
 function areaOn(id) { if (!state.areas.includes(id)) state.areas.push(id); state.areas.sort((x, y) => LIFE.indexOf(AREA[x]) - LIFE.indexOf(AREA[y])); save(); toast(state.areas.length > 3 ? `Added ${AREA[id].t}. That is ${state.areas.length} areas; three at a time holds better` : `Added ${AREA[id].t} to your check-in`); }
 
 document.addEventListener("click", e => {
-  const vv = !e.target.closest("a,button") && e.target.closest(".v"); if (vv) { vv.classList.toggle("open"); vv.setAttribute("aria-expanded", vv.classList.contains("open")); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (a.startsWith("ppl") && pplAct(a, b)) return;
@@ -4000,16 +3950,12 @@ document.addEventListener("click", e => {
   else if (a === "plan") { ui.pedit = id; go(id, "plan-" + id); }
   else if (a === "pedit") { ui.pedit = ui.pedit === id ? null : id; render(1); focusBack(ui.pedit ? "#plan-" + id : `[data-act="pedit"][data-id="${id}"]`); }
   else if (a === "bed") { state.profile.bed = b.dataset.v; save(); render(1); toast("Bedtime set to " + clock(b.dataset.v, 0).txt + ". Cut-offs moved with it"); }
-  else if (a === "lib") { ui.fc = b.dataset.c != null ? +b.dataset.c : -1; ui.q = b.dataset.q || ""; ui.fv = ""; ui.all = false; go("verdicts"); }
   else if (a === "cedit") { const v = b.dataset.v; ui.cedit = ui.cedit === v ? null : v; render(1); focusBack(v === "who" && ui.cedit ? "#who" : ui.cedit ? `#ct-${v}-0` : `[data-act="cedit"][data-v="${v}"]`); }
   else if (a === "cdel" || a === "cadd") { const f = b.closest("form"), kind = b.dataset.list; readList(f); if (a === "cdel") state.char[kind].splice(+b.dataset.i, 1); else state.char[kind].push({t: kind === "wont" ? "No " : "", m: "none"}); render(1); focusBack(a === "cadd" ? `#ct-${kind}-${state.char[kind].length - 1}` : `#c-${kind} [data-act="cadd"]`); }
   else if (a === "tday") { const d = +b.dataset.v, t = state.char.trainDays, i = t.indexOf(d); i < 0 ? t.push(d) : t.splice(i, 1); save(); render(1); focusBack(`[data-act="tday"][data-v="${d}"]`); }
   else if (a === "goto") { ui.acc = id; }
   else if (a === "acc") { ui.acc = ui.acc === id ? null : id; render(1); focusBack(`#acc-${id}>button`); }
-  else if (a === "fv") { ui.fv = b.dataset.v; render(1); focusBack(`[data-act="fv"][data-v="${ui.fv}"]`); }
   else if (a === "fc") { ui.fc = +b.dataset.c; render(1); focusBack(`[data-act="fc"][data-c="${ui.fc}"]`); }
-  else if (a === "all") { ui.all = true; render(1); }
-  else if (a === "clear") { ui.q = ""; ui.fv = ""; ui.fc = -1; render(1); focusBack("#q"); }
   else if (a === "once") { const i = state.once.indexOf(id); i < 0 ? state.once.push(id) : state.once.splice(i, 1); save(); render(1); focusBack(`[data-act="once"][data-id="${id}"]`); }
   else if (a === "dellift") { delete state.lifts[ui.day]; if (L(ui.day).train === "lift") setL(ui.day, "train", undefined); save(); render(1); toast("Session deleted"); }
   else if (a === "copy") { const v = b.dataset.v; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast("Copied " + v), () => toast("Select the number to copy it")); }
@@ -4049,8 +3995,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast"
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }
   const dy = e.target.closest && e.target.closest(".week .day"); if (dy && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const all = [...document.querySelectorAll(".week .day")], i = all.indexOf(dy) + (e.key === "ArrowRight" ? 1 : -1); if (all[i]) { all[i].click(); focusBack(`[data-act="day"][data-k="${all[i].dataset.k}"]`); } return; }
   if (e.target.id === "say" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "claimq") ui.claimQ = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
-  document.querySelectorAll('[data-act="fv"]').forEach(b => { const s = b.querySelector(".num"); if (s) s.textContent = b.dataset.v ? base.filter(r => r[1] === b.dataset.v).length : base.length; }); } });
+document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "claimq") ui.claimQ = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; });
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.topic) { ui.fc = +t.value; render(1); focusBack("#topic"); return; }

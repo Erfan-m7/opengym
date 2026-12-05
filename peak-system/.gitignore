@@ -1,0 +1,10 @@
+# build outputs (the published copy is ../peak-system.html at this folder's root)
+src/peak-system.html
+src/harness*.html
+# owner's guide export, read by build.py if present
+guide.md
+# review screenshots and scratch output
+review-kit/run/
+review-kit/self/
+review-kit/sweep/
+review-kit/*.png

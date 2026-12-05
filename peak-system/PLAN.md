@@ -1,11 +1,41 @@
+# Peak System plan
 
-## v24 — Skin check agent
-- part_skin.js: up to 4 photos (front, sides, hair) + a note -> sample.json at the complex tier with tools lookup_evidence / get_skin_history / get_lifestyle (inlined when tools are unavailable). Output: skin type, 6 scored traits with deltas vs last check, AM/PM routine, products by active ingredient with evidence verdicts, lifestyle links, prescription options folded under "ask a doctor".
-- Photos stay in memory only; only results saved (state.skin, last 12).
-- Tests: skintest (stub), adapttest/fix24test now pin weekdays via kit dayOffset (seed shifts with it); copy trimmed so UI lint is 60/60.
+UI and plan only: a single published page, no backend, no OpenGym server integration (see README).
+Rule throughout: publish only with every review check green; hedged, non-causal wording for anything learned from the user's own data.
 
-## v25 — People, claims agent, water; Care removed
-- part_people.js: who to see. Types of people your data calls for (training partner from missed sessions, someone a step ahead on your goal, close friend when mood is low or no in-person days, new connections when the circle is small), a circle map, ranked people with how/when tied to training days, capacity and drinking pattern; the Today step names the person and ticking it logs who; Claude plans the week (first names and roles only) with openers.
-- part_claim.js: Claims is now a text box. An agent (complex tier) checks the claim with tools lookup_guide (the internal graded list) and get_my_data; verdict scale, effect size, evidence types, "for you", risk, sources to look up; "Simulate it for me" hands off to the twin. History of last 20. No Claude: closest guide match.
-- Care page, help-line lists and Lifeline pill removed by request. Kept: the crisis message if a day note says he doesn't want to be here.
-- part_water.js: glasses target (30 ml/kg, +2 training, +1 after 3+ drinks), pace bar on Today with a behind nudge, check-in stepper, parser ("2 litres", "six glasses", "a bottle"), water as a lever in the link engine, Food coach rule, 3 daily Google Calendar water reminders.
+## Phase 1: restructure (v14 → v18)
+Inputs: research/design-patterns.md, research/ui-engineering.md, research/structure.md.
+
+- **Stage 0** – fixture (review-kit/fixture-v14.json), 25-item checklist (review-kit/checklist.js).
+- **Stage 1** (no visual change) – keyed DOM morph render (keeps focus, open folds, input values), focus after tick, toast as a persistent live region with 8 s undo, contrast fixes, scroll padding above the tab bar.
+- **Stage 2** – tokens (type, space, radius, elevation, motion), CSS consolidation.
+- **Stage 3** – Today: status strip, timeline with the current step open (Done full width, Skip as text), adjustments inline with reasons, training targets from the morning, one close-the-day box, Done above the tab bar at 390×844 at all times of day.
+- **Stage 4** – tabs Today / Week / System / Know; areas grouped Body / Mind / Life; People area added.
+- **Stage 5** – Week: scorecard, week plan from patterns with one-tap confirm, Sunday review.
+- Two review rounds (design critic + first-time user), fixes applied, then stopped at the round cap.
+
+## Phase 2: interconnected and personal (v19 → v23)
+- **How you work** – link map from the user's logs (sleep, bedtime, drinks the night before, late caffeine, daylight, training, people, phone, stress, protein, water → energy, mood, sleep). Weekday/weekend stratified, ≥5 days a side, shown at t ≥ 2, keystone at t ≥ 3 with hysteresis; pooled fallback only for harmful levers, labelled "early sign".
+- **Daily capacity** – Recover / Steady / Push from sleep, morning energy, drinks, stress and training streak; changes the day (easier session, earlier bed, caffeine by noon, or a push target).
+- **Experiments** – 7-day self-trials matched to the keystone; adherence checked before a verdict; "Keep it" adds a rule to Him.
+- **Calendar** – repeating Google Calendar events through the connector (training, focus, phone down, bed).
+- **System overview** – adopted the "Life System" reference: dark panel, human system, rhythm, experiments.
+- **Gym program** – A/B full body, double progression from body weight, stall = same kg 3 sessions with no rep gain → 10% deload keeping reps; Recover drops a set, Push adds a rep.
+- **Simulator** – quick model with research ranges, then the AI twin: built from the user's own posts or exports, only the profile saved; "simulate anything" gives a timeline, metric ranges and knock-on effects.
+- **Visual pass** – same information with far less text (if→then plans, range bars, ripple diagram, rings, folded explanations).
+
+## Phase 3: agents and life coverage (v24 → v25)
+- **Skin check** – up to 4 photos and a note; Claude reads them with sleep, drink and food data and the graded guide (tools: lookup_evidence, get_skin_history, get_lifestyle). Scores tracked over checks, AM/PM routine, products by active ingredient and strength, prescription options only as "ask a doctor". Photos never saved.
+- **People: who to see** – types of people the user's data calls for (training partner from missed sessions, someone a step ahead on the goal, close friend when mood is low, new connections when the circle is small), a circle map, ranked people with how and when, the Today step names the person, and Claude plans the week with opener messages (first names and roles only).
+- **Claims** – a text box instead of a fixed list. An agent grades the claim (tools: lookup_guide, get_my_data): verdict scale, effect size, evidence types, "for you", risk, sources to look up, and a hand-off to the simulator.
+- **Water** – target from weight (≈30 ml/kg, +2 glasses on training days, +1 after 3+ drinks), pace bar and nudge on Today, check-in, day-note parsing, a lever in the link engine, a coach rule and three daily calendar reminders.
+- **Removed by request** – the Care page, help-line lists and the Lifeline button. Kept: a crisis message if a day note says the user doesn't want to be here.
+
+## Not verified
+- AI features are tested with a stubbed Claude only; no real model run yet.
+- Google Calendar event creation has never been run for real (it would create events).
+
+## Backlog
+- Monthly look-back ritual.
+- Less text on Protocol and on the Sleep and Food area pages.
+- Editable lift rows on the training card.

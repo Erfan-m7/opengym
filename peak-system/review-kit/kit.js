@@ -1,11 +1,13 @@
 // Shared review kit. Usage: const kit = require('<this folder>/kit.js');
 //   const {page, close} = await kit.open({seed: 'fresh'|'3weeks', width: 390, height: 844, scheme: 'light'|'dark'});
-//   await kit.go(page, 'today');  // views: today, character, areas, sleep, train, fuel, focus, mood, limits, looks, verdicts, protocol, care
+//   await kit.go(page, 'today');  // views: today, character, areas, sleep, train, fuel, focus, mood, limits, looks, verdicts, protocol
 //   await kit.shot(page, '/abs/path.png', {full: true});
 //   page.errors -> array of console/page errors collected so far.
 const {chromium} = require('playwright');
 const path = require('path');
-const URL = 'file://' + path.join(__dirname, '..', 'peak', 'harness-dev.html');
+// the test harness built by src/build.py (HARNESS=harness-dev.html); override with PEAK_HARNESS
+const HARNESS = process.env.PEAK_HARNESS || ['src', 'peak'].map(d => path.join(__dirname, '..', d, 'harness-dev.html')).find(f => require('fs').existsSync(f)) || path.join(__dirname, '..', 'src', 'harness-dev.html');
+const URL = 'file://' + HARNESS;
 let browser;
 let OFF = 0;  // seed days are relative to the page's (possibly shifted) today
 function k(n) { const x = new Date(); x.setDate(x.getDate() + OFF - n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }

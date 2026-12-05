@@ -53,12 +53,10 @@ function go(view, to) { ui.to = to || null; if (to && /^k-/.test(to)) ui.liftEdi
 function arrive() { window.scrollTo(0, 0); const el = ui.to && document.getElementById(ui.to); ui.to = null; if (el) { const d = el.closest("details"); if (d) d.open = true; }
   if (el) { el.scrollIntoView({block: "center"}); (el.matches("input,select,button") ? el : el.querySelector("input,select,button") || el).focus({preventScroll: true}); }
   else $("#view").focus({preventScroll: true}); }
-const matchV = () => { const q = ui.q.trim().toLowerCase(); return VERDICTS.filter(r => (ui.fc < 0 || r[2] === ui.fc) && (!q || (r[0] + " " + r[3] + " " + CATS[r[2]]).toLowerCase().includes(q))); };
 const parseV = v => /^\d+$/.test(v) ? +v : v;
 function areaOn(id) { if (!state.areas.includes(id)) state.areas.push(id); state.areas.sort((x, y) => LIFE.indexOf(AREA[x]) - LIFE.indexOf(AREA[y])); save(); toast(state.areas.length > 3 ? `Added ${AREA[id].t}. That is ${state.areas.length} areas; three at a time holds better` : `Added ${AREA[id].t} to your check-in`); }
 
 document.addEventListener("click", e => {
-  const vv = !e.target.closest("a,button") && e.target.closest(".v"); if (vv) { vv.classList.toggle("open"); vv.setAttribute("aria-expanded", vv.classList.contains("open")); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
   if (a.startsWith("ppl") && pplAct(a, b)) return;
@@ -128,16 +126,12 @@ document.addEventListener("click", e => {
   else if (a === "plan") { ui.pedit = id; go(id, "plan-" + id); }
   else if (a === "pedit") { ui.pedit = ui.pedit === id ? null : id; render(1); focusBack(ui.pedit ? "#plan-" + id : `[data-act="pedit"][data-id="${id}"]`); }
   else if (a === "bed") { state.profile.bed = b.dataset.v; save(); render(1); toast("Bedtime set to " + clock(b.dataset.v, 0).txt + ". Cut-offs moved with it"); }
-  else if (a === "lib") { ui.fc = b.dataset.c != null ? +b.dataset.c : -1; ui.q = b.dataset.q || ""; ui.fv = ""; ui.all = false; go("verdicts"); }
   else if (a === "cedit") { const v = b.dataset.v; ui.cedit = ui.cedit === v ? null : v; render(1); focusBack(v === "who" && ui.cedit ? "#who" : ui.cedit ? `#ct-${v}-0` : `[data-act="cedit"][data-v="${v}"]`); }
   else if (a === "cdel" || a === "cadd") { const f = b.closest("form"), kind = b.dataset.list; readList(f); if (a === "cdel") state.char[kind].splice(+b.dataset.i, 1); else state.char[kind].push({t: kind === "wont" ? "No " : "", m: "none"}); render(1); focusBack(a === "cadd" ? `#ct-${kind}-${state.char[kind].length - 1}` : `#c-${kind} [data-act="cadd"]`); }
   else if (a === "tday") { const d = +b.dataset.v, t = state.char.trainDays, i = t.indexOf(d); i < 0 ? t.push(d) : t.splice(i, 1); save(); render(1); focusBack(`[data-act="tday"][data-v="${d}"]`); }
   else if (a === "goto") { ui.acc = id; }
   else if (a === "acc") { ui.acc = ui.acc === id ? null : id; render(1); focusBack(`#acc-${id}>button`); }
-  else if (a === "fv") { ui.fv = b.dataset.v; render(1); focusBack(`[data-act="fv"][data-v="${ui.fv}"]`); }
   else if (a === "fc") { ui.fc = +b.dataset.c; render(1); focusBack(`[data-act="fc"][data-c="${ui.fc}"]`); }
-  else if (a === "all") { ui.all = true; render(1); }
-  else if (a === "clear") { ui.q = ""; ui.fv = ""; ui.fc = -1; render(1); focusBack("#q"); }
   else if (a === "once") { const i = state.once.indexOf(id); i < 0 ? state.once.push(id) : state.once.splice(i, 1); save(); render(1); focusBack(`[data-act="once"][data-id="${id}"]`); }
   else if (a === "dellift") { delete state.lifts[ui.day]; if (L(ui.day).train === "lift") setL(ui.day, "train", undefined); save(); render(1); toast("Session deleted"); }
   else if (a === "copy") { const v = b.dataset.v; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast("Copied " + v), () => toast("Select the number to copy it")); }
@@ -177,8 +171,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast"
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }
   const dy = e.target.closest && e.target.closest(".week .day"); if (dy && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const all = [...document.querySelectorAll(".week .day")], i = all.indexOf(dy) + (e.key === "ArrowRight" ? 1 : -1); if (all[i]) { all[i].click(); focusBack(`[data-act="day"][data-k="${all[i].dataset.k}"]`); } return; }
   if (e.target.id === "say" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "claimq") ui.claimQ = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
-  document.querySelectorAll('[data-act="fv"]').forEach(b => { const s = b.querySelector(".num"); if (s) s.textContent = b.dataset.v ? base.filter(r => r[1] === b.dataset.v).length : base.length; }); } });
+document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "claimq") ui.claimQ = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; });
 document.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.topic) { ui.fc = +t.value; render(1); focusBack("#topic"); return; }

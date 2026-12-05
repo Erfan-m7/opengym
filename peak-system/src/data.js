@@ -318,33 +318,3 @@ const LINES = [
  ["Sunscreen","SPF 50","when UV is 3 or above"]
 ];
 
-const ONCE = [
- ["bp","Blood pressure check","Recommended from age 18."],
- ["hpv","Immunisation record review","Includes the free HPV vaccine before you turn 26, and two measles doses."],
- ["sti","STI test","If you are sexually active, then yearly."],
- ["vitd","Ask about a vitamin D test","If you work indoors, cover up, have darker skin, or it is winter in the south."],
- ["fam","Tell the GP about family heart disease","A close relative with early heart disease (a man under 55 or a woman under 65) is the one reason to test cholesterol at your age."]
-];
-const SYMPTOMS = [
- ["Low mood, anxiety or loss of interest for 2 weeks or more","A mental health treatment plan gives Medicare rebates for up to 10 sessions a year. If you have thoughts of suicide, call Lifeline 13 11 14 or 000 now."],
- ["Tiredness lasting over 2 weeks","Often a wait of a few weeks first, then blood tests. Depression is the most common finding."],
- ["Loud snoring, gasping in sleep, unrefreshing sleep","Referral for a sleep study."],
- ["Trouble sleeping 3 nights a week for 3 months","Cognitive behavioural therapy for insomnia, which works better than pills."],
- ["Cannot fall asleep before the early hours","Delayed sleep phase: timed morning light and, on prescription, melatonin."],
- ["Low libido with fatigue, low mood or loss of body hair","Two fasted morning blood tests on separate days."],
- ["A hard lump, swelling or dull ache in a testicle","See a GP promptly: examination and ultrasound."],
- ["Weight will not rise despite eating more, or falls without trying","Blood tests for thyroid, coeliac or other gut disease."],
- ["Blood in stools, or ongoing gut symptoms","See a GP promptly. Get tested for coeliac disease before cutting out gluten."],
- ["Acne that is severe, scarring or not improving after 3 months","Prescription treatment or a dermatologist referral."],
- ["A mole that is new, changing or unlike your others","Skin examination."]
-];
-const HELPLINES = [
- ["Lifeline","13 11 14","24 h \u00b7 crisis"],
- ["headspace","1800 650 890","3\u201310 pm \u00b7 ages 12\u201325"],
- ["Beyond Blue","1300 22 4636","24 h \u00b7 anxiety, depression"],
- ["MensLine Australia","1300 78 99 78","24 h \u00b7 men\u2019s counselling"],
- ["Butterfly","1800 33 4673","8 am\u2013midnight \u00b7 body image"],
- ["Quitline","13 7848","Smoking, vaping"],
- ["Gambling Help","1800 858 858","Gambling"],
- ["Alcohol and Drug Hotline","1800 250 015","24 h \u00b7 alcohol, drugs"]
-];
