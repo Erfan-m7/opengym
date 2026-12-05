@@ -1,5 +1,5 @@
 /* ============================================================================
-   openGym — design system
+   Peak System — design system (openGym's, kept as it was)
    ----------------------------------------------------------------------------
    Rebuilt around four rules, each aimed at a specific "generated" tell in the
    previous sheet:
@@ -175,6 +175,14 @@ body.resting #app{padding-bottom:calc(250px + var(--sab))}
 .hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 18px}
 .hdr h1{font-size:34px;line-height:1.06;font-weight:700;letter-spacing:-.028em}
 .hdr .sub{color:var(--label-2);font-size:15px;letter-spacing:-.006em;margin-top:4px}
+.hdr-m{min-width:0}
+.hdr-a{display:flex;align-items:center;gap:8px;flex:none}
+/* back link above the title: 44px tall hit area without pushing the title down */
+.hdr-back{
+  display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-10px 0 -4px -5px;padding-right:10px;
+  color:var(--acc);font-size:17px;letter-spacing:-.012em;
+}
+.hdr-back .icn{font-size:19px;--icon-stroke:2.2}
 
 .iconbtn{
   width:36px;height:36px;border-radius:50%;flex:none;
@@ -183,7 +191,6 @@ body.resting #app{padding-bottom:calc(250px + var(--sab))}
   transition:background var(--fast),transform var(--fast);
 }
 .iconbtn:active{background:var(--surface-2);transform:scale(.92)}
-.iconbtn.on-ss{background:var(--acc-soft);color:var(--acc)}
 
 h4.sec{
   font-size:13px;font-weight:400;letter-spacing:-.004em;color:var(--label-2);
@@ -507,7 +514,7 @@ h4.sec{
 .sld.dragging .sld-knob{transform:translateX(-50%) scale(1.14)}
 
 /* --- checkbox --- */
-.chk,.ck{
+.chk{
   width:30px;height:30px;border-radius:50%;flex:none;
   display:flex;align-items:center;justify-content:center;
   background:none;box-shadow:inset 0 0 0 1.8px var(--label-4);color:transparent;
@@ -515,13 +522,7 @@ h4.sec{
 }
 .chk .icn{font-size:16px;--icon-stroke:2.6}
 .chk.on{background:var(--acc);box-shadow:none;color:var(--on-acc)}
-.chk:active,.ck:active{transform:scale(.9)}
-.ck svg{
-  width:16px;height:16px;stroke:transparent;fill:none;stroke-width:2.6;
-  stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--fast);
-}
-.ck.on{background:var(--acc);box-shadow:none}
-.ck.on svg{stroke:var(--on-acc)}
+.chk:active{transform:scale(.9)}
 
 /* ------------------------------------------------------------- workout --- */
 .wprog{height:4px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-bottom:16px}
@@ -713,12 +714,6 @@ h4.sec{
   font-variant-numeric:tabular-nums;line-height:1;
 }
 .bw-read .u{font-size:19px;color:var(--label-2);font-weight:400;letter-spacing:-.01em}
-.bwin{display:flex;align-items:baseline;justify-content:center;gap:7px;margin:16px 0}
-.bwin input{
-  width:150px;background:none;border:none;outline:none;text-align:right;
-  font-size:52px;font-weight:600;letter-spacing:-.035em;color:var(--label);
-}
-.bwin span{color:var(--label-2);font-size:19px}
 
 /* --------------------------------------------------------------- charts -- */
 .chart{width:100%;overflow:hidden}
@@ -822,6 +817,13 @@ h4.sec{
   max-width:88vw;text-align:center;
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* undo toast: the only variant that takes input */
+#toast.u{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:6px 6px 6px 18px;text-align:left}
+#toast .tbtn{
+  flex:none;min-height:36px;padding:0 14px;border-radius:99px;
+  background:var(--acc);color:var(--on-acc);font-size:15px;font-weight:600;
+}
+#toast .tbtn:active{background:var(--acc-2)}
 
 /* ---------------------------------------------------------------- misc --- */
 .empty{text-align:center;color:var(--label-2);padding:44px 20px;font-size:15px;line-height:1.45}
@@ -857,12 +859,6 @@ h4.sec{
 .swatch.on::after{content:'';position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 0 2px var(--label)}
 
 /* --- supersets --- */
-.ss-label{
-  font-size:12px;font-weight:600;letter-spacing:-.004em;text-transform:none;
-  color:var(--acc);margin:8px 0 5px 4px;display:flex;align-items:center;gap:5px;
-}
-.ss-label .icn{font-size:13px}
-.item.in-ss{box-shadow:inset 3px 0 0 var(--acc)}
 .ss-card{
   border-radius:var(--r-lg);padding:14px;
   background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--acc-line);
@@ -873,19 +869,6 @@ h4.sec{
 }
 .ss-ex{position:relative}
 .ss-amp{text-align:center;font-size:15px;font-weight:600;color:var(--acc);margin:14px 0 8px}
-
-/* --- home: today's session row --- */
-.today-row{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin-top:12px;padding:12px 14px;border-radius:var(--r);background:var(--surface-2);
-  transition:background var(--fast);width:100%;text-align:left;
-}
-.today-row:active{background:var(--surface-3)}
-.today-row .lbl2{font-size:11px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;color:var(--label-3)}
-.today-row .ttl{
-  font-weight:500;font-size:17px;line-height:1.25;text-transform:capitalize;
-  letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;
-}
 
 /* --------------------------------------------------- desktop (≥1000px) --- */
 .cols{display:block}

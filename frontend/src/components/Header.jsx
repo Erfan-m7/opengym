@@ -7,14 +7,18 @@ import Icon from './Icon.jsx'
  *
  *   <Header title="Sleep" subtitle="7 h 40 average" back="/system/areas" backLabel="Areas" />
  *
- * `back` is a route path. `gear={false}` hides the Settings link (Settings itself does).
+ * `back` is a route path; `onBack` (a function) renders the same control as a button instead,
+ * for pages that return to wherever the person came from. `gear={false}` hides the Settings
+ * link (Settings itself does).
  * `children` render on the right, before the gear (an extra action button, a status tag).
  */
-export default function Header({ title, subtitle, back, backLabel = 'Back', gear = true, children }) {
+export default function Header({ title, subtitle, back, onBack, backLabel = 'Back', gear = true, children }) {
   return (
     <header className="hdr">
       <div className="hdr-m">
-        {back && <Link className="hdr-back" to={back}><Icon name="chevronLeft" />{backLabel}</Link>}
+        {onBack
+          ? <button type="button" className="hdr-back" onClick={onBack}><Icon name="chevronLeft" />{backLabel}</button>
+          : back && <Link className="hdr-back" to={back}><Icon name="chevronLeft" />{backLabel}</Link>}
         <h1>{title}</h1>
         {subtitle && <div className="sub">{subtitle}</div>}
       </div>

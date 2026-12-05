@@ -15,7 +15,9 @@ export function json(res, status, obj, extraHeaders) {
   res.end(JSON.stringify(obj));
 }
 
-/** Reads and parses a JSON body, refusing anything over `limit` bytes with a 413. */
+export const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Reads a JSON object body, refusing anything over `limit` bytes with a 413. */
 export function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     if (+req.headers['content-length'] > limit) return reject(new HttpError(413, 'body too large'));
@@ -31,11 +33,11 @@ export function readBody(req, limit) {
     });
     req.on('end', () => {
       if (over) return;
-      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
-      catch { reject(new HttpError(400, 'bad json')); }
+      let body = {};
+      try { if (chunks.length) body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+      catch { return reject(new HttpError(400, 'bad json')); }
+      if (isPlainObject(body)) resolve(body); else reject(new HttpError(400, 'body must be a JSON object'));
     });
     req.on('error', reject);
   });
 }
-
-export const isPlainObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
