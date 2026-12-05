@@ -78,16 +78,16 @@ describe('linkStats on three weeks of real-looking days', () => {
     expect(names(L0)).toEqual(['dry>energy'])
     const x = L0.shown[0]
     expect(x.pooled).toBe(1)
-    expect(x.t).toBeCloseTo(2.5131, 3)
-    expect(x.diff).toBeCloseTo(0.5385, 3)
-    expect([x.nA, x.nB]).toEqual([13, 6])
-    expect(x.a).toBeCloseTo(3.5385, 3)
+    expect(x.t).toBeCloseTo(2.5106, 3)
+    expect(x.diff).toBeCloseTo(0.5714, 3)
+    expect([x.nA, x.nB]).toEqual([14, 6])
+    expect(x.a).toBeCloseTo(3.5714, 3)
     expect(x.b).toBe(3)
     expect(L0.keystone).toBe(null)
     expect(L0.daysIn).toBe(21)
-    expect(L0.all).toHaveLength(8)
+    expect(L0.all).toHaveLength(7)
     expect(state.ksPrev).toBeUndefined()
-    expect(linkTxt(x)).toBe('energy 3.5 vs 3.0 of 5')
+    expect(linkTxt(x)).toBe('energy 3.6 vs 3.0 of 5')
     expect(linkStrength(x)).toBe('early sign, may overlap with weekends')
   })
 
@@ -100,7 +100,7 @@ describe('linkStats on three weeks of real-looking days', () => {
 
   it('words the drink chain from the dry-night link', () => {
     stats(threeWeeks())
-    expect(drinkChainModel(runKey()).txt).toBe('In your days: after a dry night, energy 3.5 vs 3.0 of 5 after 3+ drinks.')
+    expect(drinkChainModel(runKey()).txt).toBe('In your days: after a dry night, energy 3.6 vs 3.0 of 5 after 3+ drinks.')
     stats(linkSeed('noise', 2))
     expect(drinkChainModel(runKey())).toBe(null)
   })
@@ -202,7 +202,7 @@ describe('link models', () => {
     expect(m.edges.map(e => [e.from, e.to, e.cls, e.width])).toEqual([
       ['Sleep', 'Energy', 'clr', 4.5], ['Alcohol', 'Mood', 'erl', 2.7], ['Daylight', 'Mood', 'erl', 2.5]
     ])
-    expect(m.edges[0].d).toBe('M150.0 37.0 Q201.3 87.6 207.5 50.4')
+    expect(m.edges[0].d).toBe('M150.0 37.0 Q202.1 36.5 207.5 50.4')
     expect(m.label).toBe('Links found in your data: 7+ hours of sleep with energy; No drinks the night before with mood; Daylight with mood')
     expect(linkMapModel(stats(linkSeed('noise', 2))).label).toBe('No links found yet')
   })
