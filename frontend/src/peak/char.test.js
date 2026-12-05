@@ -8,7 +8,7 @@ import { LINK_CACHE } from './links.js'
 import {
   charDefaults, charRename, normChar, CMKEYS_, toMin, dMin,
   CMKEYS, f1, CM, held, heldTag, cfill, weakest, on0, dayPlan, nextItem, listViewModel, vCharModel, readList,
-  actCedit, actWho, actCdel, actCadd, actClist, actTday, actCday, actProp, actPropno, actSeason, SETUP_MAX_MSG, actSetup, actProfile
+  actCedit, actWho, actCdel, actCadd, actClist, actTday, actCday, actProp, actPropno, SETUP_MAX_MSG, actSetup, actProfile
 } from './char.js'
 
 const K = '2026-11-30', SUN = '2026-11-29', SAT = '2026-11-28'
@@ -466,22 +466,6 @@ describe('times and training days', () => {
     expect(state.profile).toEqual({ kg: 82.5, cm: 180, bed: '23:30', wake: '07:00' })
     actProfile({ kg: '20', cm: '175', bed: '' })
     expect(state.profile).toEqual({ kg: 82.5, cm: 175, bed: '23:30', wake: '07:00' })
-  })
-})
-
-describe('actSeason', () => {
-  it('names the season, starting on this week’s Monday', () => {
-    ui.seasonEdit = true
-    expect(actSeason({ name: '', p0: ' Squat 100 ', p1: '', p2: 'Sleep by 11' })).toEqual({ ok: true })
-    expect(state.season).toEqual({ name: 'Build momentum', start: K, prio: ['Squat 100', '', 'Sleep by 11'] })
-    expect(ui.seasonEdit).toBe(false)
-    expect(toasts).toEqual(['Season saved'])
-  })
-
-  it('keeps the start of a season already running', () => {
-    state.season = { name: 'Cut', start: '2026-10-05', prio: [] }
-    actSeason({ name: 'Bulk', p0: 'a', p1: 'b', p2: 'c' })
-    expect(state.season).toEqual({ name: 'Bulk', start: '2026-10-05', prio: ['a', 'b', 'c'] })
   })
 })
 

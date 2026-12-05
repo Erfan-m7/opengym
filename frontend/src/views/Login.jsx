@@ -64,7 +64,7 @@ export default function Login() {
   const wrap = { display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: '78vh', textAlign: 'center' }
   return (
     <div className="narrow" style={wrap}>
-      <div style={{ fontSize: 54, display: 'flex', justifyContent: 'center', color: 'var(--acc)' }}><Icon name="network" /></div>
+      <div style={{ fontSize: 54, display: 'flex', justifyContent: 'center', color: 'var(--acc-text)' }}><Icon name="network" /></div>
       <h1 style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-.028em', margin: '10px 0 4px' }}>Peak System</h1>
       <div className="muted" style={{ marginBottom: 34 }}>Sleep, training, food, focus and mood, run as one system.</div>
       {webauthnOK() ? <>

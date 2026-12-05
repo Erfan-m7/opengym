@@ -266,7 +266,7 @@ describe('twinBuild', () => {
     await noClaude()
     ui.twinText = 'some text'
     await twinBuild()
-    expect(toasts[1]).toBe("Your twin needs Claude, which isn't available in this view")
+    expect(toasts[1]).toBe("Your twin needs Claude: sign in on a server with a Claude key.")
     expect(state.twin).toBeUndefined()
   })
 
@@ -357,7 +357,7 @@ describe('twinSimulate', () => {
     await noClaude()
     ui.twinQ = 'Quit alcohol for 3 months'
     await twinSimulate()
-    expect(toasts[1]).toBe("Simulation needs Claude, which isn't available in this view")
+    expect(toasts[1]).toBe("Simulation needs Claude: sign in on a server with a Claude key.")
     await claude({ unsafe: true })
     await twinSimulate()
     expect(ui.twinErr).toBe("Claude couldn't run that simulation. Try rewording it.")

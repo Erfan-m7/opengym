@@ -1,3 +1,0 @@
-const kit=require('./kit.js');(async()=>{for(const c of ['drank 2 litres of water and lifted','had six glasses of water today','a bottle of water at lunch, no drinks']){const {page}=await kit.open({seed:'3weeks',at:'20:30'});await kit.go(page,'today');
-await page.evaluate(()=>{const d=document.querySelector('[data-dk=note]'); if(d) d.open=true;});await page.fill('#say',c);await page.click('form[data-form=say] button[type=submit]');await page.waitForTimeout(400);
-console.log(c,'->',(await page.locator('.pill2:not(.add)').allTextContents()).join(' | '),'| stored',await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('peak-system-v1'));return s.log[Object.keys(s.log).sort().pop()].water}));if(page.errors.length)console.log(page.errors)}await kit.done()})();

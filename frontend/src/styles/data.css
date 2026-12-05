@@ -32,7 +32,7 @@
 .da-row{background:var(--surface-2);border-radius:var(--r-sm);padding:10px 12px}
 :root[data-theme="light"] .da-row{background:var(--surface)}
 .da-row-l{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--label-2);margin-bottom:4px}
-.da-row-n{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:600}
+.da-row-n{font-variant-numeric:tabular-nums;color:var(--acc-text);font-weight:600}
 .da-row ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
 .da-row li{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
 .da-row li::first-letter{text-transform:uppercase}
@@ -41,7 +41,7 @@
 
 /* Settings footer */
 .da-about{text-align:center;line-height:1.6;color:var(--label-3);font-size:13px;margin-top:4px}
-.da-about a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.da-about a{color:var(--acc-text);text-decoration:underline;text-underline-offset:2px}
 
 /* ------------------------------------------------- the printable plan -- */
 /* The page is black on white whatever the app's theme, so its colours are its own. */

@@ -1,1 +1,0 @@
-const kit=require('./kit.js');(async()=>{const {page}=await kit.open({seed:'3weeks'});for(const v of ['today','character','sleep','train','fuel']){await kit.go(page,v);}await kit.shot(page,__dirname+'/smoke.png',{full:true});console.log('errors',page.errors);await kit.done();})();

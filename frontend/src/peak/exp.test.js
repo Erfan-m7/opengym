@@ -297,11 +297,14 @@ describe('actions', () => {
   it('starts tomorrow, or today', () => {
     expect(actExpStart('cafnoon')).toEqual({ ok: true })
     expect(state.exps).toEqual([{ id: 'cafnoon', start: '2026-12-01' }])
-    // it has not begun, so another may still start today
+    // it has not begun yet, but it is queued: a second one must not pile up behind it
     expect(expActive()).toBeNull()
+    expect(actExpStart('phoneout', 1)).toEqual({ error: 'Finish the running experiment first' })
+    expect(state.exps).toHaveLength(1)
+    actExpStop()
     expect(actExpStart('phoneout', 1)).toEqual({ ok: true })
     expect(expActive()).toEqual({ id: 'phoneout', start: K })
-    expect(toasts).toEqual(['Experiment starts tomorrow', "Experiment started. Today's plan changed."])
+    expect(toasts).toEqual(['Experiment starts tomorrow', 'Finish the running experiment first', 'Experiment stopped', "Experiment started. Today's plan changed."])
   })
 
   it('runs one at a time', () => {
@@ -312,13 +315,12 @@ describe('actions', () => {
   })
 
   it('stops the first open one and closes the latest', () => {
-    actExpStart('cafnoon')
-    actExpStart('phoneout', 1)
+    state.exps = [{ id: 'cafnoon', start: '2026-12-01' }, { id: 'phoneout', start: K }]
     actExpStop()
     expect(state.exps).toEqual([{ id: 'cafnoon', start: '2026-12-01', stopped: K }, { id: 'phoneout', start: K }])
     actExpClose()
     expect(state.exps[1]).toEqual({ id: 'phoneout', start: K, closed: true })
-    expect(toasts.slice(2)).toEqual(['Experiment stopped'])
+    expect(toasts).toEqual(['Experiment stopped'])
   })
 
   it('keeps a result as a rule, once', () => {

@@ -210,7 +210,7 @@ describe('skinAnalyse', () => {
     getAI.mockResolvedValue(null)
     await twinInit()
     await skinAnalyse()
-    expect(toasts[1]).toBe("Skin check needs Claude, which isn't available in this view")
+    expect(toasts[1]).toBe("Skin check needs Claude: sign in on a server with a Claude key.")
     expect(skinSectionModel().can).toBe(false)
   })
 

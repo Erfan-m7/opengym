@@ -279,7 +279,7 @@ button.td-pill:active{background:var(--surface-3)}
 .td-fs legend{padding:0 4px 7px}
 .lrow.td-pick{min-height:60px}
 .td-pick .pk-ibadge{width:36px;height:36px;font-size:18px;flex:none}
-.td-pick.on .pk-ibadge{background:var(--acc-soft);color:var(--acc)}
+.td-pick.on .pk-ibadge{background:var(--acc-soft);color:var(--acc-text)}
 .td-pick+.td-pick::before{left:62px}
 .td-rowin{
   width:112px;flex:none;text-align:right;background:var(--surface-2);border:none;border-radius:8px;

@@ -257,7 +257,7 @@
 .ag-pc-h b{font-weight:600;overflow-wrap:anywhere}
 .ag-due{display:flex;flex-direction:column;gap:5px;text-align:right}
 .ag-how{display:flex;gap:7px;align-items:flex-start;font-weight:500;line-height:1.35}
-.ag-how .icn{margin-top:3px;font-size:15px;color:var(--acc);--icon-stroke:2.2}
+.ag-how .icn{margin-top:3px;font-size:15px;color:var(--acc-text);--icon-stroke:2.2}
 .ag-acts{display:flex;flex-wrap:wrap;gap:8px}
 
 /* rows of the gaps list, the plan and the circle list: avatar, text, one action */
@@ -270,7 +270,7 @@
 .ag-prow .pk-pill::before{display:none}
 .ag-where summary{
   cursor:pointer;list-style:none;display:inline-flex;align-items:center;min-height:44px;margin:-8px 0;
-  font-size:13px;font-weight:600;color:var(--acc);
+  font-size:13px;font-weight:600;color:var(--acc-text);
 }
 .ag-where summary::-webkit-details-marker{display:none}
 .ag-where summary::after{

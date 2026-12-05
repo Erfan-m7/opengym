@@ -1,5 +1,7 @@
 # Peak System: structure and life areas
 
+> Written for the vanilla-JS prototype that preceded this app (see [../HISTORY.md](../HISTORY.md)). File names, paths and screenshots mentioned here are the prototype's, not this repository's.
+
 Research note for restructuring the app's information architecture. Date: 30 Nov 2026. No app files were changed.
 
 **Bottom line.** Keep the health core. Split "Mood and people". Turn "Focus and energy" into "Focus and work". Add Money as a light area. Dissolve "Skin and looks" into the other areas. That gives 8 areas in three groups:

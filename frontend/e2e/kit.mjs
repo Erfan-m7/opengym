@@ -67,9 +67,12 @@ export async function open(o = {}) {
   })
 
   const base = `http://localhost:${o.port || 5173}/`
-  await page.goto(base)
   const seed = o.seed === '3weeks' ? threeWeeks(o.dayOffset || 0) : (o.seed && typeof o.seed === 'object' ? o.seed : null)
-  await page.evaluate(({ seed, scheme, signedIn }) => {
+  // Seed storage before the app's first script runs, once per tab: a reload inside a test keeps
+  // whatever the app has saved since. (Seeding after load raced the app's own first redirect.)
+  await page.addInitScript(({ seed, scheme, signedIn }) => {
+    if (sessionStorage.getItem('__seeded')) return
+    sessionStorage.setItem('__seeded', '1')
     localStorage.clear()
     if (signedIn) localStorage.setItem('peak_user', JSON.stringify({ id: 'u1', name: 'Test' }))
     else localStorage.setItem('peak_guest', '1')
@@ -81,15 +84,23 @@ export async function open(o = {}) {
       localStorage.setItem('peak-system-v1', JSON.stringify({ prefs: { theme: scheme, accent: 'lime', body: 'male' } }))
     }
   }, { seed, scheme: o.scheme || null, signedIn: !!o.signedIn })
-  await go(page, o.route || '/today', o.port)
+  await page.goto(base + '#' + (o.route || '/today'))
+  await settle(page, o.route || '/today')
   return { page, errors, close: () => ctx.close() }
 }
 
-export async function go(page, route, port) {
-  const base = new URL(page.url()).origin + '/'
-  await page.goto(base + '#' + route)
-  await page.reload()
-  await page.waitForTimeout(600)
+// Wait for the route to be on screen; if the app redirected in between, ask once more.
+async function settle(page, route) {
+  await page.waitForTimeout(500)
+  if (await page.evaluate(() => location.hash) !== '#' + route) {
+    await page.evaluate(r => { location.hash = r }, route)
+    await page.waitForTimeout(500)
+  }
+}
+
+export async function go(page, route) {
+  await page.goto(new URL(page.url()).origin + '/#' + route)
+  await settle(page, route)
 }
 
 export async function done() {

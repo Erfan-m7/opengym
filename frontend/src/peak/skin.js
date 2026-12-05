@@ -55,7 +55,7 @@ export const skinHist = () => (state.skin || []).map(x => ({
 // reads the photos in ui.skinImgs (File/Blob per slot, gaps allowed) and the note in ui.skinNote
 export async function skinAnalyse() {
   if (!SAMPLE) {
-    toast("Skin check needs Claude, which isn't available in this view")
+    toast("Skin check needs Claude: sign in on a server with a Claude key.")
     return
   }
   const imgs = (ui.skinImgs || []).filter(Boolean)

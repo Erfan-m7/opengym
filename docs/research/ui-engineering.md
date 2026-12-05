@@ -1,5 +1,7 @@
 # Peak System: from working to production-grade
 
+> Written for the vanilla-JS prototype that preceded this app (see [../HISTORY.md](../HISTORY.md)). File names, paths and screenshots mentioned here are the prototype's, not this repository's.
+
 Research and review notes. Scope: `peak/style.css`, `peak/part_run.js`, `peak/part_vis.js`, `peak/app_z.js`, `peak/body.html`, `peak/build.py`, and the screenshots in `review-kit/run/`. No app files were edited.
 
 ## How to read the sources

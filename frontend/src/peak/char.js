@@ -339,18 +339,6 @@ export function actPropno(id, k) {
   toast('Kept as it is. Asking again in 2 weeks.')
 }
 
-export function actSeason({name, p0, p1, p2} = {}) {
-  state.season = Object.assign(state.season || {}, {
-    name: String(name || '').trim().slice(0, 40) || 'Build momentum',
-    start: (state.season && state.season.start) || key(monday(new Date())),
-    prio: [p0, p1, p2].map(v => String(v || '').trim().slice(0, 60)),
-  })
-  ui.seasonEdit = false
-  save()
-  toast('Season saved')
-  return {ok: true}
-}
-
 export const SETUP_MAX_MSG = 'Three at most to start. Add more once these hold.'
 
 /* Setup form. `picks` are area ids; kg / cm / bed / wake are applied only when valid. */

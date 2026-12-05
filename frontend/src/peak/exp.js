@@ -166,8 +166,15 @@ export function expCardModel(k) {
 /* ---------- actions ---------- */
 
 // start experiment `id` tomorrow, or today when `now` is set; one at a time
+// An experiment that is running, or queued to start tomorrow. expActive() alone misses the queued
+// one, which let a second tap on "Try it for 7 days" queue a second experiment.
+export function expOpen() {
+  const k = runKey()
+  return (state.exps || []).find(x => !x.stopped && !x.closed && k < expEnd(x)) || null
+}
+
 export function actExpStart(id, now) {
-  if (expActive()) {
+  if (expOpen()) {
     toast('Finish the running experiment first')
     return {error: 'Finish the running experiment first'}
   }

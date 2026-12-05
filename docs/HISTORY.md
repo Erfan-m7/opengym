@@ -1,6 +1,9 @@
-# Peak System plan
+# Prototype history (v14 → v25)
 
-UI and plan only: a single published page, no backend, no OpenGym server integration (see README).
+This file describes the prototype that preceded this app: one self-contained vanilla-JS page with no backend, versions 14 to 25 of which are logged below. Its logic and views were then ported into the React app in this repository ([ARCHITECTURE.md](ARCHITECTURE.md)).
+It is kept as a record of how the product got its shape. File names in it (`review-kit/…`) are the prototype's, whose source is no longer in the tree; the research notes it cites are in [research/](research/). Two things it describes work differently here: Claude is reached through this server's relay, and the calendar events leave as an `.ics` file instead of going through a Google Calendar connector.
+
+The prototype was UI and plan only: a single published page, no backend, no openGym server integration.
 Rule throughout: publish only with every review check green; hedged, non-causal wording for anything learned from the user's own data.
 
 ## Phase 1: restructure (v14 → v18)

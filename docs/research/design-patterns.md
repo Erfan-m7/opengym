@@ -1,5 +1,7 @@
 # Premium-but-simple life-system apps: patterns to borrow
 
+> Written for the vanilla-JS prototype that preceded this app (see [../HISTORY.md](../HISTORY.md)). File names, paths and screenshots mentioned here are the prototype's, not this repository's.
+
 Research date: 2026-11-30. Purpose: inform the redesign of the Today, Character, Areas, Library and Care screens.
 
 ## Read this first: limits on what was captured

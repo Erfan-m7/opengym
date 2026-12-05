@@ -106,7 +106,7 @@ export function twinCtx() {
 
 // messages for the error codes the Claude client throws ({code})
 export const TWIN_ERR = {
-  not_granted: "Claude wasn't allowed for this page. Allow it from the page's Permissions to use your twin.",
+  not_granted: "Claude isn't available for this profile. Sign in on a server with a Claude key to use your twin.",
   rate_limited: 'Claude is busy for you right now. Try again in a minute.',
   prompt_too_large: 'That was too much text. Use fewer or shorter posts.',
   images_unavailable: "Images can't be sent from this view. Paste the text instead.",
@@ -115,7 +115,7 @@ export const TWIN_ERR = {
 
 export async function twinBuild() {
   if (!SAMPLE) {
-    toast("Your twin needs Claude, which isn't available in this view")
+    toast("Your twin needs Claude: sign in on a server with a Claude key.")
     return
   }
   const posts = [].concat(ui.twinPosts || []), extra = (ui.twinText || '').trim()
@@ -227,7 +227,7 @@ const SIM_HIT = {
 
 export async function twinSimulate() {
   if (!SAMPLE) {
-    toast("Simulation needs Claude, which isn't available in this view")
+    toast("Simulation needs Claude: sign in on a server with a Claude key.")
     return
   }
   const q = (ui.twinQ || '').trim()

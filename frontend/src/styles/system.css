@@ -21,10 +21,10 @@
 
 .sy-link{
   display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-14px 0;padding:0 2px;
-  color:var(--acc);font-size:15px;font-weight:400;letter-spacing:-.006em;
+  color:var(--acc-text);font-size:15px;font-weight:400;letter-spacing:-.006em;
 }
 .sy-link:active{opacity:.5}
-.sy-more{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-14px 0;color:var(--acc);font-size:13px}
+.sy-more{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-14px 0;color:var(--acc-text);font-size:13px}
 .sy-more .icn{font-size:13px;--icon-stroke:2.2}
 .sy-under{padding:8px 4px 0}
 .sy-gapb{margin-bottom:16px}
@@ -56,7 +56,7 @@
 .sy-moreins::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
 .sy-moreins>summary{
   cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px;padding:0 14px;
-  font-size:15px;color:var(--acc);
+  font-size:15px;color:var(--acc-text);
 }
 .sy-moreins>summary::-webkit-details-marker{display:none}
 .sy-moreins[open]>summary{color:var(--label-2)}
@@ -70,7 +70,7 @@
 .sy-score{display:flex;flex-direction:column;gap:4px}
 .sy-score-t{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .sy-score-v{display:flex;align-items:baseline;gap:6px}
-.sy-score-v b{font-size:56px;font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--acc)}
+.sy-score-v b{font-size:56px;font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--acc-text)}
 .sy-score-v small{font-size:15px;color:var(--label-2)}
 .sy-line{margin-top:6px}
 
@@ -222,7 +222,7 @@
 .sy-tl details>p{padding:0 14px 12px 116px}
 .sy-tl li.past .sy-tt,.sy-tl li.past b{color:var(--label-3)}
 .sy-tl li.now{background:var(--acc-soft)}
-.sy-tl li.now .sy-tt,.sy-tl li.now .sy-tdot{color:var(--acc)}
+.sy-tl li.now .sy-tt,.sy-tl li.now .sy-tdot{color:var(--acc-text)}
 .sy-tl li.now details>p{color:var(--label)}
 
 .sect.sy-times{margin-bottom:0}
@@ -235,7 +235,7 @@
 
 .card.sy-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:12px 8px}
 .sy-wd{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--label-3);font-size:20px;min-width:0}
-.sy-wd.on{color:var(--acc)}
+.sy-wd.on{color:var(--acc-text)}
 .sy-wdot{width:6px;height:6px;margin:7px 0;border-radius:50%;background:var(--label-4)}
 .sy-wl{font-size:12px;font-weight:600;min-height:16px}
 
