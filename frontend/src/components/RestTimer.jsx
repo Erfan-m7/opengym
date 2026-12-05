@@ -60,8 +60,8 @@ export default function RestTimer() {
           <div className="bar" aria-hidden="true"><i style={{ width: pct + '%' }} /></div>
         </div>
         <div className="acts">
-          <Button size="sm" icon="minus" aria-label="15 seconds less rest" onClick={() => addRest(-15)}>15s</Button>
-          <Button size="sm" icon="plus" aria-label="15 seconds more rest" onClick={() => addRest(15)}>15s</Button>
+          <Button size="sm" icon="minus" aria-label="15 seconds less on this rest" onClick={() => addRest(-15)}>15s</Button>
+          <Button size="sm" icon="plus" aria-label="15 seconds more on this rest" onClick={() => addRest(15)}>15s</Button>
           <Button size="sm" variant="primary" className="skip" aria-label="Skip the rest" onClick={stopRest}>Skip</Button>
         </div>
       </div>

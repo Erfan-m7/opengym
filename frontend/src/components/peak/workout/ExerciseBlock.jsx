@@ -32,9 +32,9 @@ function RestStep() {
     <div className="wo-rest">
       <span id="wo-rest-l">Rest between sets</span>
       <div className="stp" role="group" aria-labelledby="wo-rest-l">
-        <button type="button" aria-label="15 seconds less rest" onClick={() => setRestSec(sec - 15)}><Icon name="minus" /></button>
+        <button type="button" aria-label="Rest between sets: 15 seconds less" onClick={() => setRestSec(sec - 15)}><Icon name="minus" /></button>
         <span className="val"><span className="num" aria-live="polite">{mmss(sec)}</span></span>
-        <button type="button" aria-label="15 seconds more rest" onClick={() => setRestSec(sec + 15)}><Icon name="plus" /></button>
+        <button type="button" aria-label="Rest between sets: 15 seconds more" onClick={() => setRestSec(sec + 15)}><Icon name="plus" /></button>
       </div>
     </div>
   )

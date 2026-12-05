@@ -18,7 +18,9 @@ export function entryName(entry, ex = exOf(entry)) {
 /** The line under the name: the library exercise behind a Peak name, or what kind of entry it is. */
 export function entrySub(entry, ex = exOf(entry)) {
   const named = entry.ex || entry.label
-  const lib = named && !ex.missing && ex.n.toLowerCase() !== String(named).toLowerCase() ? ex.n : ''
+  // "split squats" under "Split squat" says nothing; "barbell full squat" under "Back squat" does
+  const same = (a, b) => a.toLowerCase().replace(/s$/, '') === b.toLowerCase().replace(/s$/, '')
+  const lib = named && !ex.missing && !same(ex.n, String(named)) ? ex.n : ''
   if (entry.kind === 'main') return lib
   return [KIND[entry.kind], lib].filter(Boolean).join(' · ')
 }

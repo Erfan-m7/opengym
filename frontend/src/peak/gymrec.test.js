@@ -58,7 +58,7 @@ describe('the curated exercises', () => {
   })
 
   it('keeps cardio, holds and stretches in the groups meant for them', () => {
-    for (const [gid, G] of Object.entries(GROUPS)) {
+    for (const G of Object.values(GROUPS)) {
       for (const [equip] of EQUIPS) {
         for (const x of G.ex[equip]) {
           const ex = EXIDX[x.id]
