@@ -58,7 +58,7 @@ export default function TargetList({ k, fold }) {
           <LiftRow key={y.id} ids={[exIdOf(y.ex)]} className={y.start ? 'new' : ''}>
             <span className="gy-tn">
               {y.ex}
-              {y.up && <span className="gy-up" title="More weight than last time"> ↑</span>}
+              {y.up && <><span className="gy-up" aria-hidden="true"> ↑</span><span className="gy-sr"> (more weight than last time)</span></>}
               {y.adj && <span className="gy-adjd" title={y.adj} aria-hidden="true" />}
               <span className="pk-tiny gy-rr">{y.range}</span>
             </span>

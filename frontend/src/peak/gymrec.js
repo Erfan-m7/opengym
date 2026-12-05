@@ -393,17 +393,18 @@ const mname = m => (MUSCLE_NAME[m] || m).toLowerCase()
  */
 export function weekLoad(k, loadOf) {
   const items = weekItems(k)
-  const load = typeof loadOf === 'function' ? loadOf(items) : {}
+  const known = typeof loadOf === 'function'
+  const load = known ? loadOf(items) : {}
   const trained = items.length > 0
   const ks = days(k, 7)
   const sessions = ks.filter(d => state.lifts[d] || ((state.gym && state.gym.workouts) || []).some(w => w && w.d === d)).length
-  const missed = trained ? MAJOR.filter(m => !(load[m] > 0)) : []
+  const missed = trained && known ? MAJOR.filter(m => !(load[m] > 0)) : []
   const worked = MAJOR.filter(m => load[m] > 0).sort((a, b) => load[b] - load[a])
   return {
     load, trained, days: sessions, missed, worked,
     missedTxt: !trained ? 'Nothing logged in the last 7 days.'
       : missed.length ? `No sets for ${andList(missed.map(mname))} in the last 7 days.`
-        : 'Every major muscle got some work in the last 7 days.',
+        : known ? 'Every major muscle got some work in the last 7 days.' : '',
   }
 }
 

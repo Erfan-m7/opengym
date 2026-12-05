@@ -307,8 +307,10 @@ describe('the last 7 days', () => {
     expect(weekLoad(K, loadOf).days).toBe(1)
   })
 
-  it('works without muscle data', () => {
-    expect(weekLoad(K)).toMatchObject({ load: {}, trained: true, missed: MAJOR })
+  it('names no gap without muscle data', () => {
+    expect(weekLoad(K)).toMatchObject({ load: {}, trained: true, days: 2, missed: [], missedTxt: '' })
+    state.lifts = { [D(1)]: { push: { ex: 'Bench press', kg: 50, reps: 8, sets: 3 } } }
+    expect(recommend(K).groups[0].id).not.toBe('missed')
   })
 })
 
