@@ -1,13 +1,21 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePeak, save, exportState, replaceState, resetState } from '../peak/store.js'
 import { useStore } from '../store/useStore.js'
 import { useUI, confirmSheet } from '../store/useUI.js'
 import { ACCENTS, todayISO } from '../lib/format.js'
+import { downloadText } from '../lib/plan-share.js'
 import { webauthnOK } from '../lib/api.js'
 import { registerSheet, signInWithPasskey } from './Login.jsx'
 import Header from '../components/Header.jsx'
 import { Section, Row, Switch, Segmented, NumberField } from '../components/ui.jsx'
+import '../styles/data.css'
+
+// The import and share sheets and the printable plan load when they are asked for: the importer
+// carries the exercise dataset (888 KB), and none of the three belongs in the first chunk.
+const loadImport = () => import('../components/peak/data/ImportSheet.jsx')
+const loadShare = () => import('../components/peak/data/ShareSheet.jsx')
+const PlanPrint = lazy(() => import('./PlanPrint.jsx'))
 
 const toast = msg => useUI.getState().toast(msg)
 const TIME = /^\d\d:\d\d$/
@@ -38,6 +46,9 @@ export default function Settings() {
   const navigate = useNavigate()
   const { user, config, signOut, signOutAll } = useStore()
   const fileRef = useRef(null)
+  const loading = useRef(false)
+  const [printing, setPrinting] = useState(false)
+  const closePrint = useCallback(() => setPrinting(false), [])
   const p = state.profile
   const prefs = state.prefs || {}
 
@@ -47,14 +58,18 @@ export default function Settings() {
 
   const back = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/today'))
 
-  const doExport = () => {
-    const blob = new Blob([JSON.stringify(exportState(), null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `peak-system-backup-${todayISO()}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+  const doExport = () => downloadText(`peak-system-backup-${todayISO()}.json`, JSON.stringify(exportState(), null, 2))
+
+  // open a lazily loaded sheet; a second tap while it loads does nothing
+  const openLazy = (load, run) => {
+    if (loading.current) return
+    loading.current = true
+    load().then(run)
+      .catch(() => toast('Could not load that. Check your connection and try again'))
+      .finally(() => { loading.current = false })
   }
+  const openImport = () => openLazy(loadImport, m => m.openImportSheet())
+  const openShare = () => openLazy(loadShare, m => m.openShareSheet({ onPrint: () => setPrinting(true) }))
 
   const doImport = async e => {
     const file = e.target.files && e.target.files[0]
@@ -62,6 +77,7 @@ export default function Settings() {
     if (!file) return
     let parsed = null
     try { parsed = JSON.parse(await file.text()) } catch { /* reported below */ }
+    if (parsed && parsed.kind === 'peak-plan') { toast('That is a shared plan. Open Share your plan, then Import a plan'); return }
     const ok = parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
       (typeof parsed.profile === 'object' || typeof parsed.log === 'object' || Array.isArray(parsed.areas) || Array.isArray(parsed.focus))
     if (!ok) { toast('That file is not a Peak System backup'); return }
@@ -98,8 +114,6 @@ export default function Settings() {
       try { await signOutAll() } catch (err) { toast(err.message || 'Could not reach the server. Nothing was changed') }
     },
   })
-
-  const soon = () => toast('Coming in this build')
 
   const ai = !config
     ? { title: 'Server not reachable', subtitle: 'AI features use the built-in fallbacks' }
@@ -169,18 +183,22 @@ export default function Settings() {
       <Row icon="sparkles" iconTint={config?.ai ? 'var(--purple)' : 'var(--grey)'} title={ai.title} subtitle={ai.subtitle} />
     </Section>
 
-    <Section title="Data">
-      <Row icon="shuffle" iconTint="var(--teal)" title="Import training history" subtitle="FitNotes, Strong, Hevy, Apple Health" accessory="chevron" onClick={soon} />
-      <Row icon="link" iconTint="var(--teal)" title="Share your plan" accessory="chevron" onClick={soon} />
-      <Row icon="download" iconTint="var(--blue)" title="Export backup (JSON)" accessory="chevron" onClick={doExport} />
-      <Row icon="upload" iconTint="var(--blue)" title="Import backup" accessory="chevron" onClick={() => fileRef.current.click()} />
+    <Section title="Data" footer="A backup holds everything, for you. A shared plan holds what you intend to do and nothing you logged or measured, for someone else.">
+      <Row icon="download" iconTint="var(--blue)" title="Back up everything" subtitle="The full JSON file, for yourself" accessory="chevron" onClick={doExport} />
+      <Row icon="upload" iconTint="var(--blue)" title="Restore a backup" subtitle="Replaces what is here" accessory="chevron" onClick={() => fileRef.current.click()} />
+      <Row icon="link" iconTint="var(--acc)" title="Share your plan" subtitle="A file or a printed page. No personal data" accessory="chevron" onClick={openShare} />
+      <Row icon="shuffle" iconTint="var(--teal)" title="Import training history" subtitle="FitNotes, Strong, Hevy, Apple Health" accessory="chevron" onClick={openImport} />
       <Row icon="trash" iconTint="var(--red)" title="Reset everything" danger onClick={doReset} />
     </Section>
-    <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={doImport} />
+    <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={doImport} aria-label="Backup file" />
 
-    <div className="dim small" style={{ textAlign: 'center', lineHeight: 1.6 }}>
-      Peak System · built on <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener noreferrer">openGym</a>, free and open source (AGPL v3)<br />
+    <p className="da-about">
+      Peak System is free software (AGPL-3.0), built
+      on <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener noreferrer">openGym</a>
+      {' · '}<a href="https://github.com/Erfan-m7/opengym" target="_blank" rel="noopener noreferrer">Source</a><br />
       exercise data: hasaneyldrm/exercises-dataset
-    </div>
+    </p>
+
+    {printing && <Suspense fallback={null}><PlanPrint onClose={closePrint} /></Suspense>}
   </>
 }
