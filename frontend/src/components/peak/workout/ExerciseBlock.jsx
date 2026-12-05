@@ -125,7 +125,7 @@ export default function ExerciseBlock({ entry, ei, onToggle, onStartTimed }) {
     </div>
 
     {steps.length > 0 && (
-      <details className="wo-how" key={entry.id || name}>
+      <details className="wo-how" key={'how-' + (entry.id || name)}>
         <summary><span>How to do it · {steps.length} steps</span><Icon name="chevronDown" /></summary>
         <ol className="steps-list">{steps.map((st, i) => <li key={i}>{st}</li>)}</ol>
       </details>

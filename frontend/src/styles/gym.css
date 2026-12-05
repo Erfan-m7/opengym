@@ -97,7 +97,6 @@ button.gy-tg:active{opacity:.55}
 /* ----------------------------------------------------------- the program -- */
 .gy-prog{display:flex;flex-direction:column;gap:6px}
 .gy-pcols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-@media (min-width:640px){.gy-pcols{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .gy-pcol{
   display:flex;flex-direction:column;gap:2px;padding:12px 12px 4px;min-width:0;
   border-radius:var(--r);box-shadow:inset 0 0 0 var(--hair) var(--sep);
@@ -290,6 +289,9 @@ button.gy-tg:active{opacity:.55}
 .gy-w .gy-tg{font-size:15px}
 
 @media (min-width:1000px){
+  /* two columns: the session and program on the left, the lift log on the right */
+  .gy-cols>div:last-child>.gy-sec:first-child{margin-top:0}
+  .gy-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
   .gy-hs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
   .gy-hs>.btn{grid-column:1 / -1}
 }

@@ -131,7 +131,9 @@ export default function ForYou() {
     {r.notes.map(n => <p className="pk-note" key={n.kind}>{n.text}</p>)}
     <WeekMap week={r.week} body={(state.prefs || {}).body} />
     <p className="pk-tiny gy-how2">Tap an exercise to watch its demo. A and B add it to that session of your program.</p>
-    {r.groups.map(g => <Group key={g.id} g={g} recover={r.mode === 'recover'} />)}
+    <div className="gy-groups">
+      {r.groups.map(g => <Group key={g.id} g={g} recover={r.mode === 'recover'} />)}
+    </div>
     <p className="pk-tiny gy-foot">Added exercises join that session the next time you start it. The layout is this guide’s inference from the evidence, not a tested programme.</p>
   </>
 }

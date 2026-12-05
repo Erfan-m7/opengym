@@ -94,8 +94,8 @@ details[open]>summary .td-gchev{transform:rotate(180deg)}
 .td-rmk{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
 .td-rk{white-space:nowrap}
 .td-rk::before{content:'·';margin:0 5px}
-.td-tgts{display:flex;flex-direction:column;gap:10px}
 .td-guided{align-self:flex-start;min-height:44px}
+.td-cur .td-guided{align-self:stretch;margin-top:2px}
 .td-nowa{display:flex;align-items:center;gap:8px;margin-top:4px}
 .td-nowa .td-done{flex:1;width:auto;min-width:0}
 .td-nowa .td-skip{flex:none;min-height:44px}

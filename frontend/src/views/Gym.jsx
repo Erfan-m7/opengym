@@ -61,12 +61,18 @@ export default function Gym() {
   return <>
     <Header title="Gym" />
     <div className="gy-tabs"><Segmented options={TABS} value={tab} onChange={setTab} /></div>
-    {tab === 'today' && <>
-      <TodayCard onForYou={() => setTab('you')} />
-      <ProgramCard />
-      <LiftLog />
-      <StrengthChart e={key(new Date())} />
-    </>}
+    {tab === 'today' && (
+      <div className="cols gy-cols">
+        <div>
+          <TodayCard onForYou={() => setTab('you')} />
+          <ProgramCard />
+        </div>
+        <div>
+          <LiftLog />
+          <StrengthChart e={key(new Date())} />
+        </div>
+      </div>
+    )}
     {tab === 'you' && <ForYou />}
     {tab === 'library' && <>
       <p className="small muted gy-libn">{EXDB.length.toLocaleString('en')} exercises, each with an animated demo and steps.</p>
