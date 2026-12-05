@@ -53,3 +53,10 @@ export function actAreaOn(id) {
     ? `Added ${AREA[id].t}. That is ${state.areas.length} areas; three at a time holds better`
     : `Added ${AREA[id].t} to your check-in`)
 }
+
+// "Stop working on <area>": drops it from the check-in; everything logged for it stays
+export function actAreaOff(id) {
+  state.areas = state.areas.filter(x => x !== id)
+  save()
+  toast(`${AREA[id].t} removed from your check-in. Its data stays.`)
+}

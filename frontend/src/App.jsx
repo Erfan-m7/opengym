@@ -6,6 +6,9 @@ import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
 import { ACCENTS } from './lib/format.js'
 import { setNav, routeId } from './lib/nav.js'
+import { resetAI } from './lib/ai.js'
+import { twinInit } from './peak/twin.js'
+import { initLlm, initVoice } from './peak/log.js'
 import Icon from './components/Icon.jsx'
 import TabBar from './components/TabBar.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
@@ -28,6 +31,8 @@ import Settings from './views/Settings.jsx'
 const gymChunk = () => import('./views/gym-chunk.js')
 const Gym = lazy(() => gymChunk().then(m => ({ default: m.Gym })))
 const Workout = lazy(() => gymChunk().then(m => ({ default: m.Workout })))
+
+let voiceAsked = false   // StrictMode runs effects twice in dev; one dictation object is enough
 
 bindUI(useUI)   // lets the shared controls open sheets without importing the store at module scope
 
@@ -61,6 +66,16 @@ function Shell() {
   useEffect(() => { document.documentElement.lang = 'en' }, [])
   // every tab/route change starts at the top of the page
   useEffect(() => { window.scrollTo(0, 0) }, [loc.pathname])
+  // Claude is only there for a signed-in profile on a server with a key, so the engine's
+  // cached answer has to be asked again whenever who is signed in changes.
+  const uid = user ? user.id : ''
+  useEffect(() => {
+    if (!ready) return
+    resetAI()
+    twinInit()
+    initLlm()
+  }, [ready, uid])
+  useEffect(() => { if (!voiceAsked) { voiceAsked = true; initVoice() } }, [])
 
   const authed = user || isGuest
   if (!ready && !authed) return <div id="app"><Splash /></div>
