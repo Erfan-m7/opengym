@@ -19,10 +19,9 @@ setToast((msg, opts) => useUI.getState().toast(msg, opts))
 
 export const useStore = create((set, get) => {
   let pushTm = null
-  let pulling = false     // a pull is writing the server's copy in: that is not a local change
 
   onSave(() => {
-    if (pulling || !get().user) return
+    if (!get().user) return
     clearTimeout(pushTm)
     pushTm = setTimeout(() => { pushTm = null; get().pushState() }, PUSH_DELAY)
   })
@@ -46,6 +45,7 @@ export const useStore = create((set, get) => {
     localStorage.removeItem(GUEST)
     localStorage.removeItem(DIRTY)
     resetState()
+    useUI.getState().closeAll()
   }
 
   return {
@@ -88,8 +88,7 @@ export const useStore = create((set, get) => {
         const newer = has && (remote.updated || 0) > (state.updated || 0)
         const same = has && (remote.updated || 0) === (state.updated || 0)
         if (has && !dirty && (newer || !state.setup)) {
-          pulling = true
-          try { replaceState(remote) } finally { pulling = false }
+          replaceState(remote)     // does not run the onSave hooks, so nothing is pushed back
         } else if ((state.setup || dirty) && !(same && !dirty)) {
           await get().pushState()
         }
