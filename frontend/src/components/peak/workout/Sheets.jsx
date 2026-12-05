@@ -68,7 +68,8 @@ function PickerSheet({ close }) {
     const was = have.has(e.id)
     addExercise(e.id, { timed: isHold(e.n) })
     close()
-    toast(was ? 'Already in this workout' : 'Added to this workout')
+    // a new exercise is on screen at once; only the surprising case needs words
+    if (was) toast('Already in this workout')
   }
   return <>
     <h3>Add exercise</h3>
@@ -166,27 +167,30 @@ function FinishSheet({ close }) {
       <div className="muted small">
         {p.all ? 'Every set done.' : `${plural(p.left, 'set')} still unticked. What you ticked is what gets saved.`}
       </div>
-      <div className="tiles">
-        <div className="tile"><div className="l">Time</div><div className="v">{fmtDur(p.stats.ms)}</div></div>
-        <div className="tile"><div className="l">Sets done</div><div className="v">{p.stats.sets}</div></div>
-      </div>
-      {p.next.length > 0
-        ? <div className="wo-next">
-          <h4>Goes into your lift log, and what comes next</h4>
-          <ul>
-            {p.next.map(n => (
-              <li key={n.slot}>
-                <div className="ex">{n.ex}</div>
-                <div className="was">Today: {n.logged}</div>
-                <div className="nx"><Icon name="arrowRight" /><span>Next time: <b>{n.txt}</b></span></div>
-                {n.why.text && <div className="why">{n.why.text}</div>}
-              </li>
-            ))}
-          </ul>
+      {/* the summary scrolls; the two buttons stay in reach */}
+      <div className="wo-fin-body" tabIndex={0} role="group" aria-label="Summary">
+        <div className="tiles">
+          <div className="tile"><div className="l">Time</div><div className="v">{fmtDur(p.stats.ms)}</div></div>
+          <div className="tile"><div className="l">Sets done</div><div className="v">{p.stats.sets}</div></div>
         </div>
-        : <p className="muted small" style={{ marginBottom: 14 }}>No program lift was ticked, so the lift log stays as it is. The day still counts as trained.</p>}
+        {p.next.length > 0
+          ? <div className="wo-next">
+            <h4>Goes into your lift log, and what comes next</h4>
+            <ul>
+              {p.next.map(n => (
+                <li key={n.slot}>
+                  <div className="ex">{n.ex}</div>
+                  <div className="was">Today: {n.logged}</div>
+                  <div className="nx"><Icon name="arrowRight" /><span>Next time: <b>{n.txt}</b></span></div>
+                  {n.why.text && <div className="why">{n.why.text}</div>}
+                </li>
+              ))}
+            </ul>
+          </div>
+          : <p className="muted small" style={{ textAlign: 'left' }}>No program lift was ticked, so the lift log stays as it is. The day still counts as trained.</p>}
+      </div>
       <Button variant="primary" icon="flag" onClick={finish}>Finish</Button>
-      <div style={{ height: 8 }} />
+      <div style={{ height: 6 }} />
       <Button variant="ghost" onClick={close}>Keep going</Button>
     </div>
   )
