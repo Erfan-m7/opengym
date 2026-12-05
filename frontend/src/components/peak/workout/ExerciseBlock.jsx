@@ -7,7 +7,7 @@ import { nice } from '../../../peak/util.js'
 import { updateSet, addSet, removeSet, removeEntry, restSec, setRestSec } from '../../../peak/workout.js'
 import Media from '../../Media.jsx'
 import Icon from '../../Icon.jsx'
-import { Button, Check, NumberField } from '../../ui.jsx'
+import { Button, NumberField } from '../../ui.jsx'
 import { exOf, entryName, entrySub, mmss } from './parts.jsx'
 import { openSwap } from './Sheets.jsx'
 
@@ -112,7 +112,9 @@ export default function ExerciseBlock({ entry, ei, onToggle, onStartTimed }) {
             <button type="button" className="setgo" aria-label={`Start the timer for set ${i + 1}`} disabled={s.done || !!working}
               onClick={() => onStartTimed(i)}><Icon name="play" /></button>
           )}
-          <Check checked={s.done} onChange={() => onToggle(i)} aria-label={`Set ${i + 1} done`} />
+          {/* the shared Check, written out so it can carry the set's name */}
+          <button type="button" role="checkbox" aria-checked={!!s.done} aria-label={`Set ${i + 1} done`}
+            className={'chk' + (s.done ? ' on' : '')} onClick={() => onToggle(i)}><Icon name="check" /></button>
         </div>
       ))}
       <div className="wo-setacts">

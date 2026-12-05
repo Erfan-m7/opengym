@@ -2,7 +2,7 @@
 // training days and how the weights move. Every lift opens its tutorial; exercises the person added
 // to a session are listed under its accessories and can be taken out here.
 import Icon from '../../Icon.jsx'
-import { LiftRow, AccRows } from '../TargetList.jsx'
+import { LiftRow, LiftBtn, AccRows } from '../TargetList.jsx'
 import { usePeak } from '../../../peak/store.js'
 import { programCardModel } from '../../../peak/gym.js'
 import { exIdOf } from '../../../peak/gymmap.js'
@@ -17,10 +17,10 @@ export function PickRows({ session }) {
     const name = ex ? ex.n : 'Unknown exercise'
     return (
       <li className="acc gy-pk" key={p.id}>
-        <LiftRow.Inner ids={ex ? [p.id] : []}>
+        <LiftBtn ids={ex ? [p.id] : []}>
           <span className="gy-tn capitalize">{name}<span className="pk-tiny gy-rr">Added by you</span></span>
           <span className="gy-num">{p.rx || `${p.sets} × ${p.reps}`}</span>
-        </LiftRow.Inner>
+        </LiftBtn>
         <button type="button" className="gy-x" aria-label={`Remove ${name} from session ${session}`} onClick={() => actUnpick(session, p.id)}>
           <Icon name="xmark" />
         </button>

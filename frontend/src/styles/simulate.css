@@ -95,7 +95,8 @@
 .sm-err{color:var(--red)}
 
 .sm-busy{display:flex;align-items:center;gap:8px;color:var(--label-2)}
-.sm-busy:empty{display:none}
+/* always in the page so the announcement is heard; takes no room while empty */
+.sm-busy:empty{margin-bottom:-12px}
 .sm-spin{
   flex:none;width:14px;height:14px;border-radius:50%;
   border:2px solid currentColor;border-right-color:transparent;animation:sm-spin .8s linear infinite;

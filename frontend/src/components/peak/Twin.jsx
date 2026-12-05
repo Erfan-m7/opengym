@@ -49,7 +49,7 @@ function Build({ b, busy, focus }) {
       <p className="pk-tiny">Only the profile is saved, never your posts.</p>
       <Busy on={building}>{b.busyTxt}</Busy>
       {building
-        ? <div className="sm-acts"><Button size="sm" onClick={actTwinStop}>Stop</Button></div>
+        ? <div className="sm-acts"><Button variant="tinted" size="sm" onClick={actTwinStop}>Stop</Button></div>
         : (
           <div className="sm-acts">
             <Button variant="primary" size="sm" id="twbuild" disabled={!!busy} onClick={actTwinBuild}>Build my twin</Button>
@@ -125,7 +125,7 @@ function Ask({ a, busy, focus }) {
       <Horizon horizons={a.horizons} />
       <Busy on={running}>{a.busyTxt}</Busy>
       {running
-        ? <div className="sm-acts"><Button size="sm" onClick={actTwinStop}>Stop</Button></div>
+        ? <div className="sm-acts"><Button variant="tinted" size="sm" onClick={actTwinStop}>Stop</Button></div>
         : (
           <div className="sm-acts">
             <Button variant="primary" size="sm" disabled={!!busy} onClick={actTwinSim}>Simulate for me</Button>

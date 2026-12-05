@@ -13,19 +13,22 @@ import '../../styles/gym.css'
 
 const watch = ids => import('../../lib/exercise-sheet.jsx').then(m => m.openExercise(ids[0], { also: ids.slice(1) }))
 
-/** One row of a session list. With library ids it is a button that opens the tutorial. */
-export function LiftRow({ ids, className = '', children }) {
+/** The body of a session row. With library ids it is a button that opens the tutorial. */
+export function LiftBtn({ ids, children }) {
   const list = (ids || []).filter(Boolean)
-  if (!list.length) return <li className={className}><span className="gy-tg">{children}</span></li>
+  if (!list.length) return <span className="gy-tg">{children}</span>
   return (
-    <li className={className}>
-      <button type="button" className="gy-tg" onClick={() => watch(list)}>
-        {children}
-        <span className="gy-play" aria-hidden="true"><Icon name="play" /></span>
-        <span className="gy-sr">Watch the tutorial</span>
-      </button>
-    </li>
+    <button type="button" className="gy-tg" onClick={() => watch(list)}>
+      {children}
+      <span className="gy-play" aria-hidden="true"><Icon name="play" /></span>
+      <span className="gy-sr">Watch the tutorial</span>
+    </button>
   )
+}
+
+/** One row of a session list. */
+export function LiftRow({ ids, className = '', children }) {
+  return <li className={className}><LiftBtn ids={ids}>{children}</LiftBtn></li>
 }
 
 export function AccRows({ acc }) {
