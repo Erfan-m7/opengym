@@ -93,6 +93,14 @@ document.addEventListener("click", e => {
   else if (a === "simm") { ui.simM = b.dataset.v; render(1); focusBack(`[data-act="simm"][data-v="${b.dataset.v}"]`); }
   else if (a === "trainadj") { const k = b.dataset.k; doStep(k, "train", "d"); ui.day = k; ui.liftFix = true; render(1); focusBack(".lfix input"); }
   else if (a === "liftfix") { ui.day = runKey(); ui.liftFix = true; render(1); focusBack(".lfix input"); }
+  else if (a === "twinbuild") { twinBuild(); }
+  else if (a === "twinsim") { twinSimulate(); }
+  else if (a === "twinstop") { if (ui.twinCtl) ui.twinCtl.abort(); }
+  else if (a === "twinex") { ui.twinQ = b.dataset.v; render(1); focusBack("#twq"); }
+  else if (a === "twinshow") { ui.twinShow = +b.dataset.v; render(1); }
+  else if (a === "twinrebuild") { ui.twinRebuild = true; render(1); focusBack("#twtext"); }
+  else if (a === "twincancel") { ui.twinRebuild = false; ui.twinPosts = []; ui.twinFiles = []; ui.twinImgs = []; render(1); }
+  else if (a === "twinforget") { delete state.twin; delete state.twinRuns; ui.twinRebuild = false; save(); render(1); toast("Twin and its simulations deleted"); }
   else if (a === "undo") { const id = ui.undo && ui.undo.id; undoStep(); toastHide(); if (id) { const h = $(`.now [data-id="${id}"][data-how="d"]`), r = $(`.srow [data-act="tick"][data-id="${id}"]`); if (h) h.focus({preventScroll: true}); else if (r && r.offsetParent) r.focus({preventScroll: true}); } }
   else if (a === "prop") { const f = +b.dataset.from, t = +b.dataset.to, DN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]; state.char.trainDays = state.char.trainDays.filter(x => x !== f).concat(t).sort(); save(); render(1); toast(`Training moved from ${DN[f]} to ${DN[t]}. Change it any time on Character.`); }
   else if (a === "propno") { state.dismiss = state.dismiss || {}; state.dismiss[b.dataset.id] = b.dataset.k; save(); render(1); toast("Kept as it is. Asking again in 2 weeks."); }
@@ -154,13 +162,13 @@ document.addEventListener("submit", e => {
     state.lifts[ui.day] = s; setL(ui.day, "train", "lift"); ui.liftEdit = false; save(); render(1); toast("Session saved");
   }
 });
-document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-simsup]")) { ui.simSup = e.target.value; render(1); focusBack("#simsup"); return; } const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-twfile]")) { twinFiles(e.target); return; } if (e.target.matches && e.target.matches("[data-simsup]")) { ui.simSup = e.target.value; render(1); focusBack("#simsup"); return; } const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
   if (on.length > 3) { t.checked = false; err.textContent = "Three at most to start. Add more once these hold."; err.hidden = false; } else err.hidden = true; } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast").classList.contains("show")) { const inT = $("#toast").contains(document.activeElement); toastHide(); if (inT) focusBack('.now [data-how="d"]'); if (!ui.pf) return; }
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }
   const dy = e.target.closest && e.target.closest(".week .day"); if (dy && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const all = [...document.querySelectorAll(".week .day")], i = all.indexOf(dy) + (e.key === "ArrowRight" ? 1 : -1); if (all[i]) { all[i].click(); focusBack(`[data-act="day"][data-k="${all[i].dataset.k}"]`); } return; }
   if (e.target.id === "say" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
+document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
   document.querySelectorAll('[data-act="fv"]').forEach(b => { const s = b.querySelector(".num"); if (s) s.textContent = b.dataset.v ? base.filter(r => r[1] === b.dataset.v).length : base.length; }); } });
 document.addEventListener("change", e => {
   const t = e.target;
@@ -191,4 +199,4 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && ro
 
 render(); setSync(0);
 setInterval(() => { const a = document.activeElement; if (route() === "today" && !ui.pf && !ui.parsing && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !document.querySelector("details[open].why")) render(1); }, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && route() === "today") { const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(1); } }); connect(); initLlm(); initVoice();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && route() === "today") { const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) render(1); } }); connect(); initLlm(); initVoice(); twinInit();
