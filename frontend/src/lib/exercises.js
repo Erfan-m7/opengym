@@ -1,5 +1,8 @@
 import { EXDB } from './exercises-data.js'
 
+// A few names carry a degree sign that was decoded with the wrong charset upstream ("45в°").
+EXDB.forEach(e => { if (e.n.includes('в°')) e.n = e.n.replace('в°', '°') })
+
 export { EXDB }
 export const EXIDX = {}
 EXDB.forEach(e => { EXIDX[e.id] = e })

@@ -43,6 +43,7 @@
 .card.sm-chartc{margin-bottom:0}
 .sm-chart-i{position:relative;max-width:560px;margin:0 auto;touch-action:pan-y}
 .sm-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.sm-chart line,.sm-chart polyline{vector-effect:non-scaling-stroke}
 .sm-base{stroke:var(--label-3);stroke-width:1;stroke-dasharray:4 4}
 /* green whatever the accent: the caption names the colour */
 .sm-band{fill:color-mix(in srgb,var(--green) 22%,transparent)}
@@ -155,4 +156,7 @@
 /* two columns: the quick model on the left, the twin on the right */
 @media (min-width:1000px){
   .sm-cols{gap:22px}
+  /* the chart is drawn about 1.5× larger in a desktop column; its labels stay at reading size */
+  .sm-chart text{font-size:8px}
+  .sm-chart text.sm-end{font-size:9.5px}
 }
