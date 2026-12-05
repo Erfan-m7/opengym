@@ -55,6 +55,7 @@ function localParse(text, n, prev) {
   else if (has(/(?:afternoon|arvo|late|evening|night) (?:coffee|caffeine|energy drink)|(?:coffee|energy drink) (?:in the )?(?:afternoon|evening|arvo|at night)/)) o.caf = 2;
   else if (has(/no (?:coffee|caffeine) (?:after|past) (?:lunch|noon|midday|1|2)/)) o.caf = 1;
   // drinks: explicit counts only; "a few" unless a number is given; schooners 1.5, pints 2
+  waterParse(t, o);
   if (has(/\b(?:no drinks|didn'?t drink(?! much)|no alcohol|sober|alcohol-free|dry day|off the drink)\b/)) o.drinks = 0;
   else { let d = 0, any = false; const re = /(\d+|one|two|three|four|five|six|seven|eight|nine|ten|couple(?: of)?|few)\s+(?:standard drinks?|drinks?|beers?|schooners?|middies|pints?|wines?|glasses of wine|vodkas?|vodka sodas?|bourbons?|rums?|spirits?|shots?(?! of (?:espresso|coffee))|cocktails?|seltzers?|tinnies|cans? of beer|rtds?|ciders?)/g; let x;
     while ((x = re.exec(t))) { const w = x[1].replace(" of", ""), k = w === "couple" ? 2 : w === "few" ? 3 : toN(w); if (isNaN(k)) continue; any = true; d += /pint/.test(x[0]) ? k * 2 : /schooner|wine|rtd/.test(x[0]) ? k * 1.5 : k; }
@@ -108,6 +109,7 @@ ${prev ? `Earlier today they wrote: """${prev.slice(0, 1500)}"""\nAlready logged
 - social: 0 no contact, 1 message or call, 2 in person.
 - stress: 1 low, 2 some, 3 high.
 - drinks: integer standard drinks for the day. Can of beer 1, middy 1, schooner 1.5, pint 2, glass of wine 1.5, bottle of wine 7.5, shot or spirit and mixer 1, RTD can 1.5, cocktail 2.
+- water: integer glasses of water (250 ml each) for the day. 1 litre = 4, a 600 ml bottle = 2. Only if water is mentioned.
 - vice: include only the keys they mention: {"nicotine": bool, "cannabis": bool, "betting": bool}.
 - sun: 1 applied sunscreen, 2 they say they skipped or forgot it or got burnt, 0 only if they say UV was low or they stayed inside.
 - skin: 1 cleansed and moisturised, 0 skipped.
@@ -126,7 +128,7 @@ function cleanParsed(p) {
   const w = +p.weight_kg; if (w >= 40 && w <= 200) o.weight_kg = Math.round(w * 10) / 10;
   o.mood = int(p.mood, 1, 5); o.energy = int(p.energy, 1, 5); o.train = ["rest", "lift", "cardio", "sport"].includes(p.train) ? p.train : undefined;
   o.steps = int(p.steps, 1, 4); o.protein = int(p.protein, 0, 2); o.veg = int(p.veg, 0, 3); o.crea = int(p.crea, 0, 1); o.caf = int(p.caf, 0, 2);
-  o.out = int(p.out, 0, 2); o.social = int(p.social, 0, 2); o.stress = int(p.stress, 1, 3); o.drinks = int(Math.round(+p.drinks), 0, 40);
+  o.out = int(p.out, 0, 2); o.social = int(p.social, 0, 2); o.stress = int(p.stress, 1, 3); o.drinks = int(Math.round(+p.drinks), 0, 40); o.water = int(Math.round(+p.water), 0, 30);
   o.sun = int(p.sun, 0, 2); o.skin = int(p.skin, 0, 1); o.phone = int(p.phone, 0, 1); o.blocks = int(p.blocks, 0, 2);
   if (p.vice && typeof p.vice === "object") { const v = {}; for (const [kk, bit] of [["nicotine", 1], ["betting", 2], ["cannabis", 4]]) if (typeof p.vice[kk] === "boolean") v[bit] = p.vice[kk]; if (Object.keys(v).length) o.vice = v; }
   if (p.risk === true) o.risk = true;
@@ -138,7 +140,7 @@ function applyParsed(k, o) {
   const changed = [];
   if (o.bed || o.wake) { const s = state.sleep[k] || {}; state.sleep[k] = {b: o.bed || s.b || "", w: o.wake || s.w || ""}; changed.push("sleep"); }
   if (o.weight_kg) { state.w[k] = o.weight_kg; changed.push("weight"); }
-  for (const f of ["mood", "energy", "train", "steps", "protein", "veg", "crea", "caf", "out", "social", "stress", "drinks", "sun", "skin", "phone", "blocks"]) if (o[f] !== undefined) { setL(k, f, o[f]); changed.push(f); }
+  for (const f of ["mood", "energy", "train", "steps", "protein", "veg", "crea", "caf", "out", "social", "stress", "drinks", "water", "sun", "skin", "phone", "blocks"]) if (o[f] !== undefined) { setL(k, f, o[f]); changed.push(f); }
   if (o.vice) { let v = L(k).vice || 0; for (const [bit, on] of Object.entries(o.vice)) v = on ? v | +bit : v & ~+bit; setL(k, "vice", v); changed.push("vice"); }
   if (o.risk) { setL(k, "risk", 1); }
   if (o.lifts && o.lifts.length) { const cur = state.lifts[k] || {}; for (const l of o.lifts) { const id = slotOf(l.ex); if (!id) continue; cur[id] = {ex: l.ex, kg: l.kg, reps: l.reps, sets: l.sets || (cur[id] && cur[id].sets) || 3}; state.ex[id] = l.ex; } state.lifts[k] = cur; if (!L(k).train || L(k).train === "rest") setL(k, "train", "lift"); changed.push("lifts"); }
@@ -154,7 +156,8 @@ const PILL = {
   social: v => [["No people", "Messaged someone", "Saw people"][v], v ? "hi" : "lo"], stress: v => [["", "Stress low", "Some stress", "Stress high"][v], v === 3 ? "lo" : v === 1 ? "hi" : ""],
   drinks: v => [v ? plural(v, "drink") : "No drinks", v > 4 ? "lo" : v === 0 ? "hi" : ""], vice: v => [v ? ["Nicotine", "Betting", "Cannabis"].filter((_, i) => v & [1, 2, 4][i]).join(", ") : "No vices", v ? "lo" : "hi"],
   sun: v => [["UV low", "SPF on", "SPF skipped"][v], v === 2 ? "lo" : v === 1 ? "hi" : ""], skin: v => [v ? "Skincare done" : "Skincare skipped", v ? "hi" : ""], phone: v => [v ? "Phone down on time" : "Phone in bed", v ? "hi" : "lo"],
-  blocks: v => [["No focus block", "1 focus block", "2+ focus blocks"][v], v ? "hi" : ""]
+  blocks: v => [["No focus block", "1 focus block", "2+ focus blocks"][v], v ? "hi" : ""],
+  water: v => [plural(v, "glass").replace("glasss", "glasses") + " of water", v >= 8 ? "hi" : v <= 3 ? "lo" : ""]
 };
 function pills(k, n) {
   const l = L(k), out = [], hrs = slept(k);
@@ -165,7 +168,7 @@ function pills(k, n) {
   return out;
 }
 function missing(k) { const f = ciFields().filter(x => L(k)[x] === undefined).slice(0, 3); if (!slept(k)) f.unshift("sleep"); return f.slice(0, 3); }
-const MISS_LABEL = {sleep: "Sleep times", mood: "Mood", energy: "Energy", phone: "Phone", train: "Training", steps: "Steps", protein: "Protein", veg: "Veg", crea: "Creatine", caf: "Caffeine", out: "Outside", social: "People", stress: "Stress", drinks: "Drinks", vice: "Vices", sun: "Sunscreen", skin: "Skincare", blocks: "Focus"};
+const MISS_LABEL = {sleep: "Sleep times", mood: "Mood", energy: "Energy", phone: "Phone", train: "Training", steps: "Steps", protein: "Protein", veg: "Veg", crea: "Creatine", caf: "Caffeine", out: "Outside", social: "People", stress: "Stress", drinks: "Drinks", vice: "Vices", sun: "Sunscreen", skin: "Skincare", blocks: "Focus", water: "Water"};
 
 function logCard(n, sel, today) {
   const ps = pills(sel, n), miss = missing(sel), busy = ui.parsing, note = state.notes && state.notes[sel];
@@ -185,7 +188,7 @@ function sleepForm(sel, n) { const sl = state.sleep[sel] || {};
     <div class="field"><label for="l-k">Woke</label><input class="inp num" id="l-k" name="k" type="time" value="${esc(sl.w || "")}"></div></form>
     <button class="c" data-act="asplan">As planned: ${esc(n.bedTxt)} to ${esc(clock(state.profile.wake, 0).txt)}</button>`; }
 function weightForm(sel) { return `<form class="log one" data-form="log"><div class="field"><label for="l-w">Weight, kg</label><input class="inp num" id="l-w" name="w" type="number" inputmode="decimal" min="40" max="200" step="0.1" value="${esc(state.w[sel] || "")}"></div></form>`; }
-const RELIABLE = ["bed", "wake", "weight_kg", "drinks", "lifts", "mood", "energy", "protein", "crea", "caf", "train", "steps", "vice", "social", "stress", "phone", "blocks", "risk"];
+const RELIABLE = ["bed", "wake", "weight_kg", "drinks", "water", "lifts", "mood", "energy", "protein", "crea", "caf", "train", "steps", "vice", "social", "stress", "phone", "blocks", "risk"];
 function liftQuick(sel, only) { const cur = state.lifts[sel] || {};
   return `<form class="liftq" data-form="liftq">${SLOTS.filter(([id]) => cur[id] && (!only || id === only)).map(([id, label]) => `<div class="lq"><span class="ln2">${esc(cur[id].ex || label)}</span><label class="skip" for="q-k-${id}">kg</label><input class="inp num" id="q-k-${id}" name="kg-${id}" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${esc(cur[id].kg || "")}" placeholder="kg"><span aria-hidden="true">\u00d7</span><label class="skip" for="q-r-${id}">reps</label><input class="inp num" id="q-r-${id}" name="reps-${id}" type="number" inputmode="numeric" min="1" max="50" value="${esc(cur[id].reps)}"></div>`).join("")}<div class="row"><button class="btn sm" type="submit">Save</button></div></form>`; }
 async function sayDay(text) {

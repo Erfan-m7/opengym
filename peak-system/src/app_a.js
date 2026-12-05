@@ -32,7 +32,8 @@ const FIELDS = {
   out:     {t: "Daylight outdoors", o: [[0, "None"], [1, "Under 30 min"], [2, "30 min+"]]},
   social:  {t: "Time with people", o: [[0, "None"], [1, "Message or call"], [2, "In person"]]},
   stress:  {t: "Stress", o: [[1, "Low"], [2, "Some"], [3, "High"]]},
-  drinks:  {t: "Standard drinks", step: 1},
+  drinks:  {t: "Standard drinks", step: 1, unit: "drink"},
+  water:   {t: "Water, glasses", step: 1, unit: "glass"},
   vice:    {t: "Nicotine, cannabis or betting", multi: 1, o: [[0, "None"], [1, "Nicotine"], [4, "Cannabis"], [2, "Betting"]]},
   blocks:  {t: "Focus blocks", o: [[0, "None"], [1, "One"], [2, "Two+"]]},
   sun:     {t: "Sunscreen", o: [[0, "UV under 3"], [1, "SPF on"], [2, "Skipped"]]},
@@ -109,8 +110,7 @@ const LIFE = [
   extra: (e, n) => { const wk = Object.keys(state.waist || {}).sort(), wl = wk.length ? state.waist[wk[wk.length - 1]] : null, wf = wk.length > 1 ? state.waist[wk[0]] : null;
     return `<section class="sec"><h2>Your targets</h2><div class="facts trio">${fact(["{p}", "g", "protein a day"], n)}${fact([String(n.meal), "g", "at each of 4 meals"], n)}${fact([n.gainLo + "\u2013" + n.gainHi, "g", "gained a week"], n)}</div></section>
     <section class="sec"><header><h2>Waist</h2><span class="tiny">Once a week, under 94 cm</span></header>${ui.waist ? `<form class="card pad wform" data-form="waist"><div class="row"><label class="skip" for="waist">Waist, cm</label><input class="inp num" id="waist" name="waist" type="number" inputmode="decimal" min="50" max="160" step="0.5" placeholder="${wl || "cm"}" style="max-width:120px"><button class="btn ghost sm" type="submit">Save waist</button></div><span class="small muted">${wl ? `Last ${wl} cm${wf != null ? ` \u00b7 ${sg(wl - wf).replace(".00", "")} cm since ${nice(wk[0], {day: "numeric", month: "short"})}` : ""}` : ""}</span></form>` : `<div class="card pad"><span class="small">${wl ? `Last ${wl} cm` : "No waist logged yet"}</span> <button class="link gch" data-act="waist" aria-expanded="false">Log waist</button></div>`}</section>
-    <details class="card more"><summary>What men your age miss</summary><div class="list">${NUTRIENTS.map(r => `<div class="nut"><b>${r[0]}</b><span class="num small">${r[2]}</span><span class="small muted">${r[1] === "Most" ? "Most fall short" : r[1].includes("over") ? r[1].replace(" over", "") + " eat too much" : r[1] + " fall short"}. ${r[3]}.</span></div>`).join("")}</div></details>
-    <p class="tiny">Food or body checks feeling compulsive? Butterfly <a href="tel:1800334673">1800 33 4673</a></p>`; }},
+    <details class="card more"><summary>What men your age miss</summary><div class="list">${NUTRIENTS.map(r => `<div class="nut"><b>${r[0]}</b><span class="num small">${r[2]}</span><span class="small muted">${r[1] === "Most" ? "Most fall short" : r[1].includes("over") ? r[1].replace(" over", "") + " eat too much" : r[1] + " fall short"}. ${r[3]}.</span></div>`).join("")}</div></details>`; }},
 
  {id: "focus", t: "Focus and energy", sub: "Caffeine timing, daylight and attention", fields: ["caf", "out", "blocks"], lib: {c: 4},
   plan: "If it is after {coffee}, then I order decaf or water",
@@ -126,7 +126,7 @@ const LIFE = [
     const none = series(e, 7, "out").filter(v => v === 0).length;
     if (none >= 3) r.push(I(3, "fix", `${none} days without daylight outdoors`, "Each extra hour outdoors went with less tiredness and easier waking. Take a 10-minute walk outside after lunch.", null));
     const en = series(e, 7, "energy"), s = sleepStats(e);
-    if (en.length >= 4 && avg(en) < 3 && s.n >= 3 && s.avg >= 7) r.push(I(3, "fix", "Energy low despite enough sleep", "Check caffeine timing and daylight first. If tiredness lasts more than two weeks, see a GP.", ["When to see a GP", 'data-act="go" data-v="care"']));
+    if (en.length >= 4 && avg(en) < 3 && s.n >= 3 && s.avg >= 7) r.push(I(3, "fix", "Energy low despite enough sleep", "Check caffeine timing and daylight first. If tiredness lasts more than two weeks, see a GP.", null));
     if (en.length >= 4 && avg(en) >= 4) r.push(I(8, "win", `Energy is high: ${avg(en).toFixed(1)} of 5`, "Whatever you are doing with sleep, caffeine and daylight is working. Keep it.", null));
     return r; },
   chart: e => bars(days(e, 14).reverse().map(k => L(k).energy ?? null), {t: "Energy, last 14 days", max: 5, line: 4, lineLab: "Good", empty: "check-ins", warn: v => v <= 2, now: (a => a.length ? avg(a).toFixed(1) + " of 5" : "")(series(e, 14, "energy"))})},
@@ -149,7 +149,7 @@ const LIFE = [
     const m = series(e, 7, "mood"); if (m.length >= 4 && avg(m) >= 4) r.push(I(8, "win", `Mood is good: ${avg(m).toFixed(1)} of 5`, "Keep what is in your week now: training, people and daylight.", null));
     return r; },
   chart: e => bars(days(e, 14).reverse().map(k => L(k).mood ?? null), {t: "Mood, last 14 days", max: 5, line: 4, lineLab: "Good", empty: "check-ins", warn: v => v <= 2, now: (a => a.length ? avg(a).toFixed(1) + " of 5" : "")(series(e, 14, "mood"))}),
-  extra: e => (series(e, 7, "mood").filter(v => v <= 2).length >= 2 ? `<section class="sec"><header><h2>Talk to someone</h2><a class="link" href="#care" style="min-height:0">All support</a></header><div class="card list">${HELPLINES.filter(r => /Lifeline|MensLine|headspace/.test(r[0])).map(helpRow).join("")}</div></section>` : `<a class="card prow" href="#care">${icon("mood", "ic sm")}<span><b>Talk to someone</b><span class="small muted">Free, 24 hours: Lifeline 13 11 14</span></span>${icon("arrow", "ic xs")}</a>`)},
+  extra: () => ""},
 
  {id: "people", t: "People", sub: "Friends, family and a partner", fields: ["social"], lib: {q: "friend"},
   plan: "If it is Sunday evening, then I message two people to plan something this week",
@@ -161,8 +161,8 @@ const LIFE = [
    ["people", "Time with people 4 days a week", e => cnt(e, "social", v => v >= 1, 4, c => plural(c, "day") + " with people")],
    ["inperson", "See someone in person twice a week", e => cnt(e, "social", v => v >= 2, 2, c => plural(c, "day") + " in person")]],
   rules: e => { const r = [], so = series(e, 7, "social"), alone = so.filter(v => v === 0).length, met = so.filter(v => v >= 2).length;
-    if (so.length >= 3 && alone >= Math.max(3, so.length - 2)) r.push(I(2, "fix", "Little time with people this week", "Stronger relationships went with better long-term health across 148 studies. Message someone today and plan something specific: a session, a meal, a game.", planAct("people")));
-    else if (so.length >= 4 && !met) r.push(I(3, "fix", "No time in person this week", "Messages count, but time together counts more. Pick one person and a day before Friday.", planAct("people")));
+    if (so.length >= 3 && alone >= Math.max(3, so.length - 2)) r.push(I(2, "fix", "Little time with people this week", `Stronger relationships went with better long-term health across 148 studies. ${(p => p ? `Message ${p.n}` : "Message someone")(pplPick(e))} today and plan something specific: a session, a meal, a game.`, planAct("people")));
+    else if (so.length >= 4 && !met) r.push(I(3, "fix", "No time in person this week", `Messages count, but time together counts more. ${(p => p ? `Ask ${p.n} for a day before Friday.` : "Pick one person and a day before Friday.")(pplPick(e))}`, planAct("people")));
     else if (so.length >= 4 && met >= 2) r.push(I(8, "win", `In person on ${plural(met, "day")}`, "Keep the standing plans that made it happen.", null));
     return r; },
   chart: e => bars(days(e, 14).reverse().map(k => L(k).social ?? null), {t: "Time with people, last 14 days", max: 2, line: 1, lineLab: "Some", empty: "days", warn: v => v === 0, now: plural(series(e, 7, "social").filter(v => v >= 1).length, "day") + " in 7"}),
@@ -186,10 +186,10 @@ const LIFE = [
     const vi = series(e, 7, "vice"), nic = vi.filter(v => v & 1).length, bet = vi.filter(v => v & 2).length, can = vi.filter(v => v & 4).length;
     if (can >= 4) r.push(I(2, "fix", `Cannabis on ${can} of 7 days`, "Daily and high-potency use carry most of the risk, and regular use brings a small thinking deficit that fades after 72 hours off. Pick the days you will not use.", planAct("limits")));
     if (nic) r.push(I(2, "fix", `Nicotine on ${plural(nic, "day")}`, "Much of the calm nicotine gives is relief from its own withdrawal. Quitline is free on 13 7848.", ["Copy Quitline number", 'data-act="copy" data-v="13 7848"']));
-    if (bet) r.push(I(2, "fix", `Betting on ${plural(bet, "day")}`, "Over 70% of regular online bettors reported harm. BetStop blocks every licensed provider at once. Gambling Help is on 1800 858 858.", ["Copy Gambling Help number", 'data-act="copy" data-v="1800 858 858"']));
+    if (bet) r.push(I(2, "fix", `Betting on ${plural(bet, "day")}`, "Over 70% of regular online bettors reported harm. BetStop blocks every licensed provider at once.", null));
     return r; },
   chart: e => { const v = days(e, 14).reverse().map(k => L(k).drinks ?? null); return bars(v, {t: "Standard drinks, last 14 days", max: Math.max(6, ...v.filter(x => x != null)), line: 4, lineLab: "4", empty: "days", warn: x => x > 4, now: plural(sum(series(e, 7, "drinks")), "drink") + " in 7 days"}); },
-  extra: () => `<section class="sec"><h2>Free help</h2><div class="card list">${HELPLINES.filter(r => /Quitline|Gambling|Alcohol/.test(r[0])).map(helpRow).join("")}</div></section>`},
+  extra: () => ""},
 
  {id: "looks", t: "Skin and looks", sub: "Sunscreen, skin, sleep and build", fields: ["sun", "skin"], lib: {c: 5},
   plan: "If the UV index is 3 or above, then sunscreen goes on before I leave",
@@ -209,7 +209,7 @@ const LIFE = [
 const AREA = Object.fromEntries(LIFE.map(a => [a.id, a]));
 const GROUPS = [["Body", ["sleep", "train", "fuel", "looks"]], ["Mind", ["focus", "mood", "limits"]], ["Life", ["people"]]];
 const youNav = cur => sysNav(cur);
-const knowNav = cur => `<div class="knav"><nav class="seg" aria-label="Know">${[["protocol", "Protocol"], ["verdicts", "Claims"], ["care", "Care"]].map(([h, t]) => `<a href="#${h}"${cur === h ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav>${cur === "care" ? "" : `<a class="sosmini" href="tel:131114" aria-label="Call Lifeline, 13 11 14">Lifeline 13 11 14</a>`}</div>`;
+const knowNav = cur => `<div class="knav"><nav class="seg" aria-label="Know">${[["protocol", "Protocol"], ["verdicts", "Claims"]].map(([h, t]) => `<a href="#${h}"${cur === h ? ' aria-current="page"' : ""}>${t}</a>`).join("")}</nav></div>`;
 const HAB_AREA = {sleep: "sleep", phone: "sleep", lift: "train", move: "train", eat: "fuel", food: "fuel", creatine: "fuel", caffeine: "focus", limit: "limits", protect: "looks"};
 const SLOTS = [["squat", "Squat", ["Back squat", "Leg press", "Goblet squat"]], ["hinge", "Hinge", ["Romanian deadlift", "Deadlift", "Hip thrust"]],
   ["push", "Push", ["Bench press", "Dumbbell press", "Push-up"]], ["pull", "Pull", ["Barbell row", "Pull-up", "Lat pulldown"]], ["press", "Press", ["Overhead press", "Dumbbell shoulder press"]]];
@@ -316,13 +316,13 @@ function patterns(e) {
 }
 function safety(e) {
   const rk = days(e, 3).find(k => L(k).risk);
-  if (rk) return [Object.assign(I(0, "alert", "You mentioned not wanting to be here", "Please talk to someone now. Lifeline is 24 hours on 13 11 14, or call 000 if you are in danger. You can also see a GP.", ["Call Lifeline", 'data-act="go" data-v="care"']), {area: "mood", acts: [["Call Lifeline 13 11 14", 'data-act="tel" data-v="131114"'], ["See all support", 'data-act="go" data-v="care"']]})];
+  if (rk) return [Object.assign(I(0, "alert", "You mentioned not wanting to be here", "Please talk to someone now. Lifeline is 24 hours on 13 11 14, or call 000 if you are in danger. You can also see a GP.", ["Call Lifeline", 'data-act="tel" data-v="131114"']), {area: "mood", acts: [["Call Lifeline 13 11 14", 'data-act="tel" data-v="131114"']]})];
   if (state.ack && (fromKey(e) - fromKey(state.ack)) / 864e5 < 7 && days(e, 7).filter(k => k > state.ack && L(k).mood === 1).length < 3) return [];
   const ks = days(e, 60).filter(k => L(k).mood !== undefined), last = ks.slice(0, 10), m = last.map(k => L(k).mood), low = m.filter(v => v <= 2).length, vlow = m.filter(v => v === 1).length;
   const span = last.length ? Math.round((fromKey(last[0]) - fromKey(last[last.length - 1])) / 864e5) + 1 : 0, gap = ks.length ? Math.round((fromKey(e) - fromKey(ks[0])) / 864e5) : 0;
-  const acts = [["See support", 'data-act="go" data-v="care"'], ["I’ve talked to someone", 'data-act="ack"']];
-  if ((low >= 5 && span >= 10) || vlow >= 3) return [Object.assign(I(0, "alert", `Mood was low on ${low} of your last ${m.length} check-ins`, "Low mood that lasts two weeks is a reason to see a GP, not to push through. A mental health treatment plan gives Medicare rebates for up to 10 sessions a year. If you have thoughts of suicide, call Lifeline on 13 11 14 or 000 now.", acts[0]), {area: "mood", acts})];
-  if (gap >= 3 && m[0] <= 2) return [Object.assign(I(0, "alert", "Welcome back. Last time, your mood was low", "Pick up where you are. If low mood has lasted two weeks, see a GP. If you have thoughts of suicide, call Lifeline on 13 11 14 or 000 now.", acts[0]), {area: "mood", acts, wb: 1})];
+  const acts = [["I’ve talked to someone", 'data-act="ack"']];
+  if ((low >= 5 && span >= 10) || vlow >= 3) return [Object.assign(I(0, "alert", `Mood was low on ${low} of your last ${m.length} check-ins`, "Low mood that lasts two weeks is a reason to see a GP, not to push through. A mental health treatment plan gives Medicare rebates for up to 10 sessions a year.", acts[0]), {area: "mood", acts})];
+  if (gap >= 3 && m[0] <= 2) return [Object.assign(I(0, "alert", "Welcome back. Last time, your mood was low", "Pick up where you are. If low mood has lasted two weeks, see a GP.", acts[0]), {area: "mood", acts, wb: 1})];
   if (low >= 4 && m.length >= 4) return [Object.assign(I(1, "fix", `Mood flat or low on ${low} of ${m.length} days`, "Talking to someone early helps. If it lasts two weeks, see a GP.", acts[0]), {area: "mood"})];
   return [];
 }
@@ -335,6 +335,7 @@ function todayNotes(k, n) { const l = L(k), r = [], h = slept(k);
 const TONE_ORDER = {alert: 0, fix: 1, pattern: 2, start: 3, win: 4};
 function coach(ids, e, n, home) {
   let out = home || ids.includes("mood") ? safety(e) : [];
+  if (home || ids.includes("fuel")) { const w = waterRule(e); if (w) out.push(Object.assign(w, {area: "fuel"})); }
   for (const id of ids) { const a = AREA[id]; let r = a.rules(e, n).map(x => Object.assign(x, {area: id}));
     if (logged(a, e) < 3 && !r.some(x => x.tone === "start")) r.push(Object.assign(I(6, "start", `${a.t}: three days to your first read`, a.start, null), {area: id}));
     out = out.concat(r); }
@@ -392,9 +393,9 @@ function reviewCard(n) {
   h += `<div class="row">${top && top.area ? (pid => `<button class="btn ghost sm" data-act="plan" data-id="${pid}" data-review="1">${pid === top.area ? "Rewrite that plan" : "Plan " + esc(AREA[pid].t.toLowerCase())}</button>`)(((top.act || [])[1] || "").match(/data-act="plan" data-id="(\w+)"/)?.[1] || top.area) : ""}${!top && next ? `<button class="btn sm" data-act="area-on" data-id="${next.id}" data-review="1">Add ${esc(next.t)}</button>` : ""}<button class="btn ghost sm" data-act="reviewed">Keep my plans</button></div></section>`;
   return {html: h, focus: top ? top.title : null};
 }
-function ciFields() { const f = ["mood", "energy"]; for (const id of state.areas) for (const x of AREA[id].fields) if (!f.includes(x)) f.push(x); for (const x of state.xf || []) if (FIELDS[x] && !f.includes(x)) f.push(x); return ui.allf ? Object.keys(FIELDS) : f; }
+function ciFields() { const f = ["mood", "energy", "water"]; for (const id of state.areas) for (const x of AREA[id].fields) if (!f.includes(x)) f.push(x); for (const x of state.xf || []) if (FIELDS[x] && !f.includes(x)) f.push(x); return ui.allf ? Object.keys(FIELDS) : f; }
 function ciRow(f, k, n) { const F = FIELDS[f], v = L(k)[f];
-  if (F.step) return `<div class="ci"><span class="cl" id="cl-${f}">${esc(F.t)}</span><div class="stepper" role="group" aria-labelledby="cl-${f}"><button class="sb" data-act="step" data-f="${f}" data-d="-1" aria-label="One fewer drink">\u2212</button><output class="num" aria-live="polite">${v ?? "\u2013"}</output><button class="sb" data-act="step" data-f="${f}" data-d="1" aria-label="One more drink">+</button></div></div>`;
+  if (F.step) return `<div class="ci"><span class="cl" id="cl-${f}">${esc(F.t)}</span><div class="stepper" role="group" aria-labelledby="cl-${f}"><button class="sb" data-act="step" data-f="${f}" data-d="-1" aria-label="One fewer ${F.unit || "drink"}">\u2212</button><output class="num" aria-live="polite">${v ?? "\u2013"}</output><button class="sb" data-act="step" data-f="${f}" data-d="1" aria-label="One more ${F.unit || "drink"}">+</button></div></div>`;
   const on = val => F.multi ? (val === 0 ? v === 0 : v !== undefined && (v & val) > 0) : v === val;
   return `<div class="ci"><span class="cl" id="cl-${f}">${esc(fill(F.t, n))}</span><div class="cs" role="group" aria-labelledby="cl-${f}">${F.o.map(([val, lab]) => `<button class="c" data-act="ci" data-f="${f}" data-v="${val}" aria-pressed="${on(val)}">${esc(fill(lab, n))}</button>`).join("")}</div></div>`; }
 function ciCount(k) { const f = ["mood", "energy"].concat(...state.areas.map(id => AREA[id].fields), state.xf || []).filter((x, i, a) => a.indexOf(x) === i); return {c: f.filter(x => L(k)[x] !== undefined).length + (slept(k) ? 1 : 0), n: f.length + 1}; }
@@ -443,12 +444,13 @@ function vArea(a) {
   h += `<section class="card pad"><div class="gc">${ring(m ? m.p : lg >= 3 ? 0 : lg / 3, m ? st.c : "s", `<b class="num">${m ? (m.ring || (m.p >= 1 ? "Met" : Math.round(m.p * 100) + "%")) : lg >= 3 ? "\u2013" : lg + "/3"}</b>`, 84)}<div class="gt"><span class="gname">${esc(fill(g[1], n))} <button class="link gch" data-act="gedit" data-id="${a.id}" aria-expanded="${ui.gedit === a.id}">Change</button></span>
     <span class="small"><b>${m ? esc(m.now) : lg >= 3 ? "No data for this goal yet" : `First read in ${3 - lg} ${3 - lg === 1 ? "day" : "days"}`}</b>${m && m.p < 1 ? ` <span class="ts ${st.c}">${st.t}</span>` : ""}</span></div></div>
     ${ui.gedit === a.id ? `<div class="gopts" role="group" aria-label="Choose a goal">${a.goals.map(x => `<button class="c" data-act="setgoal" data-id="${a.id}" data-v="${x[0]}" aria-pressed="${x[0] === g[0]}">${esc(fill(x[1], n))}</button>`).join("")}</div>` : ""}${on ? "" : `<div class="row"><button class="btn sm" data-act="area-on" data-id="${a.id}">Work on this</button></div>`}</section>`;
+  if (a.lead) h += a.lead(e, n);
   if (on) h += `<section class="sec"><header><h2>Coach</h2>${fixes ? `<span class="fx">${fixes} to fix</span>` : ""}</header><div class="card list">${ins.length ? insRow(ins[0], ins[0].area !== a.id, 1) + (ins.length > 1 ? `<details class="moreins"><summary>See ${ins.length - 1} more</summary>${ins.slice(1).map(x => insRow(x, x.area !== a.id, 1)).join("")}</details>` : "") : `<div class="empty">Nothing to change right now.</div>`}</div></section>`;
   if (on) h += ui.pedit === a.id ? `<section class="sec"><h2>Your plan</h2><form class="card pad" data-form="plan" data-id="${a.id}"><label class="tiny" for="plan-${a.id}">If [time or cue], then [action]</label><textarea class="inp ta" id="plan-${a.id}" name="plan" maxlength="160" rows="2">${esc(plan)}</textarea><div class="row"><button class="btn sm" type="submit">Save plan</button><button class="btn ghost sm" type="button" data-act="pedit" data-id="${a.id}">Cancel</button></div></form></section>`
     : `<section class="sec"><header><h2>Your plan</h2><button class="link" data-act="pedit" data-id="${a.id}" style="min-height:0">Edit</button></header><div class="card planc">${ifThen(plan)}</div></section>`;
   if (a.chart) h += a.chart(e, n);
   if (a.extra) h += a.extra(e, n);
-  h += `<section class="sec"><details class="card more"><summary>The evidence</summary><div class="facts" style="padding:0 16px">${facts.map(s => fact(s, n)).join("")}</div><div class="pad">${pts(a.learn())}<div><button class="link" data-act="lib" ${lib}>Related claims in the Library</button></div></div></details>
+  h += `<section class="sec"><details class="card more"><summary>The evidence</summary><div class="facts" style="padding:0 16px">${facts.map(s => fact(s, n)).join("")}</div><div class="pad">${pts(a.learn())}<div><a class="link" href="#verdicts">Check a claim</a></div></div></details>
     ${on ? `<div><button class="link" data-act="area-off" data-id="${a.id}">Stop working on ${esc(a.t.toLowerCase())}</button></div>` : ""}</section>`;
   return h;
 }

@@ -12,12 +12,14 @@ function calEvents() {
   const pm = toMin(n.bed) - 30, bm = toMin(n.bed);
   ev.push({label: `Phone down, daily at ${tclock((pm + 1440) % 1440)}`, input: {summary: "Peak · Phone down", startTime: iso(k, (pm + 1440) % 1440), endTime: add(k, (pm + 1440) % 1440, 10), recurrenceData: ["RRULE:FREQ=DAILY"], availability: "AVAILABILITY_FREE", overrideReminders: [{method: "popup", minutes: 0}], description: "On the charger outside the bedroom."}});
   ev.push({label: `In bed, daily at ${tclock(bm)}`, input: {summary: "Peak · In bed", startTime: iso(k, bm), endTime: add(k, bm, 15), recurrenceData: ["RRULE:FREQ=DAILY"], availability: "AVAILABILITY_FREE", overrideReminders: [{method: "popup", minutes: 0}], description: "Lights out. Same wake time tomorrow."}});
+  { const wm = toMin(state.profile.wake || "07:00"), ts = [180, 360, 540].map(o => (wm + o) % 1440);
+    ev.push({label: `Water, daily at ${ts.map(tclock).join(", ")}`, inputs: ts.map(m => ({summary: "Peak · Glass of water", startTime: iso(k, m), endTime: add(k, m, 5), recurrenceData: ["RRULE:FREQ=DAILY"], availability: "AVAILABILITY_FREE", overrideReminders: [{method: "popup", minutes: 0}], description: `About ${waterTarget(k)} glasses today. Log it on Today.`}))}); }
   return ev;
 }
 function calRow() {
   if (ui.calOff) return "";
   const done = state.cal && state.cal.added;
-  if (ui.calConfirm) { const ev = calEvents(); return `<div class="prow calc" data-key="cal">${icon("week", "ic sm")}<span><b>Add ${ev.length} repeating events to Google Calendar?</b><span class="small muted">${ev.map(e => esc(e.label)).join(" · ")}. They start today. If your plan changes, edit or delete them in Google Calendar.</span><span class="row" style="margin-top:6px"><button class="btn sm" data-act="calgo">Add ${ev.length} events</button><button class="btn ghost sm" data-act="calno">Cancel</button></span></span></div>`; }
+  if (ui.calConfirm) { const ev = calEvents(); return `<div class="prow calc" data-key="cal">${icon("week", "ic sm")}<span><b>Add ${ev.reduce((s, x) => s + (x.inputs ? x.inputs.length : 1), 0)} repeating events to Google Calendar?</b><span class="small muted">${ev.map(e => esc(e.label)).join(" · ")}. They start today. If your plan changes, edit or delete them in Google Calendar.</span><span class="row" style="margin-top:6px"><button class="btn sm" data-act="calgo">Add ${ev.length} events</button><button class="btn ghost sm" data-act="calno">Cancel</button></span></span></div>`; }
   return `<button class="prow pbtn" data-act="calask" data-key="cal">${icon("week", "ic sm")}<span><b>${done ? "In your Google Calendar" : "Put my plan in Google Calendar"}</b><span class="small muted">${done ? `Added ${esc(nice(state.cal.added, {day: "numeric", month: "short"}))}. Reminders arrive even with this page closed.` : "Reminders for training, focus, phone down and bed"}</span></span>${icon("arrow", "ic xs")}</button>`;
 }
 async function calAdd() {
@@ -27,7 +29,8 @@ async function calAdd() {
   try { const lt = await mcp.listTools(CAL_SERVER), s = (lt.servers || []).find(x => x.server === CAL_SERVER); if (!s || !(s.tools || []).some(t => t.name === "create_event")) throw {code: "server_not_connected"}; }
   catch (e) { ui.calBusy = false; render(1); toast(e && e.code === "blocked_by_policy" ? "Your organisation blocks calendar access here" : "Connect Google Calendar in claude.ai Settings, Connectors"); return; }
   let ok = 0;
-  for (const x of ev) { try { await mcp.callTool(CAL_SERVER, "create_event", x.input); ok++; } catch (e) { if (e && (e.code === "needs_reauth" || e.code === "server_not_connected")) { toast("Reconnect Google Calendar in claude.ai Settings, Connectors"); break; } } }
+  const all = ev.flatMap(x => x.inputs || [x.input]);
+  for (const inp of all) { try { await mcp.callTool(CAL_SERVER, "create_event", inp); ok++; } catch (e) { if (e && (e.code === "needs_reauth" || e.code === "server_not_connected")) { toast("Reconnect Google Calendar in claude.ai Settings, Connectors"); break; } } }
   ui.calBusy = false; if (ok) { state.cal = {added: runKey(), n: ok}; save(); }
-  render(1); toast(ok === ev.length ? `Added ${ok} repeating events` : ok ? `Added ${ok} of ${ev.length} events` : "Nothing was added");
+  render(1); toast(ok === all.length ? `Added ${ok} repeating events` : ok ? `Added ${ok} of ${all.length} events` : "Nothing was added");
 }

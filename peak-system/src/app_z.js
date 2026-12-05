@@ -1,6 +1,6 @@
 /* ---------- shell ---------- */
-const VIEWS = {today: vToday, week: vWeek, system: vSystem, simulate: vSim, character: vChar, you: vSystem, areas: vAreas, verdicts: vVerdicts, know: vVerdicts, protocol: vProtocol, care: vCare};
-const TAB_OF = {you: "system", character: "system", areas: "system", simulate: "system", know: "protocol", verdicts: "protocol", care: "protocol"};
+const VIEWS = {today: vToday, week: vWeek, system: vSystem, simulate: vSim, character: vChar, you: vSystem, areas: vAreas, verdicts: vClaims, know: vClaims, protocol: vProtocol};
+const TAB_OF = {you: "system", character: "system", areas: "system", simulate: "system", know: "protocol", verdicts: "protocol"};
 function route() { const h = location.hash.slice(1); return VIEWS[h] || AREA[h] ? h : "today"; }
 function render(keep) { const fs = ui.focusStat; ui.focusStat = false;
   const r = route(), y = window.scrollY, tab = "#" + (TAB_OF[r] || (AREA[r] ? "system" : r));
@@ -61,6 +61,9 @@ document.addEventListener("click", e => {
   const vv = !e.target.closest("a,button") && e.target.closest(".v"); if (vv) { vv.classList.toggle("open"); vv.setAttribute("aria-expanded", vv.classList.contains("open")); return; }
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act, id = b.dataset.id;
+  if (a.startsWith("ppl") && pplAct(a, b)) return;
+  if (a.startsWith("claim") && claimAct(a, b)) return;
+  if (a === "water") { waterAct(b); return; }
   if (b.dataset.review) { state.reviewed = reviewDue().due; save(); }
   if (a === "ci") { const v = parseV(b.dataset.v), f = b.dataset.f; const F = FIELDS[f], cur = L(ui.day)[f]; setL(ui.day, f, F.multi ? (v === 0 ? (cur === 0 ? undefined : 0) : ((cur || 0) ^ v) || 0) : cur === v ? undefined : v); save(); flash(); render(1); focusBack(`[data-act="ci"][data-f="${f}"][data-v="${b.dataset.v}"]`); }
   else if (a === "step") { const f = b.dataset.f, cur = L(ui.day)[f], d = +b.dataset.d; setL(ui.day, f, cur === undefined ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(30, cur + d))); save(); flash(); render(1); focusBack(`[data-act="step"][data-f="${f}"][data-d="${b.dataset.d}"]`); }
@@ -142,6 +145,8 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { const v = e.target.closest && e.target.closest(".v"); if (v && e.target === v && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); v.click(); } });
 document.addEventListener("submit", e => {
   e.preventDefault(); const f = e.target, el = f.elements, kind = f.dataset.form;
+  if (kind === "ppl") { pplAdd(el); return; }
+  if (kind === "claim") { ui.claimQ = el.claimq.value; if (!ui.claimBusy) claimCheck(); return; }
   if (kind === "liftq") { ui.liftFix = false; const cur = state.lifts[ui.day] || {}; for (const [id] of SLOTS) if (cur[id] && el["reps-" + id]) { const r = +el["reps-" + id].value, kg = +el["kg-" + id].value || 0; if (r > 0) cur[id] = Object.assign({}, cur[id], {reps: r, kg}); } state.lifts[ui.day] = cur; ui.pf = null; save(); flash(); render(1); toast("Lifts updated"); return; }
   if (kind === "say") { const v = el.say.value.trim(); if (v && !ui.parsing) { if (ui.listening && ui.dict) ui.dict.stop().catch(() => {}); sayDay(v); } else if (!v) { ui.sayMsg = "Write or say a sentence about your day first."; render(1); focusBack("#say"); } return; }
   if (kind === "plan") { const v = el.plan.value.trim(), id = f.dataset.id; if (v) state.plans[id] = v; else delete state.plans[id]; ui.pedit = null; let msg = "Plan saved";
@@ -172,7 +177,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast"
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }
   const dy = e.target.closest && e.target.closest(".week .day"); if (dy && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const all = [...document.querySelectorAll(".week .day")], i = all.indexOf(dy) + (e.key === "ArrowRight" ? 1 : -1); if (all[i]) { all[i].click(); focusBack(`[data-act="day"][data-k="${all[i].dataset.k}"]`); } return; }
   if (e.target.id === "say" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
+document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.id === "claimq") ui.claimQ = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
   document.querySelectorAll('[data-act="fv"]').forEach(b => { const s = b.querySelector(".num"); if (s) s.textContent = b.dataset.v ? base.filter(r => r[1] === b.dataset.v).length : base.length; }); } });
 document.addEventListener("change", e => {
   const t = e.target;

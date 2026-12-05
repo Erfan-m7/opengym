@@ -12,7 +12,8 @@ const LEVERS = {
   out: {t: "Daylight", area: "focus", node: "Daylight"},
   people: {t: "Time with people", area: "people", node: "People"},
   calm: {t: "Low stress the day before", area: "mood", node: "Stress"},
-  protein: {t: "Protein target hit", area: "fuel", node: "Food"}
+  protein: {t: "Protein target hit", area: "fuel", node: "Food"},
+  water: {t: "Water target hit", area: "fuel", node: "Water"}
 };
 const OUTCOMES = {energy: {t: "energy", node: "Energy", fmt: v => v.toFixed(1) + " of 5"}, mood: {t: "mood", node: "Mood", fmt: v => v.toFixed(1) + " of 5"}, sleepH: {t: "sleep", node: "Sleep", fmt: v => hm(v)}};
 const pk1 = d => key(addDays(fromKey(d), -1));
@@ -28,12 +29,13 @@ const LV = {
   out: d => { const v = L(d).out; return v === undefined ? null : v >= 1; },
   people: d => { const v = L(d).social; return v === undefined ? null : v >= 1; },
   calm: d => { const v = L(pk1(d)).stress; return v === undefined ? null : v === 1 ? true : v === 3 ? false : null; },
-  protein: d => { const v = L(d).protein; return v === undefined ? null : v === 2 ? true : v === 0 ? false : null; }
+  protein: d => { const v = L(d).protein; return v === undefined ? null : v === 2 ? true : v === 0 ? false : null; },
+  water: d => { const v = L(d).water; if (v === undefined) return null; const t = waterTarget(d); return v >= t * .8 ? true : v <= t * .5 ? false : null; }
 };
 const OV = {energy: d => L(d).energy ?? null, mood: d => L(d).mood ?? null, sleepH: d => slept(d) || null};
 // which outcome each lever may plausibly touch (same day, or that night's sleep for evening levers)
 const PAIRS = [["sleep", "energy"], ["sleep", "mood"], ["bed", "energy"], ["dry", "energy"], ["dry", "sleepH"], ["dry", "mood"], ["caf", "sleepH"], ["phone", "sleepH"],
-  ["train", "mood"], ["train", "energy"], ["out", "energy"], ["out", "mood"], ["people", "mood"], ["calm", "sleepH"], ["protein", "energy"]];
+  ["train", "mood"], ["train", "energy"], ["out", "energy"], ["out", "mood"], ["people", "mood"], ["calm", "sleepH"], ["protein", "energy"], ["water", "energy"], ["water", "mood"]];
 const LINK_CACHE = {};
 function linkStats(e, nd = 56) {
   const ck = e + "|" + state.updated; if (LINK_CACHE[ck]) return LINK_CACHE[ck];
@@ -68,7 +70,7 @@ const linkTxt = x => { const o = OUTCOMES[x.oc]; return x.oc === "sleepH" ? `${h
 const linkStrength = x => x.pooled ? "early sign, may overlap with weekends" : x.t >= 3 ? "clear" : "early sign";
 // the map: nodes on a ring, edges for links that show; thicker = stronger
 function linkMap(L0, opts = {}) {
-  const nodes = ["Sleep", "Energy", "Mood", "Training", "Food", "Daylight", "People", "Caffeine", "Alcohol", "Phone", "Stress"], W = 300, H = 270, cx = W / 2, cy = H / 2 + 2, R = 100, pos = {};
+  const nodes = ["Sleep", "Energy", "Mood", "Training", "Food", "Daylight", "People", "Caffeine", "Alcohol", "Phone", "Stress", "Water"], W = 300, H = 270, cx = W / 2, cy = H / 2 + 2, R = 100, pos = {};
   nodes.forEach((nm, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length; pos[nm] = [cx + R * Math.cos(a) * 1.15, cy + R * Math.sin(a)]; });
   const used = new Set(); for (const x of L0.shown) { used.add(LEVERS[x.lv].node); used.add(OUTCOMES[x.oc].node); }
   const kn = L0.keystone ? LEVERS[L0.keystone.lv].node : null;

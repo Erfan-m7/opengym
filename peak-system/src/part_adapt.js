@@ -37,7 +37,7 @@ function adapt(k, n) {
   // 7. mood low three logged days running
   const moods = days(pk, 7).map(x => L(x).mood).filter(v => v !== undefined).slice(0, 3);
   if (moods.length === 3 && moods.every(v => v <= 2)) { A.items.out = {do: "20 minutes outside, moving.", adj: "Mood low 3 days running. Daylight and movement help most."};
-    if (!state.areas.includes("people")) A.add.push({id: "social", label: "Reach out to one person", area: "people", off: 600, do: "Message, call or see a friend.", why: "Regular contact with people is one of the strongest predictors of mood.", adj: "Mood low 3 days running."});
+    if (!state.areas.includes("people")) A.add.push(Object.assign({id: "social", area: "people", off: 600}, pplStep(k), { why: "Regular contact with people is one of the strongest predictors of mood.", adj: "Mood low 3 days running."}));
     note("mood", "Low stretch: outside and people", "Mood low 3 days running, so the day adds time outside and one person to reach out to."); }
   // 8. a training day you keep missing: propose a move (you decide)
   const dis = state.dismiss || {};
