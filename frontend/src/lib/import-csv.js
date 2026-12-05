@@ -446,8 +446,8 @@ export function parseWorkoutCSV(text, { assume = 'kg' } = {}) {
 /* ------------------------------------------------------- body weight ------ */
 
 const HEALTH_MARK = 'HKQuantityTypeIdentifierBodyMass'
-// a plausible adult body weight; anything else is a typo or a different quantity
-const BW_OK = kg => kg >= 25 && kg <= 400
+// the range Peak's own weight form accepts; anything else is a typo or a different quantity
+const BW_OK = kg => kg >= 40 && kg <= 200
 
 /**
  * Body-weight history from Apple Health, or any CSV with a date and a weight.

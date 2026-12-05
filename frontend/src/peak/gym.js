@@ -1,10 +1,10 @@
 /* the gym program: two full-body sessions, alternating; double progression */
 import {
   state, ui, save, toast, L, setL,
-  key, addDays, fromKey,
+  key, addDays, fromKey, nice,
   SLOTS, nums, liftHist, liftStalled, liftTxt,
 } from './core.js'
-import { capacity } from './cap.js'
+import { capacity, applyCapacity, MODES } from './cap.js'
 import { runKey } from './run.js'
 
 // main lifts: rep range lo..hi, weight step inc (kg), first-session estimate bw × body weight
@@ -142,6 +142,38 @@ export function programCardModel() {
     then: col(nextS === 'A' ? 'B' : 'A'),
     rulesTitle: 'How the weights move',
     rules: PROG_RULES,
+  }
+}
+
+/* The top of the Gym page: today's session, whether it is logged or under way, and what today's
+   capacity mode asks of it. `cap` is null on a Steady day, before sleep or energy is logged, and once
+   the session is logged; its wording is the Train step's own (applyCapacity). */
+export function gymTodayModel() {
+  const k = runKey(), logged = !!state.lifts[k], sk = sessionFor(k), c = capacity(k)
+  const td = state.char.trainDays, planned = td.includes(fromKey(k).getDay())
+  let nextDay = ''
+  for (let i = 1; i <= 7 && !nextDay; i++) {
+    const d = addDays(fromKey(k), i)
+    if (td.includes(d.getDay())) nextDay = nice(key(d), {weekday: 'long'})
+  }
+  let cap = null
+  if (!logged && (c.mode === 'recover' || c.mode === 'push')) {
+    const A = {items: {}, notes: []}
+    applyCapacity(A, k)
+    cap = {mode: c.mode, title: MODES[c.mode].t, c: MODES[c.mode].c, do: A.items.train.do, why: A.items.train.adj}
+  }
+  const active = !!(state.gym && state.gym.active)
+  const nextS = sessionFor(key(addDays(fromKey(k), 1)))
+  return {
+    k, logged, planned, nextDay, active,
+    session: sk,
+    title: PROG[sk].t,
+    eyebrow: active ? 'Workout in progress' : logged ? 'Logged today' : planned ? 'Today’s session' : 'Next session',
+    // a rest day in the plan still shows the session, so training anyway is one tap
+    restNote: !logged && !planned ? `Not a training day in your plan.${nextDay ? ` Next one: ${nextDay}.` : ''}` : '',
+    doneNote: logged ? `${PROG[sk].t} is logged. ${PROG[nextS].t} is next${nextDay ? `, on ${nextDay}` : ''}.` : '',
+    startLabel: active ? 'Resume workout' : 'Start workout',
+    cap,
   }
 }
 
