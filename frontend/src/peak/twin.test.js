@@ -372,9 +372,11 @@ describe('twin models and actions', () => {
     expect(m).toMatchObject({ can: true, busy: '', mode: 'build', sub: 'AI, from your own words', profile: null, run: null, result: null })
     expect(m.build).toEqual({
       text: '', accept: '.txt,.md,.csv,.json,.js,image/png,image/jpeg', files: [],
-      filesTxt: 'Exports: X/Twitter tweets.js, Instagram or Facebook JSON, CSV, text, or screenshots', canCancel: false
+      filesTxt: 'Exports: X/Twitter tweets.js, Instagram or Facebook JSON, CSV, text, or screenshots', canCancel: false,
+      busyTxt: 'Reading your posts. This can take a minute.', err: ''
     })
     expect(m.ask.hint).toBe('90-day horizon · build your twin above for a personal result')
+    expect(m.ask.horizons).toEqual([{ v: 30, on: false }, { v: 90, on: true }, { v: 180, on: false }])
 
     await twinFiles([new File([TWEETS], 'tweets.js')])
     expect(twinSectionModel().build.filesTxt).toBe('tweets.js (12 posts)')
@@ -396,6 +398,33 @@ describe('twin models and actions', () => {
     ui.twinPosts = [{ t: 'x', ts: null }]
     actTwinCancel()
     expect([ui.twinRebuild, ui.twinPosts, ui.twinFiles, ui.twinImgs]).toEqual([false, [], [], []])
+  })
+
+  it('reports a failure where it happened', async () => {
+    // a failed build: on the build form, not under the question
+    ui.twinText = 'some text about my week'
+    await claude(() => { throw { code: 'rate_limited' } })
+    await twinBuild()
+    let m = twinSectionModel()
+    expect([m.build.err, m.ask.err]).toEqual([TWIN_ERR.rate_limited, ''])
+    // a failed simulation: under the question
+    ui.twinQ = 'Quit alcohol for 3 months'
+    await twinSimulate()
+    m = twinSectionModel()
+    expect([m.build.err, m.ask.err]).toEqual(['', TWIN_ERR.rate_limited])
+    // the next attempt clears it
+    await claude(SIMULATION)
+    await twinSimulate()
+    m = twinSectionModel()
+    expect([m.build.err, m.ask.err]).toEqual(['', ''])
+    // with the build form closed, a build failure still has somewhere to show
+    state.twin = { built: '2026-11-29', sources: { posts: 1, files: 0, images: 0 }, stats: null, profile: twinClean(PROFILE) }
+    ui.twinErr = 'Stopped.'
+    ui.twinErrAt = 'build'
+    expect(twinSectionModel().ask.err).toBe('Stopped.')
+    // the horizon the question will use follows the simulator's
+    ui.simT = 180
+    expect(twinSectionModel().ask).toMatchObject({ T: 180, horizons: [{ v: 30, on: false }, { v: 90, on: false }, { v: 180, on: true }] })
   })
 
   it('offers only the quick model without Claude', async () => {

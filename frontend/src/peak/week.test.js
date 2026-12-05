@@ -84,7 +84,8 @@ describe('vWeekModel', () => {
       ring: { p: 22 / 75, c: 'p' }, aria: '22 of 75 steps done in the last 7 days'
     })
     expect(m.grid.days.map(d => d.today)).toEqual([false, false, false, false, false, false, true])
-    expect(m.grid.days[0]).toEqual({ dk: '2026-11-24', label: nice('2026-11-24', { weekday: 'short' }).slice(0, 2), today: false })
+    expect(m.grid.days[0]).toEqual({ dk: '2026-11-24', label: nice('2026-11-24', { weekday: 'short' }).slice(0, 2), name: nice('2026-11-24', { weekday: 'long' }), today: false })
+    expect(m.grid.days.map(d => d.name)).toEqual(['Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday'])
   })
 
   it('has one scorecard row per area and one cell per day', () => {

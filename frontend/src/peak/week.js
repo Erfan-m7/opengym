@@ -89,7 +89,8 @@ export function vWeekModel() {
       aria: `${c} of ${t} steps done in the last 7 days`,
     },
     grid: {
-      days: ks.map((dk, i) => ({dk, label: DN[i], today: dk === k})),
+      // label is the two-letter column head, name the full weekday for screen readers
+      days: ks.map((dk, i) => ({dk, label: DN[i], name: nice(dk, {weekday: 'long'}), today: dk === k})),
       rows,
       dayRow,
       legend: [['full', 'Done'], ['half', 'Partly'], ['none', 'Missed'], ['na', 'Nothing asked']],

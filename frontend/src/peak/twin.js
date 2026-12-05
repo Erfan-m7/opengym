@@ -182,6 +182,7 @@ Keep each list to at most 5 items.`
     toast('Your twin is ready')
   } catch (e) {
     ui.twinErr = TWIN_ERR[e && e.code] || "Claude couldn't build the profile this time. Try fewer posts or try again."
+    ui.twinErrAt = 'build'
   }
   ui.twinBusy = ''
   touch()
@@ -275,6 +276,7 @@ At most 6 metrics, 6 ripple links, 3 derailers.`
     save()
   } catch (e) {
     ui.twinErr = TWIN_ERR[e && e.code] || "Claude couldn't run that simulation. Try rewording it."
+    ui.twinErrAt = 'sim'
   }
   ui.twinBusy = ''
   touch()
@@ -334,15 +336,18 @@ export const TWIN_EXAMPLES = ['Train every day for 30 days', 'Quit alcohol for 3
 
 /* The "Your twin" block on Simulate.
    → {can, busy: '' | 'build' | 'sim', imgOK, sub, mode: 'none' | 'build' | 'profile',
-      build: {text, accept, files: [{name, n, img}], filesTxt, canCancel},          when mode = 'build'
+      build: {text, accept, files: [{name, n, img}], filesTxt, canCancel, busyTxt, err},   when mode = 'build'
       profile: {summary, chrono: null | {label, confidence}, stats: null | {late, peak},
                 social, groups: [{t, k, items: [{txt, evidence, confidence}]}], confidence},   when mode = 'profile'
-      ask: null | {q, examples, T, busyTxt, hint, err},                             null without Claude
-      run, result}        the run on show (state.twinRuns[ui.twinShow]) and its twinResultModel, or null */
+      ask: null | {q, examples, T, horizons: [{v, on}], busyTxt, hint, err},        null without Claude
+      run, result}        the run on show (state.twinRuns[ui.twinShow]) and its twinResultModel, or null
+   A failed build reports on the build form (build.err) while that form is on show; every other
+   failure reports under the question (ask.err), as the prototype did. */
 export function twinSectionModel() {
   const tw = state.twin, busy = ui.twinBusy || '', can = !!SAMPLE, imgOK = (SAMPLE_LIMITS && SAMPLE_LIMITS.images) || null
   const T = ui.simT || 90
   const mode = !can ? 'none' : !tw || ui.twinRebuild ? 'build' : 'profile'
+  const err = ui.twinErr || '', buildErr = !!err && ui.twinErrAt === 'build' && mode === 'build'
   const m = {
     can, busy, imgOK, mode,
     sub: tw
@@ -359,7 +364,9 @@ export function twinSectionModel() {
       filesTxt: files.length
         ? files.map(f => `${f.name} (${f.n} ${f.img ? 'image' : 'posts'})`).join(' \u00b7 ')
         : `Exports: X/Twitter tweets.js, Instagram or Facebook JSON, CSV, text${imgOK ? ', or screenshots' : ''}`,
-      canCancel: !!tw
+      canCancel: !!tw,
+      busyTxt: 'Reading your posts. This can take a minute.',
+      err: buildErr ? err : ''
     }
   } else if (mode === 'profile') {
     const P = tw.profile
@@ -384,9 +391,10 @@ export function twinSectionModel() {
       q: ui.twinQ || '',
       examples: TWIN_EXAMPLES,
       T,
+      horizons: [30, 90, 180].map(v => ({ v, on: T === v })),
       busyTxt: `Simulating ${T} days for you. Usually under a minute.`,
       hint: `${T}-day horizon \u00b7 ${state.twin ? 'uses your twin, numbers and links' : 'build your twin above for a personal result'}`,
-      err: ui.twinErr || ''
+      err: buildErr ? '' : err
     }
     m.run = run
     m.result = run ? twinResultModel(run) : null

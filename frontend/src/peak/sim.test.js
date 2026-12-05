@@ -160,6 +160,28 @@ describe('simulator models', () => {
     expect(m.chart.line.startsWith('28.0,114.6 39.8,106.1 51.7,99.0')).toBe(true)
   })
 
+  it('gives every chart point its place and its wording, and a short table', () => {
+    ui.sim = ['sleep8', 'nodrink', 'cafnoon']
+    actSimH(30)
+    actSimM('sleep')
+    const c = vSimModel().chart
+    expect(c.baseTxt).toBe('7 h 51')
+    expect(c.rows[0]).toMatchObject({ t: 0, x: 28, yLo: 114.6, yHi: 114.6, yMid: 114.6, day: 'Now', loTxt: '7 h 51', hiTxt: '7 h 51', midTxt: '7 h 51' })
+    expect(c.rows[24]).toMatchObject({ t: 30, x: 312, yMid: c.endY, day: 'Day 30', midTxt: '8 h 12' })
+    // the points are the ones the band and the line are drawn through
+    expect(c.line).toBe(c.rows.map(r => `${r.x.toFixed(1)},${r.yMid.toFixed(1)}`).join(' '))
+    expect(c.band.split(' ').slice(0, 25)).toEqual(c.rows.map(r => `${r.x.toFixed(1)},${r.yHi.toFixed(1)}`))
+    expect(c.table.map(r => r.day)).toEqual(['Now', 'Day 5', 'Day 10', 'Day 15', 'Day 20', 'Day 25', 'Day 30'])
+    expect(c.table[6]).toBe(c.rows[24])
+
+    const R = simRun(new Set(['train3', 'creatine']), 90)
+    expect(['strength', 'kg', 'energy'].map(m => { const r = simChartModel(R, m, 90).rows[24]; return [r.loTxt, r.midTxt, r.hiTxt] })).toEqual([
+      ['+16%', '+24%', '+32%'], ['72.5 kg', '73.6 kg', '74.7 kg'], ['3.5', '3.6', '3.8']
+    ])
+    expect(simChartModel(R, 'strength', 90).table.map(r => r.day)).toEqual(['Now', 'Day 15', 'Day 30', 'Day 45', 'Day 60', 'Day 75', 'Day 90'])
+    expect(simChartModel(R, 'strength', 90).baseTxt).toBe('+0%')
+  })
+
   it('offers no experiment while one is running', () => {
     ui.sim = ['sleep8']
     state.exps = [{ id: 'cafnoon', start: '2026-11-28' }]
