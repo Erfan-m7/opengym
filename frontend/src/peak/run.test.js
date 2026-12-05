@@ -343,8 +343,9 @@ describe('areaToday', () => {
   })
 
   it('names the next training day on a rest day', () => {
-    start(12, 0)
     at(12, 0, 29)
+    seed(threeWeeks())
+    flush()
     expect(areaToday('train', nums())).toBe('Rest day. Next: Mon')
     state.char.trainDays = []
     expect(areaToday('train', nums())).toBe('Pick your training days')
