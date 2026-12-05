@@ -7,11 +7,12 @@ const {chromium} = require('playwright');
 const path = require('path');
 const URL = 'file://' + path.join(__dirname, '..', 'peak', 'harness-dev.html');
 let browser;
-function k(n) { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+let OFF = 0;  // seed days are relative to the page's (possibly shifted) today
+function k(n) { const x = new Date(); x.setDate(x.getDate() + OFF - n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
 function threeWeeks() {   // a realistic, imperfect 22-year-old: weekend late nights, protein misses, Fri drinks, lifts Mon/Wed/Fri
   const s = {v: 3, updated: Date.now(), setup: true, started: k(21), profile: {kg: 70, cm: 180, bed: '23:00', wake: '07:00'},
     areas: ['sleep', 'train', 'fuel'], goals: {}, plans: {}, log: {}, once: ['bp'], w: {}, sleep: {}, lifts: {}, ex: {}, goal: 'Bench 60 kg for 8 by March', reviewed: ''};
-  for (let i = 1; i <= 21; i++) { const d = new Date(); d.setDate(d.getDate() - i); const dow = d.getDay(), wkend = dow === 0 || dow === 6, key = k(i);
+  for (let i = 1; i <= 21; i++) { const d = new Date(); d.setDate(d.getDate() + OFF - i); const dow = d.getDay(), wkend = dow === 0 || dow === 6, key = k(i);
     s.sleep[key] = {b: wkend ? '01:10' : (i % 4 ? '23:15' : '23:50'), w: wkend ? '09:20' : '07:05'};
     s.w[key] = +(70.2 + (21 - i) * 0.03 + ((i * 7) % 5) * 0.08).toFixed(1);
     const lift = [1, 3, 5].includes(dow);
@@ -29,7 +30,7 @@ async function open(o = {}) {
   if (o.at) { const [h, m] = o.at.split(':').map(Number), d = new Date(); if (o.dayOffset) d.setDate(d.getDate() + o.dayOffset); d.setHours(h, m, 0, 0); await page.clock.setFixedTime(d); }
   await page.goto(URL);
   if (o.seed === 'v14') { const f = JSON.parse(require('fs').readFileSync(__dirname + '/fixture-v14.json', 'utf8')); await page.evaluate(s => localStorage.setItem('peak-system-v1', JSON.stringify(s)), f); await page.reload(); }
-  if (o.seed === '3weeks') { await page.evaluate(s => localStorage.setItem('peak-system-v1', JSON.stringify(s)), threeWeeks()); await page.reload(); }
+  if (o.seed === '3weeks') { await page.evaluate(s => localStorage.setItem('peak-system-v1', JSON.stringify(s)), (OFF = o.dayOffset || 0, threeWeeks())); OFF = 0; await page.reload(); }
   await page.waitForTimeout(300);
   return {page, close: () => ctx.close()};
 }

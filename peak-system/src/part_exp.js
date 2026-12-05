@@ -52,7 +52,7 @@ function expSuggest() {
   const pick = L0.keystone && byLever[L0.keystone.lv];
   if (pick && !done.has(pick)) return {e: EXP[pick], why: `Your data links ${LEVERS[L0.keystone.lv].t.toLowerCase()} with ${L0.keystone.links.map(x => OUTCOMES[x.oc].t).join(" and ")}. Test it on purpose.`};
   const sl = series(runKey(), 14, "energy"), order = avg(sl) && avg(sl) < 3.2 ? ["earlybed", "morninglight", "cafnoon", "weekdaydry", "phoneout", "inperson"] : ["cafnoon", "phoneout", "morninglight", "inperson", "earlybed", "weekdaydry"];
-  const id = order.find(i => !done.has(i)); return id ? {e: EXP[id], why: EXP[id].hyp + "? One week tells you whether it holds for you."} : null;
+  const id = order.find(i => !done.has(i)); return id ? {e: EXP[id], why: EXP[id].hyp + "? A week shows if it holds for you."} : null;
 }
 function expCard(k) {
   const x = (state.exps || []).slice().reverse().find(y => !y.closed), s = !x && expSuggest();

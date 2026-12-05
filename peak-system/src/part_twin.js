@@ -3,7 +3,7 @@
    Uses the page's sample capability (the viewer's own Claude). */
 const TWIN_KEYS = /^(text|full_text|title|caption|content|body|message|description|post|note)$/i, TIME_KEYS = /^(created_at|createdat|timestamp|creation_timestamp|taken_at|date|time|published|posted_at)$/i;
 let SAMPLE = null, SAMPLE_LIMITS = null;
-async function twinInit() { try { SAMPLE = window.claude && window.claude.use ? await window.claude.use("sample") : null; SAMPLE_LIMITS = SAMPLE && SAMPLE.limits ? await SAMPLE.limits().catch(() => null) : null; } catch (e) { SAMPLE = null; } if (route() === "simulate") render(1); }
+async function twinInit() { try { SAMPLE = window.claude && window.claude.use ? await window.claude.use("sample") : null; SAMPLE_LIMITS = SAMPLE && SAMPLE.limits ? await SAMPLE.limits().catch(() => null) : null; } catch (e) { SAMPLE = null; } if (["simulate", "looks"].includes(route())) render(1); }
 // pull posts out of an export file (Twitter/X tweets.js, Instagram/Facebook JSON, CSV, plain text)
 function twinExtract(name, raw) {
   const posts = [];

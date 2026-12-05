@@ -54,7 +54,7 @@ const LIFE = [
   rules: (e, n) => { const s = sleepStats(e), r = [];
     if (s.n >= 3 && s.avg < 7) { const t = clock(n.bed, 20); r.push(I(1, "fix", `Sleep is short: ${hm(s.avg)} a night`, "Two weeks at 6 hours impaired thinking as much as two nights without sleep, and people barely felt it. Move lights-out 20 minutes earlier this week.", [`Set bedtime to ${t.txt}`, `data-act="bed" data-v="${t.hhmm}"`])); }
     if (s.nb >= 4 && s.spread > 60) { const late = days(e, 14).filter(k => { const b = state.sleep[k]; return b && TIME.test(b.b || "") && dMin(b.b, n.bed) > 60; }), wk = late.filter(k => [0, 6].includes(fromKey(k).getDay())), drunk = late.filter(k => (prevL(k).drinks || 0) >= 3);
-      if (late.length >= 2 && wk.length >= late.length * .6 && drunk.length >= 2) r.push(I(1, "fix", `Weekend drinking is pushing bedtime late`, `${drunk.length} of your ${late.length} late nights in two weeks came after 3 or more drinks. Pick your number before Friday: if offered a fifth drink, switch to water.`, [state.plans.limits ? "Planned \u2713 \u00b7 Edit" : "Plan Friday", 'data-act="plan" data-id="limits"']));
+      if (late.length >= 2 && wk.length >= late.length * .6 && drunk.length >= 2) r.push(I(1, "fix", `Weekend drinks push bedtime late`, `${drunk.length} of ${late.length} late nights followed 3+ drinks. Set a drink limit before Friday; past it, switch to water.`, [state.plans.limits ? "Planned \u2713 \u00b7 Edit" : "Plan Friday", 'data-act="plan" data-id="limits"']));
       else if (late.length >= 2 && wk.length >= late.length * .6) r.push(I(1, "fix", `Weekend nights push bedtime late`, `${late.length} of your late nights in two weeks were Friday or Saturday. Keep Saturday and Sunday wake-up within an hour of ${clock(state.profile.wake, 0).txt}.`, planAct("sleep")));
       else r.push(I(2, "fix", `Bedtime swings by ${s.spread} minutes`, "Regular timing predicted health better than duration did. Pick one wake time and keep it on weekends too.", planAct("sleep"))); }
     const late = series(e, 7, "phone").filter(v => v === 0).length;
@@ -62,7 +62,7 @@ const LIFE = [
     if (s.n >= 4 && s.avg >= 7 && (s.spread === null || s.spread <= 60)) r.push(I(8, "win", `Sleep on track: ${hm(s.avg)}`, "Keep the wake time fixed. Most of what else you are working on depends on this.", null));
     return r; },
   chart: (e, n) => goalOf(AREA.sleep)[0] === "regular" ? bedChart(e, n) : bars(days(e, 14).reverse().map(k => slept(k) || null), {t: "Hours slept, last 14 nights", max: 10, line: 7, lineLab: "7 h", warn: v => v < 7, now: (s => s.n ? hm(s.avg) + " over 14 nights" : "")(sleepStats(e, 14)), empty: "nights"}),
-  extra: (e, n) => `${(p => { const at = id => { const x = p.items.find(y => y.id === id); return x ? tclock(x.m) : "\u2013"; }; return `<section class="sec"><header><h2>Tonight</h2><a class="link" href="#character" style="min-height:0">Change times</a></header><div class="facts trio">${fact([at("caf"), "", "last caffeine"], n)}${fact([at("phone"), "", "phone down"], n)}${fact([tclock(p.bedM), "", "in bed"], n)}</div>${p.bedM !== toMin(n.bed) ? `<p class="tiny">Your goal is ${esc(n.bedTxt)}. Tonight is adjusted; see Today for why.</p>` : ""}</section>`; })(dayPlan(n, runKey()))}`},
+  extra: (e, n) => `${(p => { const at = id => { const x = p.items.find(y => y.id === id); return x ? tclock(x.m) : "\u2013"; }; return `<section class="sec"><header><h2>Tonight</h2><a class="link" href="#character" style="min-height:0">Change times</a></header><div class="facts trio">${fact([at("caf"), "", "last caffeine"], n)}${fact([at("phone"), "", "phone down"], n)}${fact([tclock(p.bedM), "", "in bed"], n)}</div>${p.bedM !== toMin(n.bed) ? `<p class="tiny">Goal ${esc(n.bedTxt)}; adjusted tonight (why on Today).</p>` : ""}</section>`; })(dayPlan(n, runKey()))}`},
 
  {id: "train", t: "Training", sub: "Lifting, cardio, sport and steps", fields: ["train", "steps"], lib: {c: 2},
   plan: "If it is {train} on a training day, then I go straight to the gym",
@@ -365,7 +365,7 @@ function goalBar(m, st) { return `<span class="bar ${st.c}"><i style="width:${m 
 /* ---------- today ---------- */
 function vSetup() {
   const p = state.profile;
-  return `<div class="head"><h1>Set up Peak System</h1><p class="muted" style="max-width:56ch">Pick the parts of your life to work on first. Each one gets a goal, a daily check-in and a coach that reads it.</p></div>
+  return `<div class="head"><h1>Set up Peak System</h1><p class="muted" style="max-width:56ch">Pick what to work on first. Each area gets a goal, a check-in and a coach.</p></div>
   <form class="card pad" data-form="setup">
     <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px"><legend class="field" style="padding:0"><label>Pick two or three areas</label></legend>
       <div class="pick">${LIFE.map(a => `<label><input type="checkbox" name="h" value="${a.id}"${state.areas.includes(a.id) ? " checked" : ""}><span class="ibadge">${icon(a.id)}</span><span><b style="font-weight:600">${esc(a.t)}</b><br><span class="small muted">${esc(a.sub)}</span></span></label>`).join("")}</div>

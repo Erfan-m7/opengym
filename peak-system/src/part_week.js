@@ -42,7 +42,7 @@ function vWeek() {
   if (PR.length) h += `<div class="card list adjc" data-key="props">${PR.map(pp => `<div class="prop"><b>${esc(pp.t)}</b><span class="small muted">${esc(pp.why)}</span><div class="row"><button class="btn sm" data-act="prop" data-id="${pp.id}" data-from="${pp.from}" data-to="${pp.to}">Move it</button><button class="btn ghost sm" data-act="propno" data-id="${pp.id}" data-k="${k}">Keep it</button></div></div>`).join("")}</div>`;
   h += expCard(k);
   const rv = reviewCard(n);
-  h += rv.html ? `<div data-key="review">${rv.html}</div>` : `<p class="tiny" data-key="rvnext">Your next review opens on Sunday.</p>`;
+  h += rv.html ? `<div data-key="review">${rv.html}</div>` : `<p class="tiny" data-key="rvnext">Review opens Sunday.</p>`;
   const done = (state.once || []).length;
   h += `<details class="card more" data-key="more"><summary>More for your week</summary><div class="card list">${calRow()}<div class="prow">${icon("week", "ic sm")}<span><b>Money check</b><span class="small muted">${state.money ? "Sunday evening, 10 minutes" : "Off. 10 minutes on Sunday: what came in, what went out"}</span></span><button class="btn ghost sm" data-act="money" aria-pressed="${!!state.money}">${state.money ? "Turn off" : "Add"}</button></div><a class="prow" href="#care">${icon("plus", "ic sm")}<span><b>One-off checks</b><span class="small muted">${(state.once || []).length} of ${ONCE.length} done</span></span>${icon("arrow", "ic xs")}</a></div></details>`;
   return h;

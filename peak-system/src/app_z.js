@@ -93,6 +93,10 @@ document.addEventListener("click", e => {
   else if (a === "simm") { ui.simM = b.dataset.v; render(1); focusBack(`[data-act="simm"][data-v="${b.dataset.v}"]`); }
   else if (a === "trainadj") { const k = b.dataset.k; doStep(k, "train", "d"); ui.day = k; ui.liftFix = true; render(1); focusBack(".lfix input"); }
   else if (a === "liftfix") { ui.day = runKey(); ui.liftFix = true; render(1); focusBack(".lfix input"); }
+  else if (a === "skinrun") { skinAnalyse(); }
+  else if (a === "skinstop") { if (ui.skinCtl) ui.skinCtl.abort(); }
+  else if (a === "skinclear") { (ui.skinUrls || []).forEach(u => u && URL.revokeObjectURL(u)); ui.skinImgs = []; ui.skinUrls = []; render(1); }
+  else if (a === "skinshow") { ui.skinShow = +b.dataset.v; render(1); }
   else if (a === "twinbuild") { twinBuild(); }
   else if (a === "twinsim") { twinSimulate(); }
   else if (a === "twinstop") { if (ui.twinCtl) ui.twinCtl.abort(); }
@@ -162,13 +166,13 @@ document.addEventListener("submit", e => {
     state.lifts[ui.day] = s; setL(ui.day, "train", "lift"); ui.liftEdit = false; save(); render(1); toast("Session saved");
   }
 });
-document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-twfile]")) { twinFiles(e.target); return; } if (e.target.matches && e.target.matches("[data-simsup]")) { ui.simSup = e.target.value; render(1); focusBack("#simsup"); return; } const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
+document.addEventListener("change", e => { if (e.target.matches && e.target.matches("[data-skinfile]")) { const i = +e.target.dataset.skinfile, f = e.target.files && e.target.files[0], lim = SAMPLE_LIMITS && SAMPLE_LIMITS.images; if (!f) return; if (!lim || !lim.mediaTypes.includes(f.type) || f.size > lim.maxInputBytes) { toast("That photo type or size can't be sent"); return; } ui.skinImgs = ui.skinImgs || []; ui.skinUrls = ui.skinUrls || []; if (ui.skinUrls[i]) URL.revokeObjectURL(ui.skinUrls[i]); ui.skinImgs[i] = f; ui.skinUrls[i] = URL.createObjectURL(f); render(1); return; } if (e.target.matches && e.target.matches("[data-twfile]")) { twinFiles(e.target); return; } if (e.target.matches && e.target.matches("[data-simsup]")) { ui.simSup = e.target.value; render(1); focusBack("#simsup"); return; } const t = e.target; if (t.name === "h" && t.closest('form[data-form="setup"]')) { const on = t.form.querySelectorAll('input[name="h"]:checked'), err = $("#s-err");
   if (on.length > 3) { t.checked = false; err.textContent = "Three at most to start. Add more once these hold."; err.hidden = false; } else err.hidden = true; } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#toast").classList.contains("show")) { const inT = $("#toast").contains(document.activeElement); toastHide(); if (inT) focusBack('.now [data-how="d"]'); if (!ui.pf) return; }
   if (e.key === "Escape" && ui.pf) { const f = ui.pf; ui.pf = null; render(1); focusBack(`[data-act="pedit2"][data-f="${f}"]`); return; }
   const dy = e.target.closest && e.target.closest(".week .day"); if (dy && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const all = [...document.querySelectorAll(".week .day")], i = all.indexOf(dy) + (e.key === "ArrowRight" ? 1 : -1); if (all[i]) { all[i].click(); focusBack(`[data-act="day"][data-k="${all[i].dataset.k}"]`); } return; }
   if (e.target.id === "say" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
+document.addEventListener("input", e => { if (e.target.id === "say") ui.draft = e.target.value; if (e.target.matches && e.target.matches("[data-twtext]")) ui.twinText = e.target.value; if (e.target.matches && e.target.matches("[data-twq]")) ui.twinQ = e.target.value; if (e.target.matches && e.target.matches("[data-sknote]")) ui.skinNote = e.target.value; if (e.target.id === "q") { ui.q = e.target.value; const base = matchV(); $("#vlist").innerHTML = vList(base.filter(r => !ui.fv || r[1] === ui.fv));
   document.querySelectorAll('[data-act="fv"]').forEach(b => { const s = b.querySelector(".num"); if (s) s.textContent = b.dataset.v ? base.filter(r => r[1] === b.dataset.v).length : base.length; }); } });
 document.addEventListener("change", e => {
   const t = e.target;
