@@ -814,7 +814,8 @@ h4.sec{
   border-radius:99px;padding:11px 20px;font-size:15px;font-weight:500;
   box-shadow:0 10px 30px -6px rgba(0,0,0,.5);
   opacity:0;pointer-events:none;transition:opacity var(--med),transform var(--med) var(--ease);
-  max-width:88vw;text-align:center;
+  /* centred with left:50%, so shrink-to-fit would wrap at half the viewport: size to the text instead */
+  width:max-content;max-width:88vw;text-align:center;
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 /* undo toast: the only variant that takes input */

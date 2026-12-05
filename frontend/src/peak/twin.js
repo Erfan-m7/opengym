@@ -20,7 +20,7 @@ export async function twinInit() {
   try {
     SAMPLE = await getAI()
     SAMPLE_LIMITS = SAMPLE && SAMPLE.limits ? await SAMPLE.limits().catch(() => null) : null
-  } catch (e) {
+  } catch {
     SAMPLE = null
   }
   touch()
@@ -50,7 +50,7 @@ export function twinExtract(name, raw) {
       }
       walk(JSON.parse(js), 0)
       if (posts.length) return posts
-    } catch (e) { /* fall through to text */ }
+    } catch { /* fall through to text */ }
   }
   if (/\.csv$/i.test(name)) {
     for (const line of txt.split(/\r?\n/).slice(1)) {

@@ -131,8 +131,10 @@ export function sysScores(e) {
 export const weekAgo = (e, w) => key(addDays(fromKey(e), -7 * w))
 export const SCORE_CLS = s => s >= 65 ? 'sg' : s >= 50 ? 'sf' : 'sl'
 
-// the System sub-navigation: [legacy view id, label]
-export const SYS_NAV = [['system', 'Overview'], ['simulate', 'Simulate'], ['character', 'Him'], ['areas', 'Areas']]
+// the System section switcher as data: [{v: view id for go(), t: label, on: is the current one}]
+export function sysNav(cur) {
+  return [['system', 'Overview'], ['simulate', 'Simulate'], ['character', 'Him'], ['areas', 'Areas']].map(([v, t]) => ({ v, t, on: cur === v }))
+}
 
 const dd = k => nice(k, { weekday: 'short' }).slice(0, 2)
 const dm = k => nice(k, { day: 'numeric', month: 'short' })
