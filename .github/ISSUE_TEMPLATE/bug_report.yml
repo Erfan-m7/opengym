@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in openGym is broken or not working as expected
+description: Something in Peak System is broken or not working as expected
 labels: ["bug"]
 body:
   - type: textarea
@@ -25,14 +25,16 @@ body:
     id: actual
     attributes:
       label: What happened instead?
-      description: Include error messages, console output, or screenshots if you have them.
+      description: >
+        Include error messages, console output, or screenshots if you have them. Leave out
+        personal data: your logs, photos and API key are yours.
     validations:
       required: true
 
   - type: dropdown
     id: setup
     attributes:
-      label: How are you running openGym?
+      label: How are you running Peak System?
       options:
         - Self-hosted (docker compose)
         - Frontend dev server (npm run dev)
@@ -40,21 +42,33 @@ body:
     validations:
       required: true
 
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Which mode?
+      options:
+        - Signed in with a passkey
+        - Guest mode (this device only)
+        - Not sure
+    validations:
+      required: true
+
   - type: input
     id: environment
     attributes:
       label: Browser & OS
-      placeholder: e.g. Safari 17 on iOS 18, Chrome 126 on Android
+      placeholder: e.g. Safari 18 on iOS 18, Chrome 142 on Android
     validations:
       required: true
 
   - type: checkboxes
-    id: passkey
+    id: checks
     attributes:
-      label: Is this about login / passkeys?
+      label: Before you file
       description: >
-        Most login issues are an `RP_ID`/`ORIGIN` mismatch — check your `.env` against the
-        domain you're accessing openGym from before reporting. See the
-        [self-hosting guide](../../docs/SELF_HOSTING.md).
+        Most login issues are an `RP_ID`/`ORIGIN` mismatch: check your `.env` against the
+        domain you open the app on. AI features need `ANTHROPIC_API_KEY` on the server and a
+        signed-in profile. Both are described in `.env.example`.
       options:
-        - label: Yes, this is a login/passkey issue and I've already checked RP_ID/ORIGIN
+        - label: If this is about login or passkeys, I checked RP_ID and ORIGIN
+        - label: If this is about an AI feature, the server has an API key and I am signed in

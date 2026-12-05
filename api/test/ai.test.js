@@ -434,3 +434,43 @@ test('routes: a caller that goes away aborts the upstream request', async t => {
   while (!seen.aborted) await new Promise(r => setTimeout(r, 5));
   assert.equal(seen.aborted, true);
 });
+
+/* ---------- the real SDK, with only its HTTP transport replaced ---------- */
+test('routes: what the Anthropic SDK actually sends and how its HTTP errors come back', async t => {
+  const sent = [];
+  const replies = [
+    [200, { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }], usage: { input_tokens: 3, output_tokens: 4 } }],
+    [429, { type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }],
+    [529, { type: 'error', error: { type: 'overloaded_error', message: 'busy' } }],
+    [413, { type: 'error', error: { type: 'request_too_large', message: 'too big' } }],
+    [404, { type: 'error', error: { type: 'not_found_error', message: 'model: nope' } }],
+  ];
+  const fakeFetch = async (url, init) => {
+    sent.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) });
+    const [status, body] = replies.shift();
+    return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'request-id': 'req_test' } });
+  };
+  const lines = [];
+  const s = await startApp({ env: AI_ON, anthropic: new Anthropic({ apiKey: 'sk-test-key', fetch: fakeFetch, maxRetries: 0 }), log: { log() {}, error: l => lines.push(l) } });
+  t.after(s.close);
+  const cookie = s.signIn();
+  const post = () => s.request('POST', '/api/ai/messages', { cookie, body: base({ tools: [lookup] }) });
+
+  const ok = await post();
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.body, { content: [{ type: 'text', text: '{"ok":true}' }], stop_reason: 'end_turn', usage: { input_tokens: 3, output_tokens: 4 } });
+  const { url, headers, body } = sent[0];
+  assert.match(url, /^https:\/\/api\.anthropic\.com\/v1\/messages\?beta=true$/);
+  assert.equal(headers.get('anthropic-beta'), 'server-side-fallback-2026-07-01');
+  assert.ok(headers.get('anthropic-version'));
+  // `betas` travels as the header; everything else is the request body.
+  assert.deepEqual(body, {
+    model: 'claude-opus-5-5', max_tokens: 16000, messages: [user('Return JSON')],
+    output_config: { effort: 'medium' }, tools: [lookup], cache_control: { type: 'ephemeral' }, fallbacks: 'default',
+  });
+
+  const codes = [];
+  for (let i = 0; i < 4; i++) { const r = await post(); codes.push([r.status, r.body.code]); }
+  assert.deepEqual(codes, [[429, 'rate_limited'], [429, 'rate_limited'], [413, 'prompt_too_large'], [502, 'unavailable']]);
+  assert.match(lines[3], /NotFoundError status=404 type=not_found_error request=req_test message="/);
+});

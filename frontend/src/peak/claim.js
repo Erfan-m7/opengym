@@ -103,6 +103,7 @@ At most 3 evidence points and 3 sources.`
     ui.claimErr = e && e.name === 'AbortError' ? '' : (TWIN_ERR[e && e.code] || "Claude couldn't check that. Try rewording it.")
   }
   ui.claimBusy = false
+  ui.claimStat = ''
   touch()
 }
 

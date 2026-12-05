@@ -139,6 +139,7 @@ At most 4 products, 6 findings, 3 lifestyle items.`
     ui.skinErr = TWIN_ERR[e && e.code] || "Claude couldn't read those photos. Try clearer, front-lit photos."
   }
   ui.skinBusy = false
+  ui.skinStat = ''
   touch()
 }
 
