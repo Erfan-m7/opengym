@@ -45,4 +45,4 @@ export { linkStats } from '../links.js'
 // a change that is proposed and accepted in one step (edit) is not simulated for nobody.
 import { afterPropose } from './commands.js'
 import { simulateChange } from './tune.js'
-afterPropose(id => { Promise.resolve().then(() => { try { simulateChange(id) } catch { /* the proposal stands without its simulation */ } }) })
+afterPropose(id => { Promise.resolve().then(() => { try { simulateChange(id, {onlyOpen: true}) } catch { /* the proposal stands without its simulation */ } }) })

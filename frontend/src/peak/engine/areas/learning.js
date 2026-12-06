@@ -46,19 +46,20 @@ function read(def) {
   }
 }
 // what comes before the block on a weekday: the weekly review on its day, else the recall.
-// It ends as the block starts; with no room after waking it follows the block instead.
+// It ends as the block starts. With no room between waking and the block it is `soft`: its step
+// follows the block, and its minutes are time to find that day (so they cannot clash).
 function lead(def, mine, dowN, day) {
   const b = mine.block, minutes = mine.reviewDay === dowN ? mine.reviewMinutes : mine.recall ? B.recall : 0
   if (!b || !minutes) return null
-  const n = nightOf(def, day), room = n ? relTo(n.wake, b.at) : minutes
-  return {review: mine.reviewDay === dowN, minutes, at: room >= minutes ? shift(b.at, -minutes) : shift(b.at, b.minutes)}
+  const n = nightOf(def, day), soft = !!n && relTo(n.wake, b.at) < minutes
+  return {review: mine.reviewDay === dowN, minutes, soft, at: soft ? shift(b.at, b.minutes) : shift(b.at, -minutes)}
 }
 function blocks(def, dowN, person, ctx) {
   const mine = read(def)
   if (!mine.on || !mine.block) return []
   const out = [{id: 'read', kind: 'read', t: 'Read', at: mine.block.at, minutes: mine.block.minutes}]
   const l = lead(def, mine, dowN, obj(ctx).day)
-  if (l) out.push(l.review ? {id: 'review', kind: 'read', t: 'Weekly review', at: l.at, minutes: l.minutes} : {id: 'recall', kind: 'step', t: 'Recall', at: l.at, minutes: l.minutes})
+  if (l) out.push(Object.assign(l.review ? {id: 'review', kind: 'read', t: 'Weekly review'} : {id: 'recall', kind: 'step', t: 'Recall'}, {at: l.soft ? null : l.at, minutes: l.minutes}))
   return out
 }
 const weekMinutes = def => [0, 1, 2, 3, 4, 5, 6].reduce((a, d) => a + blocks(def, d).reduce((x, b) => x + b.minutes, 0), 0)

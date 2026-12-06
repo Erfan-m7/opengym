@@ -52,31 +52,40 @@ describe('the registry', () => {
       expect(a.review(cfg(), {})).toEqual([])
     }
   })
-  it('the ten new areas are stubs: off by default, no time, no steps, no plays', () => {
-    const stubs = AREAS.filter(a => !a.core)
-    expect(stubs.map(a => a.id)).toEqual(['health', 'learning', 'comms', 'ai', 'career', 'money', 'home', 'community', 'direction', 'leisure'])
-    for (const a of stubs) {
-      expect(a.built).toBe(false)
-      expect(a.defaults(P)).toEqual({on: false})
-      expect(a.model(P)).toEqual([])
-      for (let d = 0; d < 7; d++) expect(a.blocks(cfg(), d, P, {})).toEqual([])
-      expect(a.steps(cfg(), '2026-11-30')).toEqual([])
-      expect(a.plays).toEqual([])
-      expect(a.fields).toEqual([])
-      expect(a.paths).toEqual({})
+  it('the ten newer areas are written against the interface: off by default, every face in shape', () => {
+    const newer = AREAS.filter(a => !a.core)
+    expect(newer.map(a => a.id)).toEqual(['health', 'learning', 'comms', 'ai', 'career', 'money', 'home', 'community', 'direction', 'leisure'])
+    const c = cfg(), playIds = new Set()
+    for (const a of newer) {
+      expect(a.built, a.id).toBe(true)
+      expect(a.defaults(P).on).toBe(false)
+      expect(c.areas[a.id].on).toBe(false)
+      for (const k of Object.keys(a.defaults(P))) if (k !== 'on') expect(a.paths, `${a.id}.${k}`).toHaveProperty(k)   // each value is a registered path
+      for (const r of a.model(P)) expect(r).toMatchObject({id: expect.any(String), t: expect.any(String), kind: expect.any(String)})
+      expect(a.model(P).map(r => r.id)).toEqual(Object.keys(a.modelDefs))                // the model face is its modelDefs
+      for (let d = 0; d < 7; d++) expect(Array.isArray(a.blocks(c, d, P, {}))).toBe(true)   // off, it may still hold its time (work hours)
+      for (const f of a.fields) expect(FIELDS[f], `${a.id}: ${f}`).toBeTruthy()           // every field it logs exists
+      for (const f of Object.keys(a.fieldDefs)) expect(a.fields).toContain(f)
+      for (const p of a.plays) {
+        expect(p.area).toBe(a.id)
+        expect(p.id.startsWith(a.id + '-'), p.id).toBe(true)
+        expect(playIds.has(p.id)).toBe(false)
+        playIds.add(p.id)
+      }
     }
     expect(area('health').limits).toMatch(/organises care and never gives it/)
     expect(area('money').limits).toMatch(/No investment, tax, debt or product advice/)
   })
   it('registerArea fills an area in place; id, group and core cannot be changed', () => {
     const before = area('leisure'), seen = []
+    const was = before.built
     onArea(a => { if (a.id === 'leisure') seen.push(a.built) })
-    expect(seen).toEqual([false])                                    // replayed for what is registered already
+    expect(seen).toEqual([was])                                      // replayed for what is registered already
     const r = registerArea({id: 'leisure', group: 'body', core: true, plays: [{id: 'walk'}]})
     expect(r).toBe(before)
     expect(area('leisure')).toMatchObject({group: 'self', core: false, built: true, plays: [{id: 'walk'}]})
     expect(AREAS[16]).toBe(before)
-    expect(seen).toEqual([false, true])
+    expect(seen).toEqual([was, true])
     expect(registerArea({id: 'unknown'})).toBeNull()
     expect(registerArea(null)).toBeNull()
     registerArea({id: 'leisure', built: false, plays: []})

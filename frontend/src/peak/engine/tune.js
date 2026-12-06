@@ -188,13 +188,15 @@ export function rehearse({weeks = SIM_RULES.weeks, now = new Date(), loadOf} = {
     proposal shows its before and after.
     → {ok: true, before, after, moved: [{id, t, from, to, fromTxt, toTxt}], appear, gone, dropped} | {error}
     before / after = {readiness, kept, kgPerWeek, free, sets, sessions, sleep, flags}; the stored
-    `after` also carries moved, appear and gone. */
-export function simulateChange(change, {now = new Date()} = {}) {
+    `after` also carries moved, appear and gone. {onlyOpen: true} skips a change that was decided
+    meanwhile (the hook after propose() uses it: an edit is proposed and accepted in one step). */
+export function simulateChange(change, {now = new Date(), onlyOpen = false} = {}) {
   const cfg = config()
   if (!cfg) return {error: 'No plan is running yet. Start one from the Mentor first.'}
   const list = Array.isArray(obj(state.engine).changes) ? state.engine.changes : []
   const c = typeof change === 'string' ? list.find(x => x.id === change) : null
   if (typeof change === 'string' && !c) return {error: 'That change is not in the history.'}
+  if (c && onlyOpen && c.status !== 'open') return {ok: true, skipped: true}
   const ops = c ? c.ops : obj(change).ops
   if (!Array.isArray(ops) || !ops.length) return {error: 'A change needs at least one value to set.'}
   const r = changeSim(cfg, person(), modelNow(), ops, observed({now}))
