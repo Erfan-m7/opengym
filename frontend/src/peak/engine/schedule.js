@@ -7,8 +7,8 @@
 //
 // A "day" is the waking day of a weekday: it starts at wake-up and runs 24 hours, so the night's
 // sleep is its last block (engine/clock.js). Blocks come from two places: this module lays out
-// what no built area owns yet (work and the commute for Career, the reading block for Learning),
-// and every registered area adds its own through its blocks() face (engine/areas/base.js).
+// what no built area owns yet (the reading block, for Learning), and every registered area adds
+// its own through its blocks() face (engine/areas/base.js): work and the commute are Career's.
 //
 // A sleep trade (config.sleep.trade) shortens the night up to and including its `until` date. A
 // pure function cannot know today's date, so pass {day} (scheduleFor) or {from} (the week); when
@@ -16,7 +16,7 @@
 import { toMin, key, addDays, fromKey } from '../util.js'
 import { AREAS } from './areas/index.js'
 import { normProfile, isTime } from './person.js'
-import { DAY, mod, hhmm, nightOf, relTo } from './clock.js'
+import { DAY, nightOf, relTo } from './clock.js'
 
 export const KINDS = ['sleep', 'work', 'commute', 'train', 'meal', 'focus', 'read', 'routine', 'step']
 // what can be done inside the working day without it being a clash: the hour still belongs to work
@@ -27,16 +27,9 @@ const fin = v => typeof v === 'number' && Number.isFinite(v)
 const on = (config, id) => !!obj(obj(config.areas)[id]).on
 const hours = m => Math.round(m / 60 * 100) / 100
 
-// work and both commutes on a work day; the reading block every day
+// the reading block every day (work and the commute are Career's: areas/career.js)
 function ownBlocks(config, p, dow) {
-  const out = [], w = obj(config.day).work, r = obj(config.day).read
-  if (w && Array.isArray(w.days) && w.days.includes(dow) && isTime(w.start) && isTime(w.end)) {
-    const fixed = p.work.kind !== 'flexible', c = p.work.kind === 'none' ? 0 : p.work.commute
-    const row = (id, t, kind, at, minutes) => out.push(Object.assign({id, area: 'career', kind, t, at, minutes}, fixed ? {fixed: true} : null))
-    if (c > 0) row('commute', 'Commute', 'commute', hhmm(toMin(w.start) - c), c)
-    row('work', 'Work', 'work', w.start, mod(toMin(w.end) - toMin(w.start)))
-    if (c > 0) row('commute2', 'Commute home', 'commute', w.end, c)
-  }
+  const out = [], r = obj(config.day).read
   if (r && isTime(r.at) && fin(r.minutes) && r.minutes > 0) {
     out.push({id: 'read', area: on(config, 'learning') ? 'learning' : 'focus', kind: 'read', t: 'Read', at: r.at, minutes: r.minutes})
   }

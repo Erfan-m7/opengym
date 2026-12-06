@@ -42,7 +42,7 @@ import { AREAS, area } from './areas/index.js'
 import { normProfile, normPolicy, isTime, POLICY_BOUNDS } from './person.js'
 import { PLAN_BOUNDS } from './bounds.js'
 import { energy, trainClash, geo } from './plan.js'
-import { PATHS, getPath } from './config.js'
+import { PATHS, getPath, checkChanges } from './config.js'
 import { weekSchedule, weekBudget, areaOrder } from './schedule.js'
 import { nightOf, tradeOn, mealsOf, relTo, hhmm } from './clock.js'
 import { buildProgram } from './program.js'
@@ -60,6 +60,9 @@ export const SIM_RULES = {
   setsTarget: 10,               // hard sets per muscle a week: the guide's working target
   readiness: {warn: 8, noFree: 10, slow: 10, keptRef: .8, blockCap: 40},
 }
+
+/** The line every projection is shown with. */
+export const NOTE = 'Estimates, not promises: research averages and arithmetic on your own numbers, at the follow-through shown.'
 
 const PB = PLAN_BOUNDS
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
@@ -138,7 +141,7 @@ export function plannedSteps(config, person, week) {
       if (a.core || !isOn(cfg, a.id)) continue
       let list = []
       try { list = a.steps(cfg, d.day, {person: p, dow: d.dow, wake: night ? night.wake : '07:00', bed: night ? night.bed : '23:00'}) } catch { /* a faulty area asks for nothing */ }
-      for (const s of Array.isArray(list) ? list : []) if (s && typeof s.id === 'string' && STEP_ID.test(s.id) && !steps.has(s.id + '|' + d.day)) add(s.id, a.id)
+      for (const s of Array.isArray(list) ? list : []) if (s && typeof s.id === 'string' && STEP_ID.test(s.id)) add(s.id, a.id)
     }
   }
   return [...steps.values()]
@@ -599,17 +602,20 @@ export function simulate(config, person, model, opts = {}) {
   if (focusMin) returns.push(returnRow('focus', 'focus', 'Focus blocks', 'minutes', focusMin * pAvg('focus'), weeks))
   if (rd && fin(rd.minutes)) returns.push(returnRow(isOn(cfg, 'learning') ? 'learning' : 'focus', 'read', 'Reading', 'minutes', rd.minutes * 7 * pAvg('read'), weeks))
   if (days.length) returns.push(returnRow('train', 'sessions', 'Training sessions', 'sessions', days.length * pAvg('train'), weeks))
-  if (trade) returns.push(returnRow('sleep', 'trade', trade.play, 'hours', trade.nights ? trade.bought / Math.min(weeks, Math.ceil(trade.nights / 7)) : 0, weeks, {atHorizon: trade.bought, atYear: trade.bought, ifStartedAYearLater: null, weeksRunning: r1(trade.nights / 7)}))
+  // a trade is finite: what it buys is the hours a night × the nights it runs, whenever it starts
+  if (trade) returns.push(returnRow('sleep', 'trade', trade.play, 'hours', trade.perNight * 7, weeks, {atHorizon: trade.bought, atYear: trade.bought, ifStartedAYearLater: null, weeksRunning: r1(trade.nights / 7)}))
   const plays = Array.isArray(opts.plays) ? opts.plays : playsInPlace(cfg, p)
   for (const pl of plays) {
     if (!isObj(pl) || typeof pl.id !== 'string') continue
     if (fin(pl.first) && pl.first <= SIM_RULES.earlyDays) firstBenefits.push({id: pl.id, t: String(pl.t || pl.id).slice(0, 80), day: Math.max(1, Math.round(pl.first)), area: pl.area})
     let acc = null
     try { acc = typeof pl.accrues === 'function' ? pl.accrues(cfg, p) : null } catch { /* nothing accumulates */ }
-    if (isObj(acc) && fin(acc.amount) && acc.amount > 0 && PER_WEEK[acc.per] && typeof acc.unit === 'string' && !(pl.id === 'train-lift' && days.length)) {
+    if (isObj(acc) && fin(acc.amount) && acc.amount > 0 && PER_WEEK[acc.per] && typeof acc.unit === 'string') {
       returns.push(returnRow(pl.area, pl.id, String(pl.t || pl.id).slice(0, 80), acc.unit.slice(0, 16), acc.amount * PER_WEEK[acc.per] * keptAvg, weeks))
     }
   }
+  // a play that counts the sessions' own time replaces the plain count of sessions
+  if (returns.some(x => x.area === 'train' && x.id !== 'sessions')) returns.splice(returns.findIndex(x => x.id === 'sessions'), 1)
   for (const l of levers) {
     const day = leverFirst(l.id, sel, B, simOpts)
     if (day !== null && day <= SIM_RULES.earlyDays) firstBenefits.push({id: l.id, t: l.t, day})
@@ -662,9 +668,6 @@ export function simulate(config, person, model, opts = {}) {
   }
 }
 
-/** The line every projection is shown with. */
-export const NOTE = 'Estimates, not promises: research averages and arithmetic on your own numbers, at the follow-through shown.'
-
 /* ---------- a change, before and after ---------- */
 
 // the handful of numbers a change can move
@@ -688,7 +691,7 @@ const MOVES = [
     before / after = {readiness, kept, kgPerWeek, free, sets, sessions, sleep, flags: [{id, level, text}]}.
     The ops go through the schema's check first; the ones refused are listed in `dropped`. Pure. */
 export function changeSim(config, person, model, ops, opts = {}) {
-  const r = PATHS && checkOps(ops, config, person)
+  const r = checkChanges(ops, config, person)
   const o = Object.assign({}, opts, {weeks: opts.weeks || SIM_RULES.changeWeeks})
   const before = digest(simulate(config, person, model, o)), after = digest(simulate(r.config, person, model, o))
   const moved = MOVES.filter(([k]) => before[k] !== after[k] && before[k] !== null && after[k] !== null)
@@ -701,8 +704,5 @@ export function changeSim(config, person, model, ops, opts = {}) {
     dropped: r.dropped,
   }
 }
-// config.js checkChanges, imported lazily by name to keep this file's imports in one place
-import { checkChanges as checkOps } from './config.js'
-
 /** Calories as text, for the sentences of the page models. */
 export const kcalTxt = v => `${n3(Math.round(v))} kcal`
