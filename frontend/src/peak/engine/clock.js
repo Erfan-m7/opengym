@@ -38,19 +38,36 @@ const MEAL_SETS = {2: ['lunch', 'dinner'], 3: ['breakfast', 'lunch', 'dinner'], 
 const MEAL_AT = {breakfast: [30, 20], snack2: [180, 15], lunch: [330, 30], snack: [510, 15], dinner: [690, 30]}
 const MEAL_T = {breakfast: 'Breakfast', snack2: 'Second breakfast', lunch: 'Lunch', snack: 'Afternoon meal', dinner: 'Dinner'}
 
+/** The focus blocks a definition plans for a weekday: [{id: 'focus' | 'focus2', at, minutes}].
+    With work days in the definition they belong to the work days; without, to every day. */
+export function focusOf(def, dow) {
+  const d = obj(obj(def).day), w = d.work
+  if (w && Array.isArray(w.days) && w.days.length && !w.days.includes(dow)) return []
+  return (Array.isArray(d.focus) ? d.focus : []).filter(b => b && isTime(b.at) && fin(b.minutes)).slice(0, 2)
+    .map((b, i) => ({id: i ? 'focus2' : 'focus', at: b.at, minutes: b.minutes}))
+}
+
 /** The meals of a weekday: [{id, t, at: 'HH:MM', minutes}] for food.meals of them (3 when it is not
-    set). Breakfast follows a morning session (15 minutes after it ends); a meal that would fall
-    inside training starts 15 minutes after it instead. */
+    set), at fixed times after waking. A meal never lands inside training, a focus block or the
+    reading block: breakfast follows a morning session (15 minutes after it ends), a meal that
+    would fall inside training starts 15 minutes after it, and one that would fall inside a focus
+    or reading block starts as it ends. */
 export function mealsOf(def, dow, day) {
   const d = obj(def), n = nightOf(d, day)
   if (!n) return []
   const count = Number.isInteger(obj(d.food).meals) && MEAL_SETS[d.food.meals] ? d.food.meals : 3
   const t = obj(d.train), trains = Array.isArray(t.days) && t.days.includes(dow) && isTime(t.at) && fin(t.minutes)
   const tA = trains ? relTo(n.wake, t.at) : -1, tB = trains ? tA + t.minutes : -1
+  // [start, end, gap after] in minutes after waking
+  const busy = focusOf(d, dow).map(b => [relTo(n.wake, b.at), relTo(n.wake, b.at) + b.minutes, 0])
+  const r = obj(d.day).read
+  if (r && isTime(r.at) && fin(r.minutes)) busy.push([relTo(n.wake, r.at), relTo(n.wake, r.at) + r.minutes, 0])
+  if (trains) busy.push([tA, tB, 15])
+  busy.sort((x, y) => x[0] - y[0])
   return MEAL_SETS[count].map(id => {
     let [a, minutes] = MEAL_AT[id]
     if (trains && id === 'breakfast' && tA < 180) a = tB + 15
-    else if (trains && a < tB && tA < a + minutes) a = tB + 15
+    for (const [s, e, gap] of busy) if (a < e && s < a + minutes) a = e + gap
     return {id, t: MEAL_T[id], at: hhmm(toMin(n.wake) + a), minutes}
   })
 }
