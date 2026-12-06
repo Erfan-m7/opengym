@@ -11,7 +11,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, fin, r1, r2, n3, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  num, dow, money, times, shift, beforeBed, today, dowOf, monthsBetween, readDate, niceDate,
+  num, dow, dayOptions, money, times, shift, beforeBed, today, dowOf, monthsBetween, readDate, niceDate,
   past, logOf, ticksOf, used, reviewDay, busiestDow, lastOn, personOf, WEEKS_PER_MONTH,
 } from './kit.js'
 
@@ -197,10 +197,10 @@ registerArea({
     return {on: false, save: defaultSave(person), selfInvest: amount(S.K.selfBudget), cap: S.spending ? Math.round(S.spending / WEEKS_PER_MONTH) : 0, checkDay: 0, reviewDate: 1}
   },
   paths: {
-    save: {label: 'Saved a month', hint: 'an amount in your own currency, 0 or more', fmt: v => `${n3(v)} a month`, check: v => money(v)},
+    save: {label: 'Saved a month', hint: 'an amount in your own currency, 0 or more', fmt: v => `${n3(v)} a month`, check: v => money(v), why: (v, person) => (sums(person).known ? 'What your own numbers leave a month after fixed costs, typical spending and the self-investment budget.' : 'Nothing until your income and costs are in: the engine does arithmetic on your numbers only.')},
     selfInvest: {label: 'Self-investment budget', hint: 'an amount a month for courses, books, tools and clothes; 0 for none', fmt: v => (v ? `${n3(v)} a month` : 'None'), check: v => money(v)},
-    cap: {label: 'Weekly spending cap', hint: 'an amount a week for spending beyond fixed costs; 0 for no cap', fmt: v => (v ? `${n3(v)} a week` : 'None'), check: v => money(v)},
-    checkDay: {label: 'Money check day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v)},
+    cap: {label: 'Weekly spending cap', hint: 'an amount a week for spending beyond fixed costs; 0 for no cap', fmt: v => (v ? `${n3(v)} a week` : 'None'), check: v => money(v), why: v => (v ? 'Your typical monthly spending, as a weekly figure.' : 'No cap until your typical spending is in.')},
+    checkDay: {label: 'Money check day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions(), why: 'Sunday, where the app’s money check has always been.'},
     reviewDate: {label: 'Monthly review date', hint: 'the day of the month, 1 to 28', fmt: v => `The ${ordinal(v)} of the month`, check: v => num(v, B.reviewDate)},
   },
   // ten minutes to find on the check day (its step sits where Today has always put the money

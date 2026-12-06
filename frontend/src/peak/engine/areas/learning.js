@@ -18,7 +18,7 @@ import { checkChanges } from '../config.js'
 import { FIRST } from './plays8.js'
 import {
   obj, fin, r1, mTxt, DAY_NAMES, part, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, text, shift, dowOf, past, logOf, reviewDay, personOf,
+  bool, num, dow, dayOptions, text, shift, dowOf, past, logOf, reviewDay, personOf,
 } from './kit.js'
 
 export const LEARNING_BOUNDS = {
@@ -215,10 +215,10 @@ registerArea({
     return {on: false, recall: true, problem: false, tutor: false, reviewDay: 0, reviewMinutes: 20, topic: (K.what || (typeof topics === 'string' ? topics : '')).slice(0, B.topic)}
   },
   paths: {
-    recall: {label: 'Recall first', hint: 'true | false: 5 minutes of recall from memory before the study block', fmt: v => (v ? 'On' : 'Off'), check: bool},
+    recall: {label: 'Recall first', hint: 'true | false: 5 minutes of recall from memory before the study block', fmt: v => (v ? 'On' : 'Off'), check: bool, why: 'Self-testing is one of the two study techniques rated high utility; rereading is rated low.'},
     problem: {label: 'One hard problem', hint: 'true | false: open the block with one problem you cannot do yet', fmt: v => (v ? 'On' : 'Off'), check: bool},
     tutor: {label: 'AI as tutor', hint: 'true | false: use an AI to quiz you and explain, not to hand over answers', fmt: v => (v ? 'On' : 'Off'), check: bool},
-    reviewDay: {label: 'Weekly review day', hint: '0 (Sunday) to 6, or null for none; the review takes the place of that day’s recall', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
+    reviewDay: {label: 'Weekly review day', hint: '0 (Sunday) to 6, or null for none; the review takes the place of that day’s recall', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true}), why: 'Spaced practice is the other study technique rated high utility: a weekly return to the week’s material.'},
     reviewMinutes: {label: 'Weekly review length', hint: 'minutes, to the nearest 5; 10 to 60', fmt: v => `${v} min`, check: v => num(v, B.reviewMinutes, 'minutes')},
     topic: {label: 'What the block is for', hint: `plain text, up to ${B.topic} characters; may be empty`, fmt: v => String(v || 'Not set'), check: v => text(v, B.topic, {empty: true})},
   },

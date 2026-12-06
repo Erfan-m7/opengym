@@ -93,6 +93,15 @@ export function time(v, {none = false} = {}) {
   const t = asTime(v)
   return t ? yes(t) : no('That is not a clock time.')
 }
+/** A clock time, or '' for "any free time that day" (null is read as ''). A string either way,
+    so the area page can edit it as text. */
+export function anyTime(v) {
+  if (v === null || v === '') return yes('')
+  const t = asTime(v)
+  return t ? yes(t) : no('A clock time, or empty for any time that day.')
+}
+/** The weekdays as a choice for the area page, Monday first; with {none: true}, "None" (null) too. */
+export const dayOptions = ({none = false} = {}) => () => (none ? [{id: null, t: 'None'}] : []).concat([1, 2, 3, 4, 5, 6, 0].map(d => ({id: d, t: DAY_NAMES[d]})))
 /** A real calendar date 'YYYY-MM-DD', or '' when it is not one. */
 export function asDate(v) {
   return typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && key(fromKey(v)) === v && v >= '1900-01-01' && v <= '2200-12-31' ? v : ''

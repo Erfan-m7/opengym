@@ -16,7 +16,7 @@ import { weekBudget } from '../schedule.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, r2, n3, hTxt, mTxt, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, dows, times, shift, afterWake, beforeBed, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
+  bool, num, dow, dows, dayOptions, times, shift, afterWake, beforeBed, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
   past, logOf, ticksOf, used, reviewDay, WEEKS_PER_MONTH,
 } from './kit.js'
 import { coursesCheck, coursesOf, acceptedCourses, courseMinutes, worthIt, coursePlays, COURSE_BOUNDS } from './courses.js'
@@ -210,9 +210,9 @@ registerArea({
   },
   paths: {
     markers: {label: 'Start and stop markers', hint: 'true | false: a step at the start and at the end of each work day', fmt: v => (v ? 'On' : 'Off'), check: bool},
-    goalHours: {label: 'Hours a week on your goal', hint: '0 to 40, to the nearest half hour; 0 plans none', fmt: v => (v ? `${hTxt(v)} a week` : 'None'), check: v => num(v, B.goalHours, 'hours a week')},
+    goalHours: {label: 'Hours a week on your goal', hint: '0 to 40, to the nearest half hour; 0 plans none', fmt: v => (v ? `${hTxt(v)} a week` : 'None'), check: v => num(v, B.goalHours, 'hours a week'), why: 'None to start: the goal and its hours are yours to set, not the engine’s.'},
     goalDays: {label: 'Goal days', hint: 'days of the week, 0 = Sunday, at least one; the goal hours are split evenly over them', fmt: v => (Array.isArray(v) ? v.map(d => DAY_NAMES[d].slice(0, 3)).join(', ') : ''), check: v => dows(v, {min: 1})},
-    reviewDay: {label: 'Weekly review day', hint: '0 (Sunday) to 6, or null for none', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
+    reviewDay: {label: 'Weekly review day', hint: '0 (Sunday) to 6, or null for none', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
     courses: {
       label: 'Courses and qualifications',
       hint: `up to ${COURSE_BOUNDS.max} of {name, provider, unlocks, cost (0 when free), hoursPerWeek 0.5 to 40, weeks 1 to 520, firstBenefit (weeks), alternatives: up to 4 of {name, cost, hoursPerWeek, weeks}, verify: up to 6 lines, required when it has a price, confirmed: true once you have checked them, status: weighing | accepted | done, days}; taking one with a price needs confirmed`,

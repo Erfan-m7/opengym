@@ -10,7 +10,7 @@ import { weekBudget } from '../schedule.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r2, hTxt, mTxt, DAY_NAMES, part, turnOn, told, pick, isDow, inRange,
-  text, num, dow, time, afterWake, today, dowOf, past, logOf, ticksOf, used, reviewDay, lastOn,
+  text, num, dow, dayOptions, anyTime, afterWake, today, dowOf, past, logOf, ticksOf, used, reviewDay, lastOn,
 } from './kit.js'
 
 export const LEISURE_BOUNDS = {
@@ -120,15 +120,15 @@ registerArea({
     rest: {t: 'What actually rests you', kind: 'list', max: 5, maxLen: B.hobby, def: []},
     stopped: {t: 'Something you stopped doing and miss', kind: 'text', maxLen: 120, def: ''},
   },
-  defaults: person => ({on: false, hobby: clean(told(person, 'leisure').fun[0]), hobbyDay: 6, hobbyAt: null, hobbyMinutes: 90, restDay: 0, restMinutes: 180, minFree: B.minFree.def}),
+  defaults: person => ({on: false, hobby: clean(told(person, 'leisure').fun[0]), hobbyDay: 6, hobbyAt: '', hobbyMinutes: 90, restDay: 0, restMinutes: 180, minFree: B.minFree.def}),
   paths: {
     hobby: {label: 'Your hobby', hint: `plain text, up to ${B.hobby} characters; may be empty`, fmt: v => String(v || 'Not named'), check: v => text(v, B.hobby, {empty: true})},
-    hobbyDay: {label: 'Hobby day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v)},
-    hobbyAt: {label: 'Hobby time', hint: 'HH:MM, or null for any free time that day', fmt: v => (v === null ? 'Any time' : v), check: v => time(v, {none: true})},
+    hobbyDay: {label: 'Hobby day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
+    hobbyAt: {label: 'Hobby time', hint: 'HH:MM, or empty for any free time that day', fmt: v => v || 'Any time', check: anyTime},
     hobbyMinutes: {label: 'Hobby block', hint: 'minutes, to the nearest 15; 30 to 240', fmt: v => mTxt(v), check: v => num(v, B.hobbyMinutes, 'minutes')},
-    restDay: {label: 'Rest day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v)},
+    restDay: {label: 'Rest day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
     restMinutes: {label: 'Rest window', hint: 'minutes with nothing planned, to the nearest 30; 60 to 480', fmt: v => hTxt(v / 60), check: v => num(v, B.restMinutes, 'minutes')},
-    minFree: {label: 'Free time to protect', hint: 'hours a week the definition must leave free, hobby and rest window included; 0 to 60. A starting value for you to move, not a finding', fmt: v => `${v} h a week`, check: v => num(v, B.minFree, 'hours a week')},
+    minFree: {label: 'Free time to protect', hint: 'hours a week the definition must leave free, hobby and rest window included; 0 to 60. A starting value for you to move, not a finding', fmt: v => `${v} h a week`, check: v => num(v, B.minFree, 'hours a week'), why: 'Ten hours a week is a starting value for you to move. No source sets one.'},
   },
   blocks(def, dowN) {
     const mine = read(def), out = []

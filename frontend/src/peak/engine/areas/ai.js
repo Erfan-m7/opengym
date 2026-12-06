@@ -14,7 +14,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, plural, mTxt, hTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
-  bool, text, num, dow, list, shift, slotAt, afterWake, beforeBed, workOn, dowOf, past, logOf, reviewDay,
+  bool, text, num, dow, dayOptions, list, shift, slotAt, afterWake, beforeBed, workOn, dowOf, past, logOf, reviewDay,
 } from './kit.js'
 
 export const AI_BOUNDS = {
@@ -153,7 +153,7 @@ registerArea({
   defaults: person => ({on: false, daily: true, buildDay: 6, buildMinutes: 60, tasks: told(person, 'ai').handover.map(t => ({t: String(t).replace(/[<>]/g, ' ').trim().slice(0, B.task), worked: '', saves: 0})).filter(x => x.t).slice(0, B.tasks)}),
   paths: {
     daily: {label: 'A daily task with AI', hint: 'true | false: one real task a day done with AI and checked', fmt: v => (v ? 'On' : 'Off'), check: bool},
-    buildDay: {label: 'Weekly build day', hint: '0 (Sunday) to 6, or null for none', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
+    buildDay: {label: 'Weekly build day', hint: '0 (Sunday) to 6, or null for none', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
     buildMinutes: {label: 'Weekly build length', hint: 'minutes, to the nearest 15; 30 to 120', fmt: v => `${v} min`, check: v => num(v, B.buildMinutes, 'minutes')},
     tasks: {
       label: 'Tasks tried with AI',

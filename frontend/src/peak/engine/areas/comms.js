@@ -12,7 +12,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
-  text, num, dow, slot, isSlot, slotAt, slotTxt, hard, afterWake, beforeBed, asDate, readDate, niceDate, today, dowOf, daysBetween,
+  text, num, dow, dayOptions, slot, isSlot, slotAt, slotTxt, hard, afterWake, beforeBed, asDate, readDate, niceDate, today, dowOf, daysBetween,
   past, logOf, reviewDay,
 } from './kit.js'
 
@@ -155,9 +155,9 @@ registerArea({
   paths: {
     writeMinutes: {label: 'Daily writing', hint: 'minutes, to the nearest 5; 5 to 30', fmt: v => `${v} min`, check: v => num(v, B.writeMinutes, 'minutes')},
     writeAt: {label: 'Writing time', hint: 'HH:MM, or morning | midday | evening', fmt: slotTxt, check: slot},
-    speakDay: {label: 'Speaking day', hint: '0 (Sunday) to 6, or null for none: record one explanation and play it back', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
+    speakDay: {label: 'Speaking day', hint: '0 (Sunday) to 6, or null for none: record one explanation and play it back', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
     speakMinutes: {label: 'Speaking length', hint: 'minutes, to the nearest 5; 5 to 30', fmt: v => `${v} min`, check: v => num(v, B.speakMinutes, 'minutes')},
-    feedbackDay: {label: 'Feedback day', hint: '0 (Sunday) to 6, or null for none: ask for feedback on one piece', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
+    feedbackDay: {label: 'Feedback day', hint: '0 (Sunday) to 6, or null for none: ask for feedback on one piece', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
     rehearse: {label: 'Coming up', hint: `null, or {t: what it is, up to ${B.rehearse} characters; on: its date, YYYY-MM-DD}; a rehearsal aloud is planned on the ${B.rehearseDays} days before it`, fmt: v => (v ? `${v.t}, ${niceDate(v.on)}` : 'Nothing'), check: rehearseCheck},
   },
   // the paragraph at its clock time (a named slot is time to find); the spoken repetition, the

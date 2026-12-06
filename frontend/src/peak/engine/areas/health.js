@@ -148,6 +148,7 @@ const PLAYS = [
 const everyPath = (label, who) => ({
   label, hint: `months between reminders, 0 to 60; 0 turns it off. A reminder interval, not medical advice: use what your own ${who} told you`,
   fmt: v => (v ? `Every ${plural(v, 'month')}` : 'Off'), check: v => num(v, B.every, 'months'),
+  why: 'A yearly reminder to start with. It is an interval for you to set, not medical advice.',
 })
 
 registerArea({

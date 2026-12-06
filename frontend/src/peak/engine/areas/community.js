@@ -7,7 +7,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, r1, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  text, num, dow, time, oneOf, afterWake, dowOf, nthOf, past, logOf, ticksOf, reviewDay,
+  text, num, dow, dayOptions, anyTime, oneOf, afterWake, dowOf, nthOf, past, logOf, ticksOf, reviewDay,
 } from './kit.js'
 import { isTime } from '../person.js'
 
@@ -101,13 +101,13 @@ registerArea({
   },
   defaults(person) {
     const K = told(person, 'community')
-    return {on: false, name: K.group.replace(/[<>]/g, ' ').trim().slice(0, B.name), every: K.often || 'week', day: 6, at: null, minutes: 90}
+    return {on: false, name: K.group.replace(/[<>]/g, ' ').trim().slice(0, B.name), every: K.often || 'week', day: 6, at: '', minutes: 90}
   },
   paths: {
     name: {label: 'Your commitment', hint: `plain text, up to ${B.name} characters; empty for none`, fmt: v => String(v || 'None'), check: v => text(v, B.name, {empty: true})},
     every: {label: 'How often', hint: 'week | fortnight (the first and third of its weekday in the month) | month (the first)', fmt: v => (EVERY.find(x => x.id === v) || EVERY[0]).t, check: v => oneOf(v, EVERY_IDS, 'frequency'), options: () => EVERY.map(({id, t}) => ({id, t}))},
-    day: {label: 'Its day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v)},
-    at: {label: 'Its time', hint: 'HH:MM, or null for any free time that day', fmt: v => (v === null ? 'Any time' : v), check: v => time(v, {none: true})},
+    day: {label: 'Its day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
+    at: {label: 'Its time', hint: 'HH:MM, or empty for any free time that day', fmt: v => v || 'Any time', check: anyTime},
     minutes: {label: 'Its length', hint: 'minutes, to the nearest 15; 30 to 240', fmt: v => `${v} min`, check: v => num(v, B.minutes, 'minutes')},
   },
   blocks(def, dowN, person, ctx) {

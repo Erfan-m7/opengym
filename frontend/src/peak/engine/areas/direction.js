@@ -9,7 +9,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, beforeBed, today, dowOf, nthOf, daysBetween, readDate, niceDate,
+  bool, num, dow, dayOptions, beforeBed, today, dowOf, nthOf, daysBetween, readDate, niceDate,
   ticksOf, used, reviewDay, lastOn, personOf,
 } from './kit.js'
 
@@ -107,7 +107,7 @@ registerArea({
   },
   defaults: () => ({on: false, lookDay: 0, lookMinutes: 60, weekly: true}),
   paths: {
-    lookDay: {label: 'Look-back day', hint: '0 (Sunday) to 6: the monthly look-back is on the first of them in a month, the weekly look on the others', fmt: v => DAY_NAMES[v], check: v => dow(v)},
+    lookDay: {label: 'Look-back day', hint: '0 (Sunday) to 6: the monthly look-back is on the first of them in a month, the weekly look on the others', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
     lookMinutes: {label: 'Monthly look-back length', hint: 'minutes, to the nearest 15; 15 to 90', fmt: v => `${v} min`, check: v => num(v, B.lookMinutes, 'minutes')},
     weekly: {label: 'Weekly look', hint: 'true | false: five minutes a week on your rules and goals', fmt: v => (v ? 'On' : 'Off'), check: bool},
   },
