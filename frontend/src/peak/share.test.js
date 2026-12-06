@@ -5,6 +5,8 @@ import {
   PLAN_FMT, PLAN_KIND, PLAN_MAX_BYTES,
   buildPlanBundle, planFileName, parsePlanBundle, previewPlanMerge, mergePlan, planPrintModel,
 } from './share.js'
+import { actProgram, programIsOwn, sessionIds } from './gym.js'
+import { buildProgram } from './mentor/program.js'
 
 const TODAY = new Date(2026, 10, 30, 12)      // a Monday
 const D = n => key(new Date(2026, 10, 30 - n))
@@ -500,5 +502,127 @@ describe('planPrintModel', () => {
     expect(m.season).toBe(null)
     expect(m.areas).toEqual([{ id: 'sleep', title: 'Sleep', goal: 'In bed on time, 6 nights a week', plan: '' }])
     expect(m.rules).toHaveLength(8)
+  })
+})
+
+describe('a plan with its own program', () => {
+  const UL = () => buildProgram({ days: [1, 2, 4, 5], split: 'ul4', goal: 'muscle', equip: 'gym', level: 'regular', minutes: 60, avoid: [], cardio: null })
+  const withProgram = () => {
+    actProgram(UL())
+    state.gym.picks = { upperA: [{ id: '0334', sets: 2, reps: 12, hi: 15, rx: '2 × 12–15' }], lowerB: [{ id: '2135', sets: 3, reps: 0, sec: 30, rx: '3 × 30–45 s' }], A: [{ id: '0025', sets: 3, reps: 8 }] }
+  }
+
+  it('carries the program, and picks for its sessions only', () => {
+    // the default A/B is not written out
+    expect(buildPlanBundle().plan.gym.program).toBeUndefined()
+    withProgram()
+    const b = buildPlanBundle()
+    expect(Object.keys(b.plan.gym)).toEqual(['goal', 'equip', 'level', 'picks', 'program'])
+    expect(b.plan.gym.program).toEqual(UL())
+    expect(Object.keys(b.plan.gym.picks)).toEqual(['upperA', 'lowerA', 'upperB', 'lowerB'])
+    expect(b.plan.gym.picks.upperA.map(p => p.id)).toEqual(['0334'])
+    // sets and rep ranges travel; weights, history and the workout in progress do not
+    const text = JSON.stringify(b)
+    expect(text).not.toMatch(/111\.5|workouts|active|83\.4/)
+    expect(parsePlanBundle(text)).toEqual({ ok: true, bundle: b, dropped: 0 })
+  })
+
+  it('cleans a program that comes in from a file', () => {
+    withProgram()
+    const b = buildPlanBundle()
+    b.plan.gym.program.sessions[0].main[0].sets = 500
+    b.plan.gym.program.sessions[0].t = 'Upper A' + '\u0007'.repeat(3) + ' <b>x</b>'.repeat(20)
+    b.plan.gym.program.junk = { deep: true }
+    b.plan.gym.picks.nope = [{ id: '0025', sets: 3, reps: 8 }]
+    const r = parsePlanBundle(JSON.stringify(b), { known: id => id !== '0150' && id !== '0868' })
+    const P = r.bundle.plan.gym.program
+    expect(P.junk).toBeUndefined()
+    expect(P.sessions[0].main[0].sets).toBe(10)
+    expect(P.sessions[0].t).toHaveLength(40)
+    // the pulldown and the cable curl are not in this library: two exercises left out, and counted
+    expect(P.sessions[0].main.map(m => m.ex)).toEqual(['Bench press', 'Barbell row', 'Overhead press'])
+    expect(P.sessions[0].acc.map(a => a.name)).toEqual(['Triceps pushdown'])
+    expect(r.dropped).toBe(2)
+    expect(Object.keys(r.bundle.plan.gym.picks)).toEqual(['upperA', 'lowerA', 'upperB', 'lowerB'])
+    // a program with nothing usable in it is as good as none: the plan is on the default A/B
+    b.plan.gym.program = { sessions: [{ id: 'X' }] }
+    const none = parsePlanBundle(JSON.stringify(b)).bundle.plan.gym
+    expect(none.program).toBeUndefined()
+    expect(Object.keys(none.picks)).toEqual(['A', 'B'])
+  })
+
+  it('is taken on a merge only by someone still on the default program', () => {
+    withProgram()
+    const b = buildPlanBundle()
+    seed(full())
+    const pv = previewPlanMerge(b)
+    expect(pv.rows).toEqual([
+      { k: 'program', label: 'Program', add: ['Upper / lower, 4 days: Upper A, Lower A, Upper B, Lower B'], drop: 0 },
+      { k: 'picksupperA', label: 'Upper A extras', add: ['Exercise 0334, 2 × 12–15'], drop: 0 },
+      { k: 'pickslowerB', label: 'Lower B extras', add: ['Exercise 2135, 3 × 30–45 s'], drop: 0 },
+      // his own extras were for sessions the new program does not have
+      { k: 'picksA', label: 'Session A extras', add: [], drop: 1 },
+      { k: 'picksB', label: 'Session B extras', add: [], drop: 1 },
+    ])
+    expect(programIsOwn()).toBe(false)
+    mergePlan(b)
+    expect(state.gym.program).toEqual(UL())
+    expect(sessionIds()).toEqual(['upperA', 'lowerA', 'upperB', 'lowerB'])
+    expect(state.gym.picks).toEqual({
+      upperA: [{ id: '0334', sets: 2, reps: 12, hi: 15, rx: '2 × 12–15' }], lowerA: [], upperB: [],
+      lowerB: [{ id: '2135', sets: 3, reps: 0, sec: 30, rx: '3 × 30–45 s' }],
+    })
+    expect(state.gym.workouts).toHaveLength(1)        // history stays
+    expect(mergePlan(b).nothing).toBe(true)
+
+    // someone who already has a program of their own keeps it
+    actProgram(buildProgram({ split: 'full3', equip: 'home' }))
+    const mine = JSON.stringify(state.gym.program)
+    expect(previewPlanMerge(b).rows.some(r => r.k === 'program')).toBe(false)
+    mergePlan(b)
+    expect(JSON.stringify(state.gym.program)).toBe(mine)
+  })
+
+  it('replaces the program on a replace, back to the default when the plan has none', () => {
+    const plain = buildPlanBundle()
+    withProgram()
+    const b = buildPlanBundle()
+    const pv = previewPlanMerge(plain, { replace: true })
+    expect(pv.rows.map(r => [r.k, r.add, r.drop])).toEqual([
+      ['program', ['Full body, A and B: Session A, Session B'], 0],
+      ['picksA', ['Exercise 0334, 2 × 12–15'], 0],
+      ['picksB', ['Exercise 2135, 3 × 30–45 s'], 0],
+      ['picksupperA', [], 1],
+      ['pickslowerB', [], 1],
+    ])
+    mergePlan(plain, { replace: true })
+    expect(state.gym.program).toBeUndefined()
+    expect(Object.keys(state.gym.picks)).toEqual(['A', 'B'])
+    mergePlan(b, { replace: true })
+    expect(state.gym.program).toEqual(UL())
+    expect(Object.keys(state.gym.picks)).toEqual(['upperA', 'lowerA', 'upperB', 'lowerB'])
+  })
+
+  it('prints every session of the program in its own order', () => {
+    withProgram()
+    state.char.trainDays = [1, 2, 4, 5]
+    const m = planPrintModel({ nameOf: id => ({ '0334': 'dumbbell lateral raise' })[id] })
+    expect(m.week.sub).toBe('Mon, Tue, Thu, Fri at 6:00 pm · 4 sessions in turn')
+    expect(m.week.program).toBe('Upper / lower, 4 days')
+    expect(m.week.sessions.map(s => [s.session, s.title])).toEqual([['upperA', 'Upper A'], ['lowerA', 'Lower A'], ['upperB', 'Upper B'], ['lowerB', 'Lower B']])
+    expect(m.week.sessions[0]).toEqual({
+      session: 'upperA', title: 'Upper A', sub: 'Bench press, barbell row, overhead press',
+      main: [
+        { slot: 'push', ex: 'Bench press', rx: '3 × 8–12' }, { slot: 'pull', ex: 'Barbell row', rx: '3 × 8–12' },
+        { slot: 'press', ex: 'Overhead press', rx: '3 × 8–12' }, { slot: 'pull2', ex: 'Lat pulldown', rx: '3 × 8–12' },
+      ],
+      acc: [{ name: 'Cable curl', rx: '3 × 8–12' }, { name: 'Triceps pushdown', rx: '3 × 8–12' }],
+      picks: [{ id: '0334', name: 'dumbbell lateral raise', rx: '2 × 12–15' }],
+    })
+    expect(m.week.sessions[3].picks).toEqual([{ id: '2135', name: 'Exercise 2135', rx: '3 × 30–45 s' }])
+    expect(JSON.stringify(m.week.sessions)).not.toMatch(/kg|@/)
+    // the default program prints as before
+    seed(full())
+    expect(planPrintModel().week).toMatchObject({ program: '', sub: 'Tue, Thu, Sat at 6:00 pm · A and B alternate' })
   })
 })

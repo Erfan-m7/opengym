@@ -180,7 +180,7 @@ export const ISOLATION = {
     ex: {
       gym: [c('0585', 'eh'), c('2368', 'eh')],            // leg extension, split squat
       dumbbells: [c('0410', 'h'), c('2368', 'eh')],       // rear-foot split squat, split squat
-      home: [c('1460', 'h'), c('2368', 'eh'), c('1004', 'eh')],   // walking lunge, split squat, band squat
+      home: [c('2368', 'eh'), c('1460', 'h'), c('1004', 'eh')],   // split squat, walking lunge, band squat
     },
   },
   hams: {

@@ -6,12 +6,15 @@ import { EXIDX } from '../lib/exercises.js'
 import { loadOf, musclesOf } from '../lib/muscles.js'
 import { parseRx } from './workout.js'
 import {
-  GOALS, EQUIPS, LEVELS, EQUIP_OK, GROUPS, GOAL_GROUPS, MAJOR, MUSCLE_EX,
+  GOALS, EQUIPS, LEVELS, EQUIP_OK, GROUPS, GOAL_GROUPS, MAJOR, MUSCLE_EX, ISOLATION, PLAIN, plainName,
   fitsEquip, rxFor, pickOf, kindOfEx, rxForEx,
   guessGoal, guessEquip, guessLevel, liftDays, gymPrefs, actGymPrefs,
   weekItems, weekLoad, stalledLifts, recommend,
-  picksOf, pickedIn, actPick, actUnpick,
+  picksOf, pickedIn, actPick, actUnpick, pickSessions, pickedTxt, pickHow,
 } from './gymrec.js'
+import { LIFT_EX } from './gymmap.js'
+import { actProgram } from './gym.js'
+import { buildProgram } from './mentor/program.js'
 
 const K = '2026-11-30'
 const D = n => {
@@ -95,6 +98,59 @@ describe('the curated exercises', () => {
     expect(GOAL_GROUPS.lean).toContain('cond')
     expect(GOAL_GROUPS.fitness).toEqual(expect.arrayContaining(['cond', 'hips']))
     expect(GOAL_GROUPS.mobility.slice(0, 2)).toEqual(['hips', 'upper'])
+  })
+})
+
+describe('the tables the program generator reads', () => {
+  it('has isolation work for every equipment choice, each training the muscle it is listed under', () => {
+    expect(Object.keys(ISOLATION)).toEqual(['quads', 'hams', 'calves', 'chest', 'side', 'rear', 'biceps', 'triceps'])
+    for (const [key, G] of Object.entries(ISOLATION)) {
+      expect(MAJOR, key).toContain(G.muscle)
+      for (const [equip] of EQUIPS) {
+        const list = G.ex[equip]
+        expect(list.length, `${key}/${equip}`).toBeGreaterThanOrEqual(2)
+        expect(new Set(list.map(x => x.id)).size, `${key}/${equip} has a duplicate`).toBe(list.length)
+        for (const x of list) {
+          const ex = EXIDX[x.id]
+          expect(ex, `${key}/${equip} ${x.id}`).toBeTruthy()
+          expect(fitsEquip(ex, equip), `${key}/${equip} ${ex.n} is ${ex.eq}`).toBe(true)
+          expect(musclesOf(ex)[G.muscle], `${ex.n} does not train ${G.muscle}`).toBeGreaterThan(0)
+          expect(x.kind, ex.n).toBe('lift')
+        }
+        // the first one is the one a program reaches for: it has to train that muscle first
+        expect(musclesOf(EXIDX[list[0].id])[G.muscle], `${key}/${equip} ${EXIDX[list[0].id].n}`).toBe(1)
+      }
+    }
+  })
+
+  it('has a plain name for every curated exercise', () => {
+    const ids = new Set()
+    for (const G of [...Object.values(GROUPS), ...Object.values(MUSCLE_EX).map(ex => ({ ex })), ...Object.values(ISOLATION)]) {
+      for (const [equip] of EQUIPS) for (const x of G.ex[equip]) ids.add(x.id)
+    }
+    expect(ids.size).toBeGreaterThan(100)
+    for (const id of ids) expect(plainName(id), `${id} ${EXIDX[id].n}`).toBeTruthy()
+    // no name for an exercise nobody lists, and none that hides one of Peak's own lift names
+    for (const id of Object.keys(PLAIN)) {
+      expect(ids.has(id), `${id} ${PLAIN[id]}`).toBe(true)
+      expect(Object.values(LIFT_EX), PLAIN[id]).not.toContain(id)
+    }
+    expect(new Set(Object.values(PLAIN)).size).toBe(Object.keys(PLAIN).length)
+    expect(plainName('0043')).toBe('Back squat')
+    expect(plainName('0586')).toBe('Lying leg curl')
+    expect(plainName('9999')).toBe('')
+  })
+
+  it('marks the small moves that are never a movement’s main lift', () => {
+    const small = Object.entries(GROUPS).flatMap(([gid, G]) => EQUIPS.flatMap(([equip]) => G.ex[equip].filter(x => x.small).map(x => `${gid}/${equip} ${plainName(x.id)}`)))
+    expect(small).toEqual([
+      'hinge/gym Lying leg curl', 'hinge/gym Back extension',
+      'press/gym Lateral raise', 'press/dumbbells Lateral raise', 'press/home Band lateral raise',
+    ])
+    // what is left can carry a session: two or more real lifts per movement and equipment
+    for (const slot of ['squat', 'hinge', 'push', 'pull', 'press']) {
+      for (const [equip] of EQUIPS) expect(GROUPS[slot].ex[equip].filter(x => !x.small).length, `${slot}/${equip}`).toBeGreaterThanOrEqual(2)
+    }
   })
 })
 
@@ -503,5 +559,51 @@ describe('picks', () => {
     state.gym.picks = { A: 'x' }
     actPick('A', squat)
     expect(state.gym.picks).toEqual({ A: [squat], B: [] })
+  })
+})
+
+describe('picks on a program with more sessions', () => {
+  const curl = { id: '0294', sets: 3, reps: '8–12', rx: '3 × 8–12' }
+  it('describes the A/B buttons as before', () => {
+    expect(pickSessions('0043')).toEqual({
+      sessions: [{ id: 'A', title: 'Session A', short: 'A', on: false }, { id: 'B', title: 'Session B', short: 'B', on: false }],
+      n: 0, menu: false,
+    })
+    actPick('B', curl)
+    expect(pickSessions('0294')).toMatchObject({ n: 1, sessions: [{ on: false }, { on: true }] })
+    expect(pickedTxt('0294')).toBe('Session B')
+    actPick('A', curl)
+    expect(pickedTxt('0294')).toBe('Session A and B')
+    expect(pickedTxt('0043')).toBe('')
+    expect(pickHow()).toBe('A and B add it to that session of your program.')
+  })
+
+  it('follows the sessions of the program in force', () => {
+    state.gym.picks = { A: [curl], B: [] }
+    actProgram(buildProgram({ split: 'ppl6', equip: 'gym', level: 'regular', goal: 'muscle', minutes: 60 }))
+    // picks for sessions that are gone went with them
+    expect(state.gym.picks).toEqual({})
+    expect(pickedIn('0294')).toEqual([])
+    const m = pickSessions('0294')
+    expect(m.sessions.map(s => [s.id, s.title, s.short])).toEqual([
+      ['pushA', 'Push A', 'Push A'], ['pullA', 'Pull A', 'Pull A'], ['legsA', 'Legs A', 'Legs A'],
+      ['pushB', 'Push B', 'Push B'], ['pullB', 'Pull B', 'Pull B'], ['legsB', 'Legs B', 'Legs B'],
+    ])
+    expect(m.menu).toBe(true)
+    expect(pickHow()).toBe('The plus button adds it to a session of your program.')
+    expect(actPick('A', curl)).toEqual({ error: 'Pick a session.' })
+    expect(actPick('pullB', curl)).toEqual({ ok: true })
+    expect(actPick('pullA', curl)).toEqual({ ok: true })
+    expect(Object.keys(state.gym.picks)).toEqual(['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB'])
+    expect(pickedIn('0294')).toEqual(['pullA', 'pullB'])
+    expect(pickedTxt('0294')).toBe('Pull A, Pull B')
+    expect(pickSessions('0294').n).toBe(2)
+    expect(actUnpick('pullA', '0294')).toEqual({ ok: true })
+    expect(toasts.map(t => t[0])).toEqual(['Added to Pull B', 'Added to Pull A', 'Removed from Pull A'])
+    // three sessions still fit in a row
+    actProgram(buildProgram({ split: 'full3' }))
+    expect(pickSessions('0294')).toMatchObject({ menu: false, n: 0 })
+    expect(pickSessions('0294').sessions.map(s => s.short)).toEqual(['A', 'B', 'C'])
+    expect(pickHow()).toBe('A, B and C add it to that session of your program.')
   })
 })

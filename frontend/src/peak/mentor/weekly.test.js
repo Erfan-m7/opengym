@@ -83,8 +83,13 @@ describe('weeklyRules: calories', () => {
     expect(KCAL_STEP).toEqual({gentle: 100, steady: 120, hard: 150})
     setup(prof({pace: 'gentle'}))
     expect(run().proposals[0]).toMatchObject({title: 'Eat 100 kcal less', changes: [{path: 'food.kcal', to: 1960}]})
+    // hard: 2,010 kcal against a need of 2,503. 150 lower would be more than 25% under (1,877), so the step shrinks to 130
     setup(prof({pace: 'hard'}))
-    expect(run().proposals[0]).toMatchObject({title: 'Eat 150 kcal less', changes: [{path: 'food.kcal', to: 1860}]})
+    expect(run().proposals[0]).toMatchObject({title: 'Eat 130 kcal less', changes: [{path: 'food.kcal', to: 1880}]})
+    // a heavier man has the room for the whole step: need 2,984 (2,051 × 1.455), target 2,390
+    setup(prof({pace: 'hard', body: {age: 22, sex: 'm', cm: 185, kg: 100}}))
+    weights(() => 100)
+    expect(run().proposals[0]).toMatchObject({title: 'Eat 150 kcal less', changes: [{path: 'food.kcal', to: 2240}]})
   })
   it('takes a smaller step rather than break a guardrail, and never goes under the floor', () => {
     // 1,900 is already 22.8% under need: 25% under is 1,845, so 50 kcal is the most that passes
@@ -108,10 +113,10 @@ describe('weeklyRules: calories', () => {
   })
   it('leaning out and losing faster than 1% of body weight a week: more calories', () => {
     setup(prof())
-    weights(i => 70 + i * .13)            // 0.91 kg a week
+    weights(i => 70 + i * .13)            // the weekly averages fall 0.88 kg a week
     expect(run().proposals).toEqual([{
       title: 'Eat 120 kcal more',
-      why: 'Your weekly average went from 72.3 to 70.5 kg over two weeks: about 0.91 kg a week, faster than the 0.70 kg (1% of body weight) the plan allows. Losing faster than that tends to cost muscle and is hard to keep up. 2,150 kcal should slow it.',
+      why: 'Your weekly average went from 72.2 to 70.5 kg over two weeks: about 0.88 kg a week, faster than the 0.70 kg (1% of body weight) the plan allows. Losing faster than that tends to cost muscle and is hard to keep up. 2,150 kcal should slow it.',
       changes: [{path: 'food.kcal', to: 2150}],
     }])
   })
@@ -170,7 +175,7 @@ describe('weeklyRules: training days', () => {
     }
     const r = run()
     expect(titles(r)).toEqual(['Train 3 days a week, not 4'])
-    expect(r.proposals[0].why).toMatch(/^You logged 2 of 8 planned sessions in the last 2 weeks\..* drops Tuesday and uses full body, 3 days\./)
+    expect(r.proposals[0].why).toMatch(/^You logged 1 of 8 planned sessions in the last 2 weeks\..* drops Tuesday and uses full body, 3 days\./)
     expect(r.proposals[0].changes).toEqual([{path: 'train.days', to: [1, 3, 5]}, {path: 'train.split', to: 'full3'}])
   })
   it('half or more is not under half', () => {
