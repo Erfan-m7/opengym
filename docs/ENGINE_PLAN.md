@@ -13,7 +13,7 @@ centre**. The Mentor is no longer the feature. The Engine is.
 > All capability lives in the engine. The **Mentor** is how a person talks to it: the place to tell
 > it who they are and what they want, and the only way to change how it runs.
 
-Four statements follow from that, and each one is a rule for the code.
+Five statements follow from that, and each one is a rule for the code.
 
 1. **One engine, one definition.** Everything the app does for a person comes from a single
    definition held by the engine: targets, schedule, training program, rules, which screens show
@@ -27,6 +27,10 @@ Four statements follow from that, and each one is a rule for the code.
 4. **The Mentor has no powers of its own.** Whatever the Mentor does, by form, button or
    conversation with Claude, is a command to the engine. If the engine cannot do it, the Mentor
    cannot do it. If Claude is unavailable, the same commands are available as forms and buttons.
+5. **The whole of life, not training.** The engine covers sixteen areas in five groups (Body, Mind,
+   Work, People, Self), defined in `docs/research/life-areas.md`. Training is one of them. Every area
+   is built the same way, and every hour of the week belongs to exactly one area, so the engine can
+   tell when a life as planned does not fit into a week.
 
 ## 2. The engine's life cycle
 
@@ -78,7 +82,52 @@ owning decisions: they read the definition.
 `frontend/src/peak/mentor/` shrinks to the interface: the intake form models and the conversation
 (prompt, turn handling, fallbacks). It imports the engine; the engine never imports it.
 
-## 4. The definition and the state
+## 4. Areas
+
+Sixteen areas, each a small module in `engine/areas/` with the same seven faces
+(`docs/research/life-areas.md` section 3):
+
+| Group | Areas |
+| --- | --- |
+| Body | Sleep · Training · Food · Health · Looks |
+| Mind | Focus · Learning · Mood |
+| Work | Career · Money · Home |
+| People | People · Community |
+| Self | Direction · Leisure · Limits |
+
+```js
+area = {
+  id, t, group, sub,
+  model(person)            → the fields the intake asks for this area
+  defaults(person)         → this area's part of the definition
+  paths                    → its changeable values: {[path]: {label, fmt, check}}
+  blocks(def, dow)         → [{id, kind, at, minutes, fixed?}]   the hours it claims that weekday
+  steps(def, day)          → [{id, at, label, do, why}]          what Today asks for
+  fields                   → the check-in fields it logs
+  simulate(def, ctx)       → {series?, outcomes?, flags}         projections and what can go wrong
+  review(def, logs)        → proposals from the person's own data
+  limits                   → what the engine must not do here, as text shown to the person
+}
+```
+
+Eight areas exist today as `LIFE` entries with goals, check-in fields, coaching rules and evidence
+(sleep, train, fuel, focus, mood, people, limits, looks). They are wrapped, not rewritten: the area
+module delegates to the existing code and adds the faces it lacks (`blocks`, `simulate`). The eight
+new areas (health, learning, career, money, home, community, direction, leisure) are written against
+the interface directly, starting plain: the person's own numbers, arithmetic, and no claims the guide
+does not support.
+
+**The week is a budget.** `schedule.js` lays out every area's blocks for each weekday. Sleep is paid
+first, fixed blocks (work, commute, appointments) next, then the rest in the order of the person's
+priorities. The total cannot exceed 168 hours; what is left is reported as free time, and Leisure has
+a protected minimum. A definition that does not fit fails rehearsal with a flag on the area that
+overflows.
+
+**Advice stops where a professional starts.** Health organises care and never gives it. Money does
+arithmetic on the person's own numbers and never recommends a product. Career protects time and
+tracks the person's own goal. Mood keeps its "see a GP" and crisis paths.
+
+## 5. The definition and the state
 
 ```js
 state.engine = {
@@ -97,7 +146,9 @@ state.mentor = {chat: [{role: 'you' | 'mentor', text, at, changes?: [id]}]}   //
 ```
 
 The definition (`config`) is the object `MENTOR_PLAN` §11.2 calls the plan — `food`, `sleep`, `train`,
-`day`, `identity`, `layout`, `why` — plus `policy` for the engine settings that are constants in code
+`day`, `identity`, `layout`, `why` — plus `areas: {[areaId]: {on, ...that area's values}}` for the
+areas that section did not cover (health, learning, career, money, home, community, direction,
+leisure), and `policy` for the engine settings that are constants in code
 today and that the Mentor should be able to change: progression (`deloadPct`, `stallSessions`),
 adherence assumed in simulation, and how many new habits may start in one week.
 
@@ -106,7 +157,7 @@ adherence assumed in simulation, and how many new habits may start in one week.
 edits the app already allows (Settings, the Him page, arrange-this-page) become engine commands with
 source `you`, so there is still one history and one way in.
 
-## 5. Simulation, concretely
+## 6. Simulation, concretely
 
 Deterministic and pure: `simulate(config, person, model, {weeks = 12})` returns
 
@@ -148,7 +199,7 @@ from the weight trend when the person is on a planned deficit or surplus. Bounde
 plain words ("your weight is moving slower than predicted, so the engine now assumes you need about
 150 kcal less than the formula says").
 
-## 6. The Mentor, concretely
+## 7. The Mentor, concretely
 
 - **Input.** The intake (the profile of `MENTOR_PLAN` §3) writes the person model.
 - **Control.** A conversation box and a set of controls. With Claude: the person writes, Claude
@@ -159,18 +210,18 @@ plain words ("your weight is moving slower than predicted, so the engine now ass
 - The Mentor shows the engine's state (default / rehearsing / live, readiness, what it has learned)
   and links to the rehearsal.
 
-## 7. The app around it
+## 8. The app around it
 
 | Tab | Role | Contents |
 | --- | --- | --- |
 | **Today** | The engine guiding | The day it laid out, in the layout it chose |
 | **Mentor** | The interface | Conversation, profile, proposals, the week (plan and review) |
-| **System** | The engine itself | Overview (state, readiness, drift), **Rehearsal / Simulate** (the rehearsal run, what-if, the AI twin), Gym, Areas, Him, Know |
+| **System** | The engine itself | Overview (state, readiness, drift, the week as hours per area), **Rehearsal / Simulate** (the rehearsal run, what-if, the AI twin), the sixteen Areas (Gym is Training's workspace, Him is Direction's), Know |
 
 First run: Today offers "Set up with your Mentor" (and "Quick start" with the defaults). Intake →
 rehearsal page → Go live.
 
-## 8. What changes in the code already written
+## 9. What changes in the code already written
 
 - **Nothing built so far is discarded.** The planner, profile, weekly rules, program generator,
   layout registry and three-tab navigation being written now become engine modules as mapped in
@@ -184,18 +235,23 @@ rehearsal page → Go live.
   the engine facade and read the definition where they used constants.
 - **Settings, Him, arrange-this-page** issue engine commands instead of writing fields.
 
-## 9. Build order from here
+## 10. Build order from here
 
 1. *(running)* Planner and person model · program generator · navigation and layout.
-2. **Engine core:** move the above into `engine/`, add `config`, `schedule`, `commands`, `project`,
-   the `state.engine` shape, and `dayPlan` reading the schedule. Everything existing still passes.
-3. **Simulation:** `simulate`, `tune`, `calibrate`, `review`, and the Rehearsal page in System.
-4. **Mentor interface:** intake, home, proposals with before/after, Settings and Him as commands.
-5. **Claude:** tools, conversation, tailoring and the weekly review through commands.
-6. **Finish:** docs (this file and `MENTOR_PLAN.md` fold into `ARCHITECTURE.md`), browser checks of
+2. **Engine core:** move the above into `engine/`, add `config`, the area interface and registry,
+   `schedule` with the weekly time budget, `commands`, `project`, the `state.engine` shape, and
+   `dayPlan` reading the schedule. Everything existing still passes.
+3. **Areas:** wrap the eight existing areas; write the eight new ones (model, definition, blocks,
+   steps, check-in fields, simulation, review rules, limits) and their pages in System.
+4. **Simulation:** `simulate`, `tune`, `calibrate`, `review`, and the Rehearsal page in System,
+   including the week shown as hours per area.
+5. **Mentor interface:** intake across all areas, home, proposals with before/after, Settings and Him
+   as commands.
+6. **Claude:** tools, conversation, tailoring and the weekly review through commands.
+7. **Finish:** docs (this file and `MENTOR_PLAN.md` fold into `ARCHITECTURE.md`), browser checks of
    every flow, CI.
 
-## 10. How I have read two phrases, so they can be corrected
+## 11. How I have read two phrases, so they can be corrected
 
 - **"First in a simulation for training and getting it right"** — the *engine* is what gets trained:
   it rehearses the person's definition in simulation and corrects it before it guides them, and it
