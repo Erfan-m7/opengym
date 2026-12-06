@@ -407,7 +407,7 @@ describe('PLAN_PATHS', () => {
 
   it('layout lists: known ids only, completed and with the fixed first id first', () => {
     expect(chk('layout.today', DEFAULT_LAYOUT.today, pa, A)).toEqual(ok([...DEFAULT_LAYOUT.today]))
-    expect(chk('layout.today', ['water', 'timeline', 'water'], pa, A)).toEqual(ok(['timeline', 'water', 'targets', 'session', 'adjust', 'insights', 'close', 'review']))
+    expect(chk('layout.today', ['water', 'timeline', 'water'], pa, A)).toEqual(ok(['timeline', 'kpi', 'water', 'targets', 'session', 'adjust', 'insights', 'close', 'review']))
     expect(chk('layout.system', ['radar'], pa, A).value.slice(0, 2)).toEqual(['score', 'radar'])
     expect(chk('layout.nav', ['know', 'gym'], pa, A)).toEqual(ok(['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character']))
     expect(bad(chk('layout.today', ['nope'], pa, A))).toBe('Not a known card or page.')

@@ -312,14 +312,15 @@ describe('the ten areas, every face', () => {
         expect(f).toMatch(FIELD_ID)
         expect(CORE_FIELD_IDS).not.toContain(f)
         const d = a.fieldDefs[f]
-        expect(d.o.length >= 2 && d.o.length <= 5).toBe(true)
+        if (d.step) expect(d).toEqual({t: expect.any(String), step: 1, unit: expect.any(String)})      // a stepper: a count
+        else expect(d.o.length >= 2 && d.o.length <= 5).toBe(true)
         expect(['day', 'week', 'month']).toContain(a.fieldEvery[f])
         all.push(f)
       }
       for (const [step, d] of Object.entries(a.done)) {
         expect(step === 'read' || step.startsWith(id + '-'), step).toBe(true)
         expect(a.fields).toContain(d.field)
-        const values = a.fieldDefs[d.field].o.map(o => o[0])
+        const values = a.fieldDefs[d.field].step ? [0, 1] : a.fieldDefs[d.field].o.map(o => o[0])
         expect(values).toContain(d.value)
         if (d.skip !== undefined) expect(values).toContain(d.skip)
       }
@@ -362,7 +363,7 @@ describe('the ten areas, every face', () => {
           if (p.accrues) {
             const x = p.accrues(c, person)
             if (x !== null) {
-              expect(['minutes', 'money']).toContain(x.unit)
+              expect(['minutes', 'money', 'shots']).toContain(x.unit)
               expect(['day', 'week', 'month']).toContain(x.per)
               expect(Number.isFinite(x.amount) && x.amount > 0).toBe(true)
             }
@@ -374,6 +375,31 @@ describe('the ten areas, every face', () => {
     expect(new Set(ids).size).toBe(ids.length)
     // only what the guide grades as holding up is graded so: the two study techniques
     expect(AREAS.flatMap(a => (NEW.includes(a.id) ? a.plays : [])).filter(p => p.evidence === 'w').map(p => p.id)).toEqual(['learning-recall', 'learning-space'])
+  })
+  it('KPIs: one or two lead measures each, read from a signal or a step of the area', () => {
+    const c = allOn(RICH), ids = []
+    for (const id of NEW) {
+      const a = area(id), steps = new Set()
+      for (let i = 0; i < 35; i++) for (const s of a.steps(c, key(addDays(fromKey(MON), i)), {person: RICH})) steps.add(s.id)
+      expect(a.kpis.length >= 1 && a.kpis.length <= 2, id).toBe(true)
+      for (const k of a.kpis) {
+        expect(k.id.startsWith(id + '-'), k.id).toBe(true)
+        expect(k.id).toMatch(/^[a-z][a-z0-9-]{2,23}$/)
+        expect(k.t.length > 3 && k.t.length <= 40).toBe(true)
+        expect(typeof k.unit).toBe('string')
+        expect(['day', 'week', 'month']).toContain(k.per)
+        expect(Object.keys(k.from)).toHaveLength(1)
+        if (k.from.field) expect(a.fields).toContain(k.from.field)
+        else expect([...steps]).toContain(k.from.step)
+        const t = k.target(c)
+        expect(t === true || (Number.isFinite(t) && t > 0), k.id).toBe(true)
+        expect(k.t).not.toMatch(/earn|saved|weight|promot|result|income/i)                // a lead measure, never an outcome
+        expect(() => k.target(null)).not.toThrow()
+        ids.push(k.id)
+      }
+    }
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids).toEqual(['health-care', 'learning-study', 'learning-recall', 'comms-wrote', 'comms-spoke', 'ai-task', 'career-shots', 'career-stop', 'money-check', 'money-budget', 'home-chores', 'community-went', 'direction-look', 'leisure-fun'])
   })
   it('simulate: pure, tolerant of a missing context, and every flag points at a real value', () => {
     for (const p of [PLAIN, RICH]) {

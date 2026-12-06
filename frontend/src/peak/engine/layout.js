@@ -16,7 +16,9 @@ import { edit, editAll } from './commands.js'
 // locked = always shown; `timeline`, `score` and `overview` also always come first
 export const TODAY_MODULES = {
   timeline: {t: 'Your day', locked: true},
-  kpi: {t: 'KPI tracker'},   // the lead measures being tracked (engine/kpi.js); nothing to show until a plan is running
+  // the lead measures being tracked (engine/kpi.js); nothing to show until a plan is running.
+  // `after`: its place is right under the timeline, also in a layout stored before it existed
+  kpi: {t: 'KPI tracker', after: 'timeline'},
   targets: {t: 'Food targets'},
   water: {t: 'Water'},
   session: {t: 'Today’s session'},
@@ -71,16 +73,29 @@ const uniq = xs => [...new Set(xs)]
 const lockedId = id => Object.values(LISTS).some(reg => Object.hasOwn(reg, id) && reg[id].locked)
 const knownId = id => typeof id === 'string' && Object.values(LISTS).some(reg => Object.hasOwn(reg, id))
 
-// one list: known ids once each, missing ones appended in default order, the fixed first id first
+// an id with a fixed default place (`after` in the registry) goes right behind its anchor
+function anchored(ids, list, moved) {
+  const reg = LISTS[list]
+  let out = ids
+  for (const id of ids) {
+    const a = reg[id].after
+    if (!a || !moved(id) || !out.includes(a)) continue
+    out = out.filter(x => x !== id)
+    out.splice(out.indexOf(a) + 1, 0, id)
+  }
+  return out
+}
+// one list: known ids once each, missing ones appended in default order (or put at their fixed
+// default place), the fixed first id first
 function normList(raw, list) {
   const reg = LISTS[list], def = Object.keys(reg)
   const seen = uniq(arr(raw).filter(id => typeof id === 'string' && Object.hasOwn(reg, id)))
   const all = seen.concat(def.filter(id => !seen.includes(id)))
-  return [FIRST[list]].concat(all.filter(id => id !== FIRST[list]))
+  return anchored([FIRST[list]].concat(all.filter(id => id !== FIRST[list])), list, id => !seen.includes(id))
 }
 
 /** Any stored value → a complete, valid layout. Unknown ids are dropped, missing ids appended in
-    default order, locked ids are never hidden and the fixed first ids stay first. Never throws. */
+    default order (the KPI tracker at its place under the timeline), locked ids are never hidden and the fixed first ids stay first. Never throws. */
 export function normLayout(raw) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return {
@@ -171,7 +186,7 @@ export function layoutFor(profile) {
   const ids = arr(p.objectives).concat(arr(p.identities)).filter(id => typeof id === 'string' && Object.hasOwn(UP, id))
   const order = list => {
     const front = uniq(ids.flatMap(id => UP[id][list])).filter(id => id !== FIRST[list])
-    return [FIRST[list]].concat(front, DEFAULT_LAYOUT[list].filter(id => id !== FIRST[list] && !front.includes(id)))
+    return anchored([FIRST[list]].concat(front, DEFAULT_LAYOUT[list].filter(id => id !== FIRST[list] && !front.includes(id))), list, id => !front.includes(id))
   }
   return {today: order('today'), system: order('system'), nav: order('nav'), hidden: []}
 }

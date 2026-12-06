@@ -15,7 +15,7 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-const TODAY = ['timeline', 'targets', 'water', 'session', 'adjust', 'insights', 'close', 'review']
+const TODAY = ['timeline', 'kpi', 'targets', 'water', 'session', 'adjust', 'insights', 'close', 'review']
 const SYSTEM = ['score', 'season', 'map', 'domains', 'experiments', 'rhythm', 'sleep', 'since', 'momentum', 'radar']
 const NAV = ['overview', 'gym', 'areas', 'playbook', 'simulate', 'character', 'know']
 
@@ -28,7 +28,7 @@ describe('the registry', () => {
   })
   it('locks the timeline, close-the-day, the score and the overview', () => {
     const locked = reg => Object.keys(reg).filter(id => reg[id].locked)
-    expect(locked(TODAY_MODULES)).toEqual(['timeline', 'close'])
+    expect(locked(TODAY_MODULES)).toEqual(['timeline', 'kpi', 'close'])
     expect(locked(SYSTEM_MODULES)).toEqual(['score'])
     expect(locked(SYSTEM_PAGES)).toEqual(['overview'])
   })
@@ -64,7 +64,7 @@ describe('normLayout', () => {
   })
   it('drops unknown ids and duplicates, and appends missing ids in default order', () => {
     const l = normLayout({today: ['water', 'bogus', 'water', 7, null, 'review'], system: ['sleep'], nav: ['know', 'score']})
-    expect(l.today).toEqual(['timeline', 'water', 'review', 'targets', 'session', 'adjust', 'insights', 'close'])
+    expect(l.today).toEqual(['timeline', 'kpi', 'water', 'review', 'targets', 'session', 'adjust', 'insights', 'close'])
     expect(l.system).toEqual(['score', 'sleep', 'season', 'map', 'domains', 'experiments', 'rhythm', 'since', 'momentum', 'radar'])
     expect(l.nav).toEqual(['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character'])
   })
@@ -98,7 +98,7 @@ describe('the lists the views map over', () => {
   })
   it('follow state.layout: order and hidden ids', () => {
     state.layout = {today: ['timeline', 'water', 'insights'], system: ['score', 'sleep', 'rhythm'], nav: ['overview', 'know'], hidden: ['targets', 'season', 'simulate']}
-    expect(todayModules()).toEqual(['timeline', 'water', 'insights', 'session', 'adjust', 'close', 'review'])
+    expect(todayModules()).toEqual(['timeline', 'kpi', 'water', 'insights', 'session', 'adjust', 'close', 'review'])
     expect(systemModules()).toEqual(['score', 'sleep', 'rhythm', 'map', 'domains', 'experiments', 'since', 'momentum', 'radar'])
     expect(systemPages()).toEqual(['overview', 'know', 'gym', 'areas', 'playbook', 'character'])
   })
@@ -109,15 +109,15 @@ describe('the lists the views map over', () => {
     expect(todayModules()).toEqual(TODAY)
   })
   it('in the evening, close-the-day moves above the reading cards', () => {
-    expect(todayModules({evening: true})).toEqual(['timeline', 'targets', 'water', 'close', 'session', 'adjust', 'insights', 'review'])
+    expect(todayModules({evening: true})).toEqual(['timeline', 'kpi', 'targets', 'water', 'close', 'session', 'adjust', 'insights', 'review'])
     state.layout = {today: ['timeline', 'insights', 'water', 'session', 'close']}
-    expect(todayModules({evening: true}).slice(0, 3)).toEqual(['timeline', 'close', 'insights'])
+    expect(todayModules({evening: true}).slice(0, 4)).toEqual(['timeline', 'kpi', 'close', 'insights'])
   })
   it('in the evening, a close-the-day that is already above them stays where it is', () => {
     state.layout = {today: ['timeline', 'close', 'water', 'session']}
     expect(todayModules({evening: true})).toEqual(todayModules())
     state.layout = {hidden: ['session', 'adjust', 'insights', 'review']}
-    expect(todayModules({evening: true})).toEqual(['timeline', 'targets', 'water', 'close'])
+    expect(todayModules({evening: true})).toEqual(['timeline', 'kpi', 'targets', 'water', 'close'])
   })
 })
 
@@ -180,14 +180,14 @@ describe('layoutFor', () => {
   })
   it('leaning out: targets and water right under the timeline, Gym first after the overview', () => {
     const l = layoutFor({objectives: ['lean'], identities: []})
-    expect(l.today).toEqual(['timeline', 'targets', 'water', 'session', 'adjust', 'insights', 'close', 'review'])
+    expect(l.today).toEqual(['timeline', 'kpi', 'targets', 'water', 'session', 'adjust', 'insights', 'close', 'review'])
     expect(l.system.slice(0, 3)).toEqual(['score', 'since', 'momentum'])
     expect(l.nav).toEqual(NAV)
     expect(layoutFor({identities: ['shredded']})).toEqual(l)
   })
   it('a sharper mind: insights up on Today, experiments and rhythm up, Know early', () => {
     const l = layoutFor({objectives: ['mind']})
-    expect(l.today).toEqual(['timeline', 'insights', 'adjust', 'targets', 'water', 'session', 'close', 'review'])
+    expect(l.today).toEqual(['timeline', 'kpi', 'insights', 'adjust', 'targets', 'water', 'session', 'close', 'review'])
     expect(l.system.slice(0, 4)).toEqual(['score', 'experiments', 'rhythm', 'map'])
     expect(l.nav).toEqual(['overview', 'know', 'simulate', 'gym', 'areas', 'playbook', 'character'])
     expect(layoutFor({identities: ['intellectual']})).toEqual(l)
@@ -195,21 +195,21 @@ describe('layoutFor', () => {
   it('better sleep: the sleep and rhythm sections first, Areas early', () => {
     const l = layoutFor({objectives: ['sleep']})
     expect(l.system.slice(0, 3)).toEqual(['score', 'sleep', 'rhythm'])
-    expect(l.today.slice(0, 3)).toEqual(['timeline', 'adjust', 'insights'])
+    expect(l.today.slice(0, 4)).toEqual(['timeline', 'kpi', 'adjust', 'insights'])
     expect(l.nav.slice(0, 2)).toEqual(['overview', 'areas'])
   })
   it('building muscle or strength: the session first on Today', () => {
-    expect(layoutFor({objectives: ['muscle']}).today.slice(0, 3)).toEqual(['timeline', 'session', 'targets'])
-    expect(layoutFor({objectives: ['strength']}).today.slice(0, 3)).toEqual(['timeline', 'session', 'targets'])
-    expect(layoutFor({identities: ['athlete']}).today.slice(0, 3)).toEqual(['timeline', 'session', 'water'])
+    expect(layoutFor({objectives: ['muscle']}).today.slice(0, 4)).toEqual(['timeline', 'kpi', 'session', 'targets'])
+    expect(layoutFor({objectives: ['strength']}).today.slice(0, 4)).toEqual(['timeline', 'kpi', 'session', 'targets'])
+    expect(layoutFor({identities: ['athlete']}).today.slice(0, 4)).toEqual(['timeline', 'kpi', 'session', 'water'])
   })
   it('ranks: the first objective wins, later ones and identities fill in behind it', () => {
     const l = layoutFor({objectives: ['lean', 'mind'], identities: ['intellectual', 'shredded']})
-    expect(l.today).toEqual(['timeline', 'targets', 'water', 'insights', 'adjust', 'session', 'close', 'review'])
+    expect(l.today).toEqual(['timeline', 'kpi', 'targets', 'water', 'insights', 'adjust', 'session', 'close', 'review'])
     expect(l.nav).toEqual(['overview', 'gym', 'know', 'simulate', 'areas', 'playbook', 'character'])
     expect(l.system.slice(0, 6)).toEqual(['score', 'since', 'momentum', 'experiments', 'rhythm', 'map'])
     const r = layoutFor({objectives: ['mind', 'lean']})
-    expect(r.today.slice(0, 5)).toEqual(['timeline', 'insights', 'adjust', 'targets', 'water'])
+    expect(r.today.slice(0, 6)).toEqual(['timeline', 'kpi', 'insights', 'adjust', 'targets', 'water'])
     expect(r.nav.slice(0, 4)).toEqual(['overview', 'know', 'simulate', 'gym'])
   })
   it('is pure: the same profile gives the same layout and the defaults are untouched', () => {
@@ -246,7 +246,7 @@ describe('arranging by hand', () => {
     const before = state.updated
     vi.advanceTimersByTime(1000)
     actLayoutMove('today', 'water', 1)
-    expect(state.layout.today).toEqual(['timeline', 'targets', 'session', 'water', 'adjust', 'insights', 'close', 'review'])
+    expect(state.layout.today).toEqual(['timeline', 'kpi', 'targets', 'session', 'water', 'adjust', 'insights', 'close', 'review'])
     expect(state.updated).toBeGreaterThan(before)
     actLayoutMove('today', 'water', -1)
     expect(state.layout.today).toEqual(TODAY)
@@ -301,6 +301,6 @@ describe('arranging by hand', () => {
     actLayoutHide('targets', true)
     const copy = exportState()
     replaceState(copy, {persist: false})
-    expect(todayModules()).toEqual(['timeline', 'session', 'water', 'adjust', 'insights', 'close', 'review'])
+    expect(todayModules()).toEqual(['timeline', 'kpi', 'session', 'water', 'adjust', 'insights', 'close', 'review'])
   })
 })

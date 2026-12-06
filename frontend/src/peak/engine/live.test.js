@@ -360,10 +360,10 @@ describe('the app’s own edits go through the engine while it is live', () => {
     expect(state.engine.changes).toHaveLength(1)
   })
   it('arrange this page: move, hide and reset', () => {
-    expect(todayModules().slice(0, 4)).toEqual(['timeline', 'targets', 'water', 'session'])
+    expect(todayModules().slice(0, 5)).toEqual(['timeline', 'kpi', 'targets', 'water', 'session'])
     actLayoutMove('today', 'water', -1)
-    expect(todayModules().slice(0, 3)).toEqual(['timeline', 'water', 'targets'])
-    expect(config().layout.today.slice(0, 3)).toEqual(['timeline', 'water', 'targets'])
+    expect(todayModules().slice(0, 4)).toEqual(['timeline', 'kpi', 'water', 'targets'])
+    expect(config().layout.today.slice(0, 4)).toEqual(['timeline', 'kpi', 'water', 'targets'])
     actLayoutHide('water', true)
     expect(todayModules()).not.toContain('water')
     expect(config().layout.hidden).toEqual(['water'])

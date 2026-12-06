@@ -414,7 +414,7 @@ describe('buildPlan', () => {
   })
   it('takes its layout from layoutFor', () => {
     expect(plan(A).layout).toEqual(normLayout(layoutFor(A)))
-    expect(plan(A).layout.today.slice(0, 3)).toEqual(['timeline', 'targets', 'water'])
+    expect(plan(A).layout.today.slice(0, 4)).toEqual(['timeline', 'kpi', 'targets', 'water'])
     expect(plan(FREE).layout.nav.slice(0, 2)).toEqual(['overview', 'know'])
     expect(plan(A).layout.hidden).toEqual([])
   })

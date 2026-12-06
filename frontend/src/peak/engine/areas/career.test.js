@@ -12,8 +12,10 @@ const MON = '2026-11-30'
 const A = area('career')
 const person = (o = {}, career) => normProfile({...PERSON, ...o, ...(career ? {areas: {career}} : null)})
 const cfg = p => buildConfig(p, {now: NOW})
-// the definition with Career on and some of its values set through their checks
-function on(p, set = {}) {
+// the definition with Career on and some of its values set through their checks (no shots
+// planned unless a test asks for them)
+function on(p, set0 = {}) {
+  const set = {shots: 0, ...set0}
   const r = checkChanges([{path: 'areas.career.on', to: true}].concat(Object.entries(set).map(([k, to]) => ({path: k.includes('.') ? k : `areas.career.${k}`, to}))), cfg(p), p)
   expect(r.dropped).toEqual([])
   return r.config
@@ -92,8 +94,9 @@ describe('career: taking over work and the commute changes nothing', () => {
 })
 
 describe('career: the definition', () => {
-  it('starts off, with markers on, no goal hours, the goal on days off, a Friday review and no courses', () => {
-    expect(A.defaults(OFFICE)).toEqual({on: false, markers: true, goalHours: 0, goalDays: [0, 6], reviewDay: 5, courses: []})
+  it('starts off, with markers on, no goal hours, the goal on days off, a Friday review, shots for the pace and no courses', () => {
+    expect(A.defaults(OFFICE)).toEqual({on: false, markers: true, goalHours: 0, goalDays: [0, 6], reviewDay: 5, shots: 2, courses: []})
+    expect(['gentle', 'steady', 'hard'].map(pace => A.defaults(person({pace})).shots)).toEqual([1, 2, 3])
     expect(A.defaults(SHIFT).goalDays).toEqual([0, 5, 6])
     expect(A.defaults(FREE).goalDays).toEqual([0, 1, 2, 3, 4, 5, 6])
     expect(A.defaults(person({work: {days: [0, 1, 2, 3, 4, 5, 6]}})).goalDays).toEqual([0, 1, 2, 3, 4, 5, 6])
@@ -177,7 +180,7 @@ describe('career: steps', () => {
     expect(A.steps(c, '2026-12-02', {person: p}).map(s => s.id)).toEqual(['career-start', 'career-stop'])
   })
   it('ticking Stop work logs that work ended on time', () => {
-    expect(A.done).toEqual({'career-stop': {field: 'workend', value: 3, area: 'career'}})
+    expect(A.done['career-stop']).toEqual({field: 'workend', value: 3, area: 'career'})
     expect(A.fieldDefs.workend.o).toEqual([[3, 'On time'], [2, 'Under 1 h over'], [1, '1 to 2 h over'], [0, 'Over 2 h over']])
     expect(A.fieldDefs.prio).toEqual({t: 'This week’s priority', o: [[0, 'Not touched'], [1, 'Moved'], [2, 'Done']]})
   })
@@ -309,9 +312,98 @@ describe('career: review', () => {
   })
 })
 
+describe('career: shots', () => {
+  const week = (c, p = OFFICE) => [1, 2, 3, 4, 5, 6, 0].map(d => (A.blocks(c, d, p, {}).find(b => b.id === 'shot') || {minutes: 0}).minutes / 15)
+  it('a weekly number, 0 to 20, checked like any other value', () => {
+    expect(check('shots', 3.4)).toEqual({ok: true, value: 3})
+    expect(check('shots', 0)).toEqual({ok: true, value: 0})
+    expect(check('shots', 20)).toEqual({ok: true, value: 20})
+    expect(check('shots', 21)).toEqual({ok: false, why: 'Between 0 and 20 shots a week.'})
+    expect(check('shots', -1).ok).toBe(false)
+    expect(check('shots', 'many').ok).toBe(false)
+    expect(PATHS['areas.career.shots'].fmt(1)).toBe('1 shot a week')
+    expect(PATHS['areas.career.shots'].fmt(0)).toBe('None')
+  })
+  it('spread over the work days, fifteen minutes to find for each; none while the area is off', () => {
+    expect(week(on(OFFICE, {shots: 2}))).toEqual([1, 0, 1, 0, 0, 0, 0])            // Monday and Wednesday
+    expect(week(on(OFFICE, {shots: 3}))).toEqual([1, 1, 0, 1, 0, 0, 0])
+    expect(week(on(OFFICE, {shots: 7}))).toEqual([2, 1, 2, 1, 1, 0, 0])
+    expect(week(on(OFFICE, {shots: 20}))).toEqual([4, 4, 4, 4, 4, 0, 0])
+    expect(week(on(SHIFT, {shots: 2}), SHIFT)).toEqual([1, 0, 1, 0, 0, 0, 0])      // of the four shift days
+    expect(week(on(FREE, {shots: 5}), FREE)).toEqual([1, 1, 1, 1, 1, 0, 0])        // no job: Monday to Friday
+    expect(week(on(OFFICE))).toEqual([0, 0, 0, 0, 0, 0, 0])
+    expect(week(cfg(OFFICE))).toEqual([0, 0, 0, 0, 0, 0, 0])                       // off: the default number claims nothing
+    const b = weekBudget(on(OFFICE, {shots: 4}), OFFICE, {from: MON})
+    expect(b.byArea.career).toBe(46)                                    // 45 and four quarter hours
+    expect(b.over).toBe(0)
+  })
+  it('a step on the days one is planned; one tick is one shot, and a no still counts', () => {
+    const c = on(OFFICE, {shots: 7})
+    expect(A.steps(c, '2026-11-30').map(s => s.id)).toEqual(['career-start', 'career-stop', 'career-week', 'career-shot'])
+    expect(A.steps(c, '2026-11-30')[3]).toEqual({
+      id: 'career-shot', at: '11:30', label: 'Take 2 shots',
+      do: '2 today: an application, a cold email, a pitch, or asking. Keep it short and send it. A no still counts.',
+      why: 'Attempts that cost little and occasionally pay a great deal. Most miss, which is why the count is tracked and never the result.',
+    })
+    expect(A.steps(c, '2026-12-01')[2]).toMatchObject({id: 'career-shot', label: 'Take a shot', do: 'One today: an application, a cold email, a pitch, or asking. Keep it short and send it. A no still counts.'})
+    expect(A.steps(c, '2026-12-05').map(s => s.id)).toEqual([])
+    expect(A.steps(on(FREE, {shots: 1}), '2026-11-30', {person: FREE}).map(s => [s.id, s.at])).toEqual([['career-week', '08:15'], ['career-shot', '11:30']])
+    expect(A.fieldDefs.shots).toEqual({t: 'Shots taken', step: 1, unit: 'shot'})
+    expect(A.done['career-shot']).toEqual({field: 'shots', value: 1, skip: 0, area: 'career'})
+  })
+  it('the KPI is the count against the weekly number', () => {
+    const k = A.kpis.find(x => x.id === 'career-shots')
+    expect(k).toMatchObject({t: 'Shots this week', unit: 'shots', per: 'week', from: {field: 'shots'}})
+    expect(k.target(on(OFFICE, {shots: 4}))).toBe(4)
+    expect(k.target(on(OFFICE))).toBe(0)
+  })
+  it('simulate counts attempts and assumes nothing about how many land', () => {
+    const out = A.simulate(on(OFFICE, {shots: 3}), {person: OFFICE, today: MON, weeks: 4})
+    expect(out.outcomes.find(o => o.id === 'career.shots')).toEqual({id: 'career.shots', label: 'Shots a week', value: 3, unit: 'attempts'})
+    expect(out.outcomes.find(o => o.id === 'career.shotsYear')).toEqual({
+      id: 'career.shotsYear', label: 'Attempts in a year at this rate', value: 156, unit: 'attempts',
+      text: '3 a week is 156 attempts in a year. Most will miss; nothing is assumed about how many land, and a no is counted like any other.',
+    })
+    expect(out.series).toEqual({shots: [3, 6, 9, 12]})
+    expect(JSON.stringify(out)).not.toMatch(/success|offer|reply rate|%/i)
+    expect(A.simulate(on(OFFICE), {person: OFFICE, today: MON}).outcomes.some(o => o.id.startsWith('career.shot'))).toBe(false)
+  })
+  it('review looks only at the count: none in two weeks halves the number, the number met twice raises it by one', () => {
+    startEngine()
+    const c = on(state.engine.person, {shots: 4})
+    expect(A.review(c, state)).toEqual([{
+      title: '2 shots a week, not 4',
+      why: 'You logged no shots in the last 2 weeks against 4 a week planned. One you send beats 4 you plan. Only the count is looked at: a no would have counted.',
+      ops: [{path: 'areas.career.shots', to: 2}],
+    }])
+    state.log['2026-11-25'].shots = 1
+    expect(A.review(c, state)).toEqual([])                              // one taken: nothing to change
+    for (const [k, v] of [['2026-11-27', 2], ['2026-11-24', 1], ['2026-11-20', 3], ['2026-11-17', 1]]) state.log[k].shots = v
+    expect(A.review(c, state)).toEqual([{
+      title: '5 shots a week, not 4',
+      why: 'You logged 4 and 4 shots in the last two weeks against 4 a week planned. One more a week keeps it a stretch. Only the count is looked at, never what came back.',
+      ops: [{path: 'areas.career.shots', to: 5}],
+    }])
+    expect(A.review(on(state.engine.person, {shots: 20}), state)).toEqual([])        // already at the most
+    expect(A.review(on(state.engine.person, {shots: 1}), {log: {}, done: {}})).toEqual([])   // no logs to go by
+    // with goal hours slipping too, both are proposed: the goal first
+    expect(A.review(on(state.engine.person, {shots: 4, goalHours: 3}), state).map(p => p.ops[0].path)).toEqual(['areas.career.goalHours', 'areas.career.shots'])
+  })
+  it('the play starts the number for the person’s pace, and says most shots miss', () => {
+    const p = A.plays.find(x => x.id === 'career-shots'), c = on(OFFICE)
+    expect(p.benefit).toBe('An application, a cold email, a pitch, asking: attempts that cost little and occasionally pay a great deal. Most miss, which is why the count is what is tracked, and a no counts as one done.')
+    expect(p.start(c, OFFICE)).toEqual([{path: 'areas.career.shots', to: 2}])
+    expect(p.start(c, person({pace: 'hard'}))).toEqual([{path: 'areas.career.shots', to: 3}])
+    expect(p.start(cfg(OFFICE), OFFICE)).toEqual([{path: 'areas.career.on', to: true}])      // the default number is already there
+    expect(p.on(c)).toBe(false)
+    expect(p.on(on(OFFICE, {shots: 2}))).toBe(true)
+    expect(p.accrues(on(OFFICE, {shots: 5}))).toEqual({unit: 'shots', per: 'week', amount: 5})
+  })
+})
+
 describe('career: plays', () => {
   it('one priority a week; fixed hours on the goal; and each course still being weighed', () => {
-    expect(A.plays.map(p => [p.id, p.cost.minutes, p.first, p.lasts, p.evidence])).toEqual([['career-priority', 10, 7, 'holds', 'l'], ['career-goal-hours', 180, 28, 'compounds', 'l']])
+    expect(A.plays.map(p => [p.id, p.cost.minutes, p.first, p.lasts, p.evidence])).toEqual([['career-priority', 10, 7, 'holds', 'l'], ['career-goal-hours', 180, 28, 'compounds', 'l'], ['career-shots', 30, 28, 'holds', 'l']])
     const c = cfg(OFFICE), goal = A.plays[1]
     expect(A.plays[0].start(c)).toEqual([{path: 'areas.career.on', to: true}])
     expect(goal.start(c)).toEqual([{path: 'areas.career.on', to: true}, {path: 'areas.career.goalHours', to: 3}])
@@ -321,7 +413,7 @@ describe('career: plays', () => {
     expect(goal.accrues(started)).toEqual({unit: 'minutes', per: 'week', amount: 180})
     expect(goal.accrues(setPath(started, 'areas.career.goalHours', 5))).toEqual({unit: 'minutes', per: 'week', amount: 300})
     expect(goal.benefit).toMatch(/an inference from research on childhood.*promises nothing/)
-    expect(A.playsFor(c).map(p => p.id)).toEqual(['career-priority', 'career-goal-hours'])
-    expect(A.playsFor(on(OFFICE, {courses: [COURSE]})).map(p => [p.id, p.kind])).toEqual([['career-priority', undefined], ['career-goal-hours', undefined], ['career-course-1', 'course']])
+    expect(A.playsFor(c).map(p => p.id)).toEqual(['career-priority', 'career-goal-hours', 'career-shots'])
+    expect(A.playsFor(on(OFFICE, {courses: [COURSE]})).map(p => [p.id, p.kind])).toEqual([['career-priority', undefined], ['career-goal-hours', undefined], ['career-shots', undefined], ['career-course-1', 'course']])
   })
 })

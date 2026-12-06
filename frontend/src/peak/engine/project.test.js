@@ -91,7 +91,7 @@ describe('project: the live definition onto the fields the app reads', () => {
     expect(programIsOwn()).toBe(true)
     expect(program().name).toBe('Full body, 3 days')
     expect(state.layout).toEqual(normLayout(layoutFor(person())))
-    expect(todayModules().slice(0, 3)).toEqual(['timeline', 'targets', 'water'])
+    expect(todayModules().slice(0, 4)).toEqual(['timeline', 'kpi', 'targets', 'water'])
     // and the readers follow
     expect(nums()).toMatchObject({kcal: c.food.kcal, protein: c.food.protein, meals: 4, steps: 9000, waterGlasses: c.food.water, bed: '23:30'})
   })
