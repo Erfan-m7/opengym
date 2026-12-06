@@ -18,8 +18,8 @@ Three consequences.
    benefit next year, and a skill acquired at 22 pays for forty years while the same skill at 42 pays
    for twenty. So the engine front-loads what is fast and what compounds.
 3. **Above average on purpose.** Defaults are set for someone who wants to be well above the middle
-   and is willing to do the work, not for the median person. Safety limits do not move: a high
-   performer who is under-slept, injured or burnt out is not one.
+   and is willing to do the work, not for the median person. Nothing is exempt from the accounting,
+   sleep included (section 5): what the engine will not do is spend it blindly.
 
 ## 2. What the evidence supports
 
@@ -71,12 +71,13 @@ The rank favours low cost, large benefit, early first benefit, compounding, and 
 is the same idea as the Protocol the app already has (habits ranked by return), extended to every
 area and made explicit. Two rules sit on top of the rank:
 
-- **Multipliers first.** Sleep, energy and attention raise the return on everything else, so they are
-  never traded away for more hours.
+- **Multipliers are priced, not sacred.** Sleep, energy and attention raise the return on everything
+  else, so spending them has a real cost. The engine counts that cost and makes the trade when the
+  return beats it (section 5).
 - **A few at a time.** The number of new things started in a week is limited by the person's pace.
   The engine staggers the list rather than starting everything on day one.
 
-## 5. What this adds to the areas
+## 4.1 What this adds to the areas
 
 Two new areas, one widened, and one new face on every area.
 
@@ -86,7 +87,7 @@ Two new areas, one widened, and one new face on every area.
 | **New area: AI leverage** — using AI well on real work, checking it, building with it | The clearest new source of leverage, and unevenly distributed |
 | **Learning widened** — not only what to read, but *how*: recall, spacing, practice with feedback, an AI tutor used properly | The technique is the investment; the reading is what it is spent on |
 | **Looks becomes Presentation** — skin and grooming as now, plus outfits: fit, a small wardrobe that works, dressing for the setting | Grooming is the controllable part of how one is received; a one-off cost with a long tail |
-| **Career includes education as an investment** — a course, degree or certificate evaluated by its cost, time, and what it unlocks | Large sums and years are at stake; the engine does the arithmetic and leaves the choice to the person |
+| **Career includes education as an investment** — the engine recommends specific courses, certificates and qualifications when they pass the worth-it test (section 6) | Large sums and years are at stake, and a named recommendation that has been costed is more use than a general principle |
 | **Money includes a self-investment budget** — an amount set aside for courses, books, tools, clothes | Makes "invest in yourself" a number that can be planned and checked |
 | **Every area gains a ranked list of plays** | So the engine can say what to do first in each area, and across all of them |
 
@@ -94,7 +95,50 @@ That makes eighteen areas in six groups: Body (Sleep, Training, Food, Health, Pr
 (Focus, Mood), **Edge** (Learning, Communication, AI leverage), Work (Career, Money, Home), People
 (People, Community), Self (Direction, Leisure, Limits).
 
-## 6. What the person sees
+## 5. Trading sleep
+
+Sleep is capital like the rest. An hour less sleep buys an hour awake, and the engine may make that
+trade, on three conditions.
+
+1. **The hour is spent on something that returns more than it costs.** The bought time is assigned
+   to a named play. The cost is priced from two sources: what the guide's evidence says shorter sleep
+   does to training, mood and attention, and, once there are logs, what this person's own data shows
+   happens to their energy, mood and focus the day after a short night. Before there is personal
+   data the engine uses the cautious published picture.
+2. **It holds up.** While a trade runs, the engine watches the person's own signals against their
+   baseline: energy, mood, focus blocks completed, training (targets met, no unusual stalls), and
+   illness. If they hold, the trade continues and can be extended. If two of them slip for several
+   days running, the engine proposes ending the trade and adds recovery nights. Some people do
+   function well on less; the engine finds that out from their data rather than assuming it either way.
+3. **It stays above a floor.** The engine will not plan below a minimum (six hours a night averaged
+   over a week, five on any single night, as starting values). These are policy values the person
+   can see and move, down to a hard lower bound in the code. The rule against driving tired stays.
+
+A trade is a proposal like any other: it shows what the hours are for, what it is expected to cost,
+how long it runs, and what would end it early. It appears in rehearsal with its effect on the
+projections, and in the weekly review with how it actually went.
+
+## 6. Recommending specific courses and qualifications
+
+The engine names specific courses, certificates, degrees and books when they are worth it. "Worth
+it" is a test with the same parts every time.
+
+| Question | What the engine needs |
+| --- | --- |
+| What does it unlock? | A skill the person's goal needs, or a credential their target role requires or clearly rewards |
+| What does it cost? | Money, hours a week, and how many weeks: all of which must fit the rehearsed week and the self-investment budget |
+| How soon does it pay? | Time to the first usable benefit, and whether the benefit keeps paying |
+| Is there a cheaper or faster way to the same thing? | At least one alternative compared, including free ones; if the free one is as good, that is the recommendation |
+| How sure is this? | Whether the credential is actually recognised where the person wants to use it |
+
+Recommendations come from the Mentor's conversation with Claude, which knows a great deal about
+what exists but can be out of date on prices, dates and syllabuses. So each named recommendation
+carries what to confirm before paying (current price, start date, accreditation), and the engine does
+its arithmetic on the numbers the person confirms. Where the server is set up to let Claude look
+things up on the web, it checks those details itself and says where it found them. The engine takes
+no commission and has no preferred providers.
+
+## 7. What the person sees
 
 - **A playbook.** Across all areas, what the engine has put first for them and why: cost, first
   benefit, how long it lasts, how firm the evidence is.
@@ -106,12 +150,14 @@ That makes eighteen areas in six groups: Body (Sleep, Training, Food, Health, Pr
 - **A higher bar.** Targets sit above the average, inside the safety limits, and move up as the
   person keeps them.
 
-## 7. What it will not do
+## 8. What it will not do
 
-It will not promise outcomes: earnings, admissions, promotions. It will not recommend specific
-courses, schools, brands or financial products. It will not present a single study as settled. It
-will not trade sleep or health for output. And it will not treat the person as a project to be
-optimised against their own stated direction: the aim is the person's, and the engine serves it.
+It will not promise outcomes: earnings, admissions, promotions. It will not recommend financial
+products or clothing brands. It will not name a course without saying what to verify first. It will
+not present a single study as settled. It will not spend sleep without pricing it, watching whether
+it holds up, and stopping when it does not. It will not plan through injury or illness. And it will
+not treat the person as a project to be optimised against their own stated direction: the aim is the
+person's, and the engine serves it.
 
 ## Sources
 

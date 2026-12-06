@@ -35,7 +35,9 @@ Six statements follow from that, and each one is a rule for the code.
 6. **Invest for return, soonest first.** Time, energy, attention and money are capital. Everything the
    engine can recommend is a *play* with a cost, a benefit, a time to first benefit, a duration and an
    evidence grade (`docs/research/high-performer.md`). The engine starts what is cheap, fast and
-   compounding first, a few at a time, and never trades sleep or health for output.
+   compounding first, a few at a time. Sleep is part of the accounting, not outside it: the engine
+   may trade it for time when the return beats the priced cost, it holds up in the person's own
+   signals, and it stays above a floor (`high-performer.md` §5).
 
 ## 2. The engine's life cycle
 
@@ -127,8 +129,8 @@ leisure) are written against
 the interface directly, starting plain: the person's own numbers, arithmetic, and no claims the guide
 does not support.
 
-**The week is a budget.** `schedule.js` lays out every area's blocks for each weekday. Sleep is paid
-first, fixed blocks (work, commute, appointments) next, then the rest in the order of the person's
+**The week is a budget.** `schedule.js` lays out every area's blocks for each weekday. Sleep is
+budgeted first, fixed blocks (work, commute, appointments) next, then the rest in the order of the person's
 priorities. The total cannot exceed 168 hours; what is left is reported as free time, and Leisure has
 a protected minimum. A definition that does not fit fails rehearsal with a flag on the area that
 overflows.
@@ -140,8 +142,10 @@ a definition; the rest is what the engine proposes next. The existing Protocol (
 return) is the playbook's seed.
 
 **Advice stops where a professional starts.** Health organises care and never gives it. Money does
-arithmetic on the person's own numbers and never recommends a product. Career protects time and
-tracks the person's own goal. Mood keeps its "see a GP" and crisis paths.
+arithmetic on the person's own numbers and never recommends a financial product. Mood keeps its
+"see a GP" and crisis paths. Career and Learning are different: there the engine does recommend
+specific courses and qualifications, when they pass the worth-it test and with what to verify before
+paying (`high-performer.md` §6).
 
 ## 5. The definition and the state
 
@@ -203,6 +207,20 @@ Deterministic and pure: `simulate(config, person, model, {weeks = 12})` returns
 - **Outcomes.** Strength, energy, mood, sleep at the horizon with low and high estimates, from the
   curves already in `sim.js`, scaled by expected adherence. Same hedged wording as the current
   simulator: ranges from research, not a promise.
+
+**Sleep trades.** `config.sleep.trade = {hours, until, play, why} | null`. `simulate` prices a trade
+(the guide's effects of short sleep, then the person's own next-day energy, mood and focus once
+`calibrate` has them) against the return of the play the hours go to. `review` checks whether it is
+holding up (energy, mood, focus blocks, training targets, illness against the person's baseline) and
+proposes ending it with recovery nights when two signals slip. `policy.sleepFloor = {week, night}`
+(6 and 5 hours to start) bounds every trade; the config check has a hard lower bound beneath it.
+
+**Courses and qualifications.** A recommendation is a play of kind `course`: `{name, provider, what
+it unlocks, cost, hoursPerWeek, weeks, firstBenefit, alternatives, verify: [...]}`. It comes from the
+Mentor's conversation with Claude, passes the worth-it test in `high-performer.md` §6, and must fit
+the rehearsed week and the self-investment budget. With `AI_WEB_SEARCH` enabled on the server, Claude
+checks price, dates and accreditation on the web and cites where; without it, those items stay in
+`verify` for the person.
 
 **Rehearsal** (`tune.js`): simulate; for each `block` or `warn` with a known fix, apply the fix
 inside the config's bounds (move the session, shorten it, drop a training day and re-split, raise

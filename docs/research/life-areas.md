@@ -111,7 +111,8 @@ deepening an area never needs a new kind of code.
 | **Limits** | Where must the engine stop? | No investment advice, no product recommendations |
 
 The time face is what makes the areas one system. The engine keeps a **weekly time budget**: every
-planned block belongs to exactly one area, the total cannot exceed 168 hours, sleep is paid first,
+planned block belongs to exactly one area, the total cannot exceed 168 hours, sleep is budgeted first
+(and can be traded, at a price),
 and what is left over is shown as free time rather than silently filled. Rehearsal fails a definition
 whose areas ask for more hours than the week has.
 
@@ -126,7 +127,9 @@ plainly, using the person's own numbers and arithmetic, and no claims the guide 
 **Sleep** ● — *Model:* sleep need, early or late type, fixed wake obligations, actual bed and wake
 times. *Definition:* wake, bed, wind-down, caffeine cut-off. *Time:* the largest block of the week,
 paid first. *Signals:* bed and wake time. *Simulation:* hours achieved against need; knock-on effects
-on energy, mood and training already modelled. *Limits:* persistent insomnia is "see a doctor".
+on energy, mood and training already modelled. Sleep can be traded for time when the return beats the
+priced cost and the person's own signals hold up (`high-performer.md` §5). *Limits:* a floor the
+engine will not plan below; no driving tired; persistent insomnia is "see a doctor".
 
 **Training** ● — *Model:* goal, experience, equipment, days available, injuries, lift history.
 *Definition:* split, days, time, program, steps, conditioning. *Time:* sessions plus travel.
@@ -205,8 +208,10 @@ costs in money and hours, how long it takes, and what the person says it unlocks
 largest block of the week, and the one everything else is arranged around. *Steps:* start and stop
 work; the focus block on the week's priority; a weekly review question. *Signals:* priority done;
 hours over; satisfaction, monthly. *Simulation:* work hours against everything else (overwork shows
-up as lost sleep or training); weeks of progress on the goal at the planned hours. *Limits:* no
-career advice; the engine protects the time and tracks the goal the person set.
+up as lost sleep or training); weeks of progress on the goal at the planned hours. *Plays:* specific
+courses, certificates and qualifications, named, when they pass the worth-it test
+(`high-performer.md` §6). *Limits:* every named recommendation says what to verify before paying;
+no promised outcomes.
 
 **Money** ○ — *Model:* income, fixed costs, typical spending, savings, debts, one goal, all entered
 by the person. *Definition:* savings rate or amount, a weekly check, a monthly review, and a
@@ -256,7 +261,7 @@ a doctor"; gambling harm points to a help line where the person's country has on
 
 ## 5. How the areas work together
 
-- **Shared time.** Career fixes the frame; Sleep is paid first; Training, Learning, Home, People,
+- **Shared time.** Career fixes the frame; Sleep is budgeted first and traded only at a price; Training, Learning, Home, People,
   Community and Leisure compete for what is left. The rehearsal shows the week as hours per area.
 - **Shared causes.** The links the engine already finds in a person's own days (sleep → energy,
   drinks → next-day mood) extend to the new signals once they are logged (overwork → sleep, contact →
