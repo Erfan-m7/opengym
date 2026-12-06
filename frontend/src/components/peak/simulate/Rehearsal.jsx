@@ -150,6 +150,28 @@ function Projections({ m }) {
           )}
         </div>
       )}
+      {m.gaps.length > 0 && (
+        <div className="card sm-ret">
+          <div>
+            <span className="sm-dl">Your goals, as arithmetic</span>
+            <ul>{m.gaps.map(g => <li className="sm-ret-s" key={g.id}><span>{g.goal}</span><span className="pk-tiny">{g.txt}</span></li>)}</ul>
+          </div>
+        </div>
+      )}
+      {m.kpis.length > 0 && (
+        <div className="card sm-ret">
+          <div>
+            <span className="sm-dl">Your KPIs</span>
+            <ul>{m.kpis.map(k => <li key={k.id}><span>{k.t}</span><span className="pk-tiny">{k.txt}</span></li>)}</ul>
+          </div>
+        </div>
+      )}
+      {m.figures.length > 0 && (
+        <details className="card pk-why sm-figs">
+          <summary>From your areas ({m.figures.length})</summary>
+          <ul>{m.figures.map(f => <li key={f.id}><span>{f.label}<span className="pk-tiny">{f.areaT}</span></span><b>{f.txt}</b></li>)}</ul>
+        </details>
+      )}
       {m.trade && (
         <div className="card sm-trade">
           <span className="sm-dl">Sleep trade</span>

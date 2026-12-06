@@ -24,6 +24,12 @@
 //   8 phase        the areas beyond the pace's allowance start later (nothing is raised: the
 //                  policy's newPerWeek stays as it is)
 //   and any other fix a flag carries (an area's own, the end of a sleep trade the schema refuses).
+//
+// What no remedy touches. Rehearsal judges the week, never the size of a goal: a remedy whose ops
+// include a goal (simulate.js isGoalPath: Direction's mission, goals, KPIs and paths, the number of
+// shots, anything named as a goal or a target) is not tried, whichever way it would move it, and
+// Direction itself is never the area switched off. A gap between a goal and the plan is shown as
+// arithmetic on the page; it is not something to tune away.
 import { state } from '../store.js'
 import { hm, clock, toMin, nice } from '../util.js'
 import { simChartModel } from '../sim.js'
@@ -32,7 +38,7 @@ import { PATHS, checkChanges, getPath, setPath } from './config.js'
 import { SPLIT_FOR, SPLITS, PLAN_BOUNDS } from './plan.js'
 import { areaOrder } from './schedule.js'
 import { draftOf, config, person, setDraftSim, goLiveBlock, setChangeSim } from './commands.js'
-import { simulate, changeSim, trainSlot, SIM_RULES, NOTE } from './simulate.js'
+import { simulate, changeSim, trainSlot, isGoalPath, SIM_RULES, NOTE } from './simulate.js'
 import { observed, modelNow, learn } from './calibrate.js'
 
 export const TUNE_ROUNDS = 8
@@ -92,10 +98,11 @@ function remediesFor(flag, cfg, p, sim) {
   if (flag.id === 'over' || flag.id === 'no-free') {
     // 7: the lowest-priority optional area that holds time
     const order = areaOrder(cfg, p), held = obj(obj(sim.budget).byArea)
-    const id = order.filter(x => isOn(cfg, x) && !area(x).core && held[x] > 0).pop()
+    const id = order.filter(x => isOn(cfg, x) && !area(x).core && x !== 'direction' && held[x] > 0).pop()
     if (id && !out.some(c => c.ops.some(o => o.path === `areas.${id}.on`))) out.push({kind: 'area-off', ops: [{path: `areas.${id}.on`, to: false}], say: `${area(id).t} switched off for now.`})
   }
-  return out.sort((a, b) => REMEDIES.indexOf(a.kind) - REMEDIES.indexOf(b.kind))
+  return out.filter(c => !c.ops.some(o => isGoalPath(o.path) || o.path === 'areas.direction.on'))
+    .sort((a, b) => REMEDIES.indexOf(a.kind) - REMEDIES.indexOf(b.kind))
 }
 
 // The schema's check for a set of ops. checkChanges() judges them one at a time, which is right
@@ -222,6 +229,13 @@ function projection(o, sim) {
   }
 }
 
+// one figure of an area's own simulation, as text
+function figure(o) {
+  const n = v => (o.unit === 'money' ? String(Math.round(v * 100) / 100).replace(/\B(?=(\d{3})+(?!\d))/g, ',') : Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10))
+  const unit = o.unit && o.unit !== 'money' ? ' ' + o.unit : ''
+  return o.lo === o.hi ? n(o.lo) + unit : `${n(o.lo)} to ${n(o.hi)}${unit}`
+}
+
 // the weight series as the chart model the slice's SimChart draws (peak/sim.js simChartModel)
 function weightChart(sim) {
   const w = sim.series.weight
@@ -249,7 +263,10 @@ function liveSim(cfg, now) {
     → {which, simulated, stale, weeks,
        week: [{dow, name, date, free, freeTxt, blocks: [{id, t, area, kind, startTxt, minutes, left, width}], loose: [{id, t, minutes}]}],
        budget: {total, free, freeTxt, over, rows: [{area, t, hours, txt, pct}]},
-       projections: [{id, label, now, lo, hi, txt, sub, area}], kept: {v, txt}, chart: weight chart model | null,
+       projections: [{id, label, now, lo, hi, txt, sub}], kept: {v, txt}, chart: weight chart model | null,
+       figures: [{id, area, areaT, label, txt, text}]          what the areas' own simulations report
+       gaps: [{id, area, areaT, goal, txt}]                    a goal and where the arithmetic lands: never a refusal
+       kpis: [{id, t, areaT, v, txt}]                          the chosen KPIs and their expected hit rate
        energy: sentence, returns: [{id, t, txt, wait}], firstBenefits: [{id, t, txt}],
        flags: {block: [row], warn: [row], note: [row], n}      row = {id, text, area, areaT, path, label, fix}
        tuning: [{path, label, fromTxt, toTxt, why}],
@@ -262,7 +279,7 @@ export function rehearsalModel(which = 'draft', {now = new Date()} = {}) {
   if (!cfg) return null
   const sim = which === 'draft' ? d.sim : liveSim(cfg, now)
   const blocked = which === 'draft' ? goLiveBlock() : ''
-  if (!sim || !Array.isArray(sim.week1)) return {which, simulated: false, stale: !!(d && d.stale), week: [], budget: null, projections: [], kept: null, chart: null, energy: '', returns: [], firstBenefits: [], flags: {block: [], warn: [], note: [], n: 0}, tuning: [], readiness: null, trade: null, canStart: which === 'draft' && !blocked, blocked, note: NOTE}
+  if (!sim || !Array.isArray(sim.week1)) return {which, simulated: false, stale: !!(d && d.stale), week: [], budget: null, projections: [], figures: [], gaps: [], kpis: [], kept: null, chart: null, energy: '', returns: [], firstBenefits: [], flags: {block: [], warn: [], note: [], n: 0}, tuning: [], readiness: null, trade: null, canStart: which === 'draft' && !blocked, blocked, note: NOTE}
   const wake = toMin(cfg.sleep.wake)
   const week = sim.week1.map(x => {
     return {
@@ -290,7 +307,13 @@ export function rehearsalModel(which = 'draft', {now = new Date()} = {}) {
   return {
     which, simulated: true, stale: !!(d && d.stale), weeks: sim.weeks, week,
     budget: {total: 168, free: B.free, freeTxt: hTxt(B.free), over: B.over, rows},
-    projections: (sim.outcomes || []).map(o => projection(o, sim)),
+    projections: (sim.outcomes || []).filter(o => !o.area).map(o => projection(o, sim)),
+    figures: (sim.outcomes || []).filter(o => o.area).map(o => ({id: o.id, area: o.area, areaT: (area(o.area) || {t: ''}).t, label: o.label, txt: figure(o), text: o.text || ''})),
+    gaps: (sim.gaps || []).map(g => ({
+      id: g.id, area: g.area, areaT: (area(g.area) || {t: ''}).t, goal: g.goal,
+      txt: [g.lands ? `At this rate, about ${g.lands}.` : '', g.text, g.changes.length ? `${g.changes.length === 1 ? 'This change' : 'These changes'} would shorten it: ${g.changes.join('; ')}.` : ''].filter(Boolean).join(' '),
+    })),
+    kpis: (sim.kpis || []).map(k => ({id: k.id, t: k.t, areaT: k.area && area(k.area) ? area(k.area).t : '', v: k.p, txt: `expected on about ${Math.round(k.p * 10)} days in 10`})),
     kept: kept === null ? null : {v: kept, txt: `About ${Math.round(kept * 100)}% of the plan kept`},
     chart: weightChart(sim), energy,
     returns: (sim.returns || []).map(r => ({

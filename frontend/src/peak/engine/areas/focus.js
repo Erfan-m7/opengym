@@ -1,6 +1,6 @@
 // Focus: the planned focus blocks. Wraps the Focus entry of LIFE.
 import { registerArea } from './base.js'
-import { corePlays } from './plays8.js'
+import { corePlays, coreKpis } from './plays8.js'
 import { coreFaces } from './core8.js'
 import { focusOf } from '../clock.js'
 
@@ -17,5 +17,6 @@ registerArea({
     return focusOf(def, dow).map((b, i) => ({id: b.id, kind: 'focus', t: i ? 'Second focus block' : 'Focus block', at: b.at, minutes: b.minutes}))
   },
   plays: corePlays('focus'),
+  kpis: coreKpis('focus'),
   limits: 'Trouble paying attention that persists is one for a doctor.',
 })

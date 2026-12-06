@@ -6,6 +6,10 @@
 // and blocks() lays them out. On top of that it holds the hours a week given to one goal and the
 // courses being weighed or taken (courses.js), as arithmetic: nothing here promises an outcome.
 //
+// Shots (docs/research/high-performer.md section 7.5): low-cost, long-odds attempts such as an
+// application, a cold email or a pitch. The engine sets a weekly number and counts attempts, never
+// results: most shots miss, which is why the count is what is tracked. A "no" is a completed one.
+//
 // The week's one priority is the app's own (state.week[monday].pri, set on the Week page): the
 // steps point at it and the `prio` signal logs it; it is not stored a second time.
 import { registerArea } from './base.js'
@@ -26,6 +30,9 @@ export const CAREER_BOUNDS = {
   // minutes that sleep, work, the commute and training should leave on a work day before the
   // overwork flag is raised. A planning threshold, stated as one: not a finding.
   leftMin: 120,
+  shots: {lo: 0, hi: 20},                   // attempts a week
+  shotsByPace: {gentle: 1, steady: 2, hard: 3},   // what a new definition starts with
+  shotMinutes: 15,                          // what one attempt claims: it is meant to be cheap
 }
 const B = CAREER_BOUNDS
 const ALL = [0, 1, 2, 3, 4, 5, 6]
@@ -46,9 +53,20 @@ function read(def) {
     goalHours: pick(m.goalHours, inRange(B.goalHours.lo, B.goalHours.hi), 0),
     goalDays: Array.isArray(m.goalDays) && m.goalDays.length && m.goalDays.every(isDow) ? m.goalDays : ALL,
     reviewDay: m.reviewDay === null ? null : pick(m.reviewDay, isDow, 5),
+    shots: Math.round(pick(m.shots, inRange(B.shots.lo, B.shots.hi), 0)),
   }
 }
-const workDays = def => { const w = obj(obj(def).day).work; return w && Array.isArray(w.days) ? w.days.filter(isDow) : [] }
+// the shots planned on a weekday: the weekly number spread evenly over the work days (Monday to
+// Friday when there are none), the first ones from the start of the week
+function shotsOn(def, n, dowN) {
+  const wd = workDays(def), ds = [1, 2, 3, 4, 5, 6, 0].filter(d => (wd.length ? wd.includes(d) : d >= 1 && d <= 5)), i = ds.indexOf(dowN)
+  if (i < 0 || n <= 0) return 0
+  const base = Math.floor(n / ds.length), extra = n - base * ds.length
+  let more = 0
+  for (let j = 0; j < extra; j++) if (Math.floor(j * ds.length / extra) === i) more = 1
+  return base + more
+}
+function workDays(def) { const w = obj(obj(def).day).work; return w && Array.isArray(w.days) ? w.days.filter(isDow) : [] }
 const commuteOf = p => (p.work.kind === 'none' ? 0 : p.work.commute)
 const half = h => Math.max(.5, Math.round(h) / 2)
 // a copy of the definition with another list of courses (the definition given is not touched)
@@ -117,6 +135,13 @@ function simulate(def, ctx) {
   } else if ((needs > 0 || K.goal) && mine.goalHours === 0) {
     flags.push({level: 'note', path: 'areas.career.goalHours', text: 'Your goal has no hours in the week yet. Until it does, it gets whatever is left over.'})
   }
+  // shots: the count, and nothing about how many land
+  if (mine.shots > 0) {
+    outcomes.push({id: 'career.shots', label: 'Shots a week', value: mine.shots, unit: 'attempts'})
+    outcomes.push({id: 'career.shotsYear', label: 'Attempts in a year at this rate', value: mine.shots * 52, unit: 'attempts',
+      text: `${mine.shots} a week is ${mine.shots * 52} attempts in a year. Most will miss; nothing is assumed about how many land, and a no is counted like any other.`})
+    if (weeks) series.shots = Array.from({length: weeks}, (_, i) => mine.shots * (i + 1))
+  }
   if (by && weeksLeft !== null && weeksLeft <= 0) flags.push({level: 'note', path: 'areas.career.goalHours', text: `The date on your goal, ${niceDate(by)}, has passed. Set a new one on the Career page, or close the goal.`})
 
   // courses: the worth-it arithmetic, on the week and the self-investment budget
@@ -140,33 +165,63 @@ function simulate(def, ctx) {
   return out
 }
 
-function review(def, logs, opts) {
-  const mine = read(def), e = reviewDay(logs, opts)
-  if (!isOn(def, 'career') || mine.goalHours <= 0) return []
+// goal hours against what was done: at most one proposal
+function goalRule(def, mine, logs, e) {
+  if (mine.goalHours <= 0) return null
   const total = mine.goalHours * 60, to = half(mine.goalHours)
-  if (to >= mine.goalHours) return []
+  if (to >= mine.goalHours) return null
   const op = [{path: 'areas.career.goalHours', to}]
   // 1. the goal step ticked on under half of the days it was planned, in two weeks
   const planned = past(e, 14).filter(k => shareOn(total, mine.goalDays, dowOf(k)) > 0 && used(logs, k))
   const done = planned.filter(k => ticksOf(logs, k)['career-goal'] === 'd').length
   if (planned.length >= 3 && done * 2 < planned.length) {
-    return [{
+    return {
       title: `${hTxt(to)} a week on your goal, not ${hTxt(mine.goalHours)}`,
       why: `Your goal hours were ticked on ${done} of the last ${plural(planned.length, 'day')} they were planned and you used the app. Hours you keep count for more than hours you plan. Raise it again once these hold.`,
       ops: op,
-    }]
+    }
   }
   // 2. work ran over by an hour or more on three days of the last week
   const ends = past(e, 7).map(k => logOf(logs, k).workend).filter(v => Object.hasOwn(OVER_HOURS, v))
   const late = ends.filter(v => v <= 1), hours = ends.reduce((a, v) => a + OVER_HOURS[v], 0)
   if (ends.length >= 4 && late.length >= 3) {
-    return [{
+    return {
       title: `${hTxt(to)} a week on your goal while work runs over`,
       why: `You logged work running over by an hour or more on ${late.length} of the last ${plural(ends.length, 'day')} you answered, about ${hTxt(hours)} in all. The ${hTxt(mine.goalHours)} planned on top of that is unlikely to hold. Raise it again when work is back inside its hours.`,
       ops: op,
-    }]
+    }
   }
-  return []
+  return null
+}
+// shots: the count of the last two weeks against the weekly number, and nothing else. What came
+// back from a shot is never read: a no is a completed attempt.
+function shotsRule(mine, logs, e) {
+  const n = mine.shots
+  if (n <= 0) return null
+  const count = ks => ks.reduce((a, k) => a + (fin(logOf(logs, k).shots) && logOf(logs, k).shots > 0 ? logOf(logs, k).shots : 0), 0)
+  const days = past(e, 14), last = count(days.slice(0, 7)), before = count(days.slice(7)), active = days.filter(k => used(logs, k)).length
+  if (active < 8) return null
+  if (last === 0 && before === 0 && n > 1) {
+    const to = Math.max(1, Math.round(n / 2))
+    return {
+      title: `${plural(to, 'shot')} a week, not ${n}`,
+      why: `You logged no shots in the last 2 weeks against ${n} a week planned. One you send beats ${n} you plan. Only the count is looked at: a no would have counted.`,
+      ops: [{path: 'areas.career.shots', to}],
+    }
+  }
+  if (last >= n && before >= n && n < B.shots.hi) {
+    return {
+      title: `${plural(n + 1, 'shot')} a week, not ${n}`,
+      why: `You logged ${last} and ${before} shots in the last two weeks against ${n} a week planned. One more a week keeps it a stretch. Only the count is looked at, never what came back.`,
+      ops: [{path: 'areas.career.shots', to: n + 1}],
+    }
+  }
+  return null
+}
+function review(def, logs, opts) {
+  if (!isOn(def, 'career')) return []
+  const mine = read(def), e = reviewDay(logs, opts)
+  return [goalRule(def, mine, logs, e), shotsRule(mine, logs, e)].filter(Boolean)
 }
 
 const PLAYS = [
@@ -190,6 +245,18 @@ const PLAYS = [
     on: def => isOn(def, 'career') && read(def).goalHours > 0,
     accrues: def => ({unit: 'minutes', per: 'week', amount: Math.round((read(def).goalHours || 3) * 60)}),
   },
+  {
+    // high-performer.md section 7.5. No evidence row: an attempt that costs little and
+    // occasionally pays a great deal is arithmetic about cost, not a finding, so 'l'. 30 minutes:
+    // two fifteen-minute attempts a week (a steady pace). No source for how soon: FIRST.month.
+    id: 'career-shots', t: 'A weekly number of shots', size: 1, field: 'shots',
+    cost: {minutes: 2 * B.shotMinutes, money: 0, effort: 3},
+    benefit: 'An application, a cold email, a pitch, asking: attempts that cost little and occasionally pay a great deal. Most miss, which is why the count is what is tracked, and a no counts as one done.',
+    first: FIRST.month, lasts: 'holds', evidence: 'l',
+    start: (def, person) => turnOn(def, 'career').concat(read(def).shots > 0 ? [] : [{path: 'areas.career.shots', to: B.shotsByPace[personOf(person).pace] || B.shotsByPace.steady}]),
+    on: def => isOn(def, 'career') && read(def).shots > 0,
+    accrues: def => ({unit: 'shots', per: 'week', amount: read(def).shots || B.shotsByPace.steady}),
+  },
 ]
 
 registerArea({
@@ -206,13 +273,18 @@ registerArea({
   // off to start; the goal hours go on days off where there are any
   defaults(person) {
     const p = personOf(person), off = p.work.kind === 'none' ? [] : ALL.filter(d => !p.work.days.includes(d))
-    return {on: false, markers: true, goalHours: 0, goalDays: off.length ? off : ALL.slice(), reviewDay: 5, courses: []}
+    return {on: false, markers: true, goalHours: 0, goalDays: off.length ? off : ALL.slice(), reviewDay: 5, shots: B.shotsByPace[p.pace] || B.shotsByPace.steady, courses: []}
   },
   paths: {
     markers: {label: 'Start and stop markers', hint: 'true | false: a step at the start and at the end of each work day', fmt: v => (v ? 'On' : 'Off'), check: bool},
     goalHours: {label: 'Hours a week on your goal', hint: '0 to 40, to the nearest half hour; 0 plans none', fmt: v => (v ? `${hTxt(v)} a week` : 'None'), check: v => num(v, B.goalHours, 'hours a week'), why: 'None to start: the goal and its hours are yours to set, not the engine’s.'},
     goalDays: {label: 'Goal days', hint: 'days of the week, 0 = Sunday, at least one; the goal hours are split evenly over them', fmt: v => (Array.isArray(v) ? v.map(d => DAY_NAMES[d].slice(0, 3)).join(', ') : ''), check: v => dows(v, {min: 1})},
     reviewDay: {label: 'Weekly review day', hint: '0 (Sunday) to 6, or null for none', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
+    shots: {
+      label: 'Shots a week', hint: '0 to 20 attempts a week (an application, a cold email, a pitch, asking); 0 plans none. Attempts are counted, never results',
+      fmt: v => (v ? `${plural(v, 'shot')} a week` : 'None'), check: v => num(v, B.shots, 'shots a week'),
+      why: 'A starting number for your pace. Most shots miss, which is why the count is what is tracked.',
+    },
     courses: {
       label: 'Courses and qualifications',
       hint: `up to ${COURSE_BOUNDS.max} of {name, provider, unlocks, cost (0 when free), hoursPerWeek 0.5 to 40, weeks 1 to 520, firstBenefit (weeks), alternatives: up to 4 of {name, cost, hoursPerWeek, weeks}, verify: up to 6 lines, required when it has a price, confirmed: true once you have checked them, status: weighing | accepted | done, days}; taking one with a price needs confirmed`,
@@ -221,7 +293,8 @@ registerArea({
     },
   },
   // work and both commutes on a work day (fixed unless the hours are flexible); the goal hours and
-  // the courses being taken as time to find on their days
+  // the courses being taken as time to find on their days; while the area is on, fifteen minutes
+  // to find for each shot planned that day
   blocks(def, dowN, person) {
     const out = [], w = workOn(def, dowN), mine = read(def)
     if (w) {
@@ -237,6 +310,8 @@ registerArea({
       const m = courseMinutes(c, dowN)
       if (m > 0) out.push({id: `course${i + 1}`, kind: 'read', t: c.name, at: null, minutes: m})
     })
+    const shots = isOn(def, 'career') ? shotsOn(def, mine.shots, dowN) : 0
+    if (shots > 0) out.push({id: 'shot', kind: 'step', t: 'Take a shot', at: null, minutes: shots * B.shotMinutes})
     return out
   },
   steps(def, day, ctx) {
@@ -255,6 +330,14 @@ registerArea({
       const month = nthOf(day) === 1 ? ' First review of the month: also update your satisfaction, 1 to 5, on the Career page.' : ''
       out.push({id: 'career-review', at: w ? shift(w.end, -15) : spare, label: 'Weekly review', do: `One question: did the week’s priority move, and what got in its way? Write one line.${month}`, why: 'Next week’s priority comes from this week’s answer. Added by the engine, not from your guide.'})
     }
+    const shots = shotsOn(def, mine.shots, d)
+    if (shots > 0) {
+      out.push({
+        id: 'career-shot', at: w ? shift(w.start, 150) : afterWake(def, day, ctx, 240), label: shots === 1 ? 'Take a shot' : `Take ${shots} shots`,
+        do: `${shots === 1 ? 'One' : shots} today: an application, a cold email, a pitch, or asking. Keep it short and send it. A no still counts.`,
+        why: 'Attempts that cost little and occasionally pay a great deal. Most miss, which is why the count is tracked and never the result.',
+      })
+    }
     const g = shareOn(mine.goalHours * 60, mine.goalDays, d)
     if (g > 0) out.push({id: 'career-goal', at: spare, label: 'Goal hours', do: `${mTxt(g)} on your goal${K.goal ? ': ' + K.goal.slice(0, 120).replace(/[.\s]+$/, '') : ''}.`, why: 'Planned hours on the goal you set. The engine counts them; it does not promise where they lead.'})
     acceptedCourses(def).slice(0, 2).forEach((c, i) => {
@@ -263,14 +346,21 @@ registerArea({
     })
     return out
   },
-  fields: ['prio', 'workend'],
+  fields: ['prio', 'workend', 'shots'],
   fieldDefs: {
+    shots: {t: 'Shots taken', step: 1, unit: 'shot'},
     prio: {t: 'This week’s priority', o: [[0, 'Not touched'], [1, 'Moved'], [2, 'Done']]},
     workend: {t: 'Stopped work', o: [[3, 'On time'], [2, 'Under 1 h over'], [1, '1 to 2 h over'], [0, 'Over 2 h over']]},
   },
   // how often each signal is worth asking (the check-in may use it; nothing depends on it)
-  fieldEvery: {prio: 'day', workend: 'day'},
-  done: {'career-stop': {field: 'workend', value: 3}},
+  fieldEvery: {prio: 'day', workend: 'day', shots: 'day'},
+  // one tick is one shot: the stepper in the check-in counts the rest
+  done: {'career-stop': {field: 'workend', value: 3}, 'career-shot': {field: 'shots', value: 1, skip: 0}},
+  // lead measures: what the person controls today. Shots are counted over the week.
+  kpis: [
+    {id: 'career-shots', t: 'Shots this week', unit: 'shots', per: 'week', from: {field: 'shots'}, target: def => read(def).shots},
+    {id: 'career-stop', t: 'Stopped work on time', unit: '', per: 'day', from: {field: 'workend'}, target: () => 3},
+  ],
   simulate,
   review,
   plays: PLAYS,

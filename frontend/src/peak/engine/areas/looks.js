@@ -2,7 +2,7 @@
 // Wraps the Skin and looks entry of LIFE and adds the definition values the wider area needs
 // (life-areas.md section 4, high-performer.md section 4.1). No brand, shop or product is ever named.
 import { registerArea } from './base.js'
-import { corePlays } from './plays8.js'
+import { corePlays, coreKpis } from './plays8.js'
 import { coreFaces, on } from './core8.js'
 import { nightOf, hhmm } from '../clock.js'
 import { toMin } from '../../util.js'
@@ -88,5 +88,6 @@ registerArea({
     return n ? [{id: 'skin', kind: 'routine', t: 'Cleanse, moisturise, SPF', at: hhmm(toMin(n.wake) + 20), minutes: 5}] : []
   },
   plays: corePlays('looks'),
+  kpis: coreKpis('looks'),
   limits: 'Prescription options are for a doctor. Photos are never stored. No brands, shops or products are recommended.',
 })

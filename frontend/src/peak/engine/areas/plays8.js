@@ -272,3 +272,45 @@ export const CORE_PLAYS = {
 
 /** The plays of one core area (copies, so a registration cannot alter the table). */
 export function corePlays(id) { return (CORE_PLAYS[id] || []).map(p => ({...p, cost: {...p.cost}})) }
+
+/* ---------- the core areas' lead measures ---------- */
+
+// One or two per area, from what each already logs. Each is something the person does today,
+// never a result: "in bed on time", not "slept well". Most read a character measure of
+// peak/char.js CM (`from: {measure}`), which is how the app has always defined "in bed on time",
+// "protein hit" and the rest; a session is its step, and drinks are the logged number against
+// the guide's line of four a day.
+const yes = () => true
+export const CORE_KPIS = {
+  sleep: [
+    {id: 'sleep-bed', t: 'In bed on time', unit: '', from: {measure: 'bed'}, target: yes},
+    {id: 'sleep-wake', t: 'Up on time', unit: '', from: {measure: 'wake'}, target: yes},
+  ],
+  train: [
+    {id: 'train-session', t: 'Session done', unit: '', from: {step: 'train'}, target: yes},
+    {id: 'train-steps', t: '7,000 steps', unit: '', from: {measure: 'steps'}, target: yes},
+  ],
+  fuel: [
+    {id: 'fuel-protein', t: 'Protein hit', unit: '', from: {measure: 'protein'}, target: yes},
+    {id: 'fuel-veg', t: '4 serves of veg and fruit', unit: '', from: {measure: 'veg'}, target: yes},
+  ],
+  focus: [
+    {id: 'focus-block', t: 'Focus block done', unit: '', from: {measure: 'blocks'}, target: yes},
+    {id: 'focus-caffeine', t: 'Caffeine before the cut-off', unit: '', from: {measure: 'caf'}, target: yes},
+  ],
+  mood: [
+    {id: 'mood-daylight', t: 'Outside in daylight', unit: '', from: {measure: 'out'}, target: yes},
+  ],
+  people: [
+    {id: 'people-contact', t: 'Saw or called someone', unit: '', from: {measure: 'social'}, target: yes},
+  ],
+  limits: [
+    {id: 'limits-drinks', t: 'Drinks within the limit', unit: 'drink', from: {field: 'drinks'}, target: () => 4, atMost: true},
+    {id: 'limits-phone', t: 'Phone down on time', unit: '', from: {measure: 'phone'}, target: yes},
+  ],
+  looks: [
+    {id: 'looks-routine', t: 'Skin routine done', unit: '', from: {measure: 'skin'}, target: yes},
+  ],
+}
+/** The lead measures of one core area. */
+export function coreKpis(id) { return (CORE_KPIS[id] || []).map(k => ({...k, from: {...k.from}})) }

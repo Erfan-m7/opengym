@@ -1,6 +1,6 @@
 // Food: the meals of the day. Wraps the Food entry of LIFE.
 import { registerArea } from './base.js'
-import { corePlays } from './plays8.js'
+import { corePlays, coreKpis } from './plays8.js'
 import { coreFaces } from './core8.js'
 import { mealsOf } from '../clock.js'
 
@@ -19,5 +19,6 @@ registerArea({
     return mealsOf(def, dow, ctx && ctx.day).map(m => ({id: m.id, kind: 'meal', t: m.t, at: m.at, minutes: m.minutes}))
   },
   plays: corePlays('fuel'),
+  kpis: coreKpis('fuel'),
   limits: 'Never below the calorie floor or past the deficit caps. No deficit under 18 or at a low weight for height. Signs of disordered eating stop every suggestion to eat less.',
 })

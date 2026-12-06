@@ -33,12 +33,19 @@
 //   sleep trades      hours bought = (usual − traded) × nights; the cost is the guide's own
 //                     sentences (peak/data.js), then the person's own days (model.short)
 //   readiness         readinessOf() below
+//   goals             never judged. A goal the person set (isGoalPath) is no flag's to fix, and a gap
+//                     between a goal and where the plan's arithmetic lands is reported as the area
+//                     gave it (`gaps`), at most as a note: rehearsal judges the week, not the goal
+//   KPIs              the chosen lead measures (areas.direction.kpis, each an area's `kpis` entry):
+//                     the expected hit rate a week is the adherence of the step behind each
 import { key, addDays, fromKey, toMin, hm, clock } from '../util.js'
 import { HABITS, AREAS as GUIDE_AREAS } from '../data.js'
 import { SIM, SIM_FOLLOW, SIM_ASSUMED, simAt } from '../sim.js'
 import { sleepPoints, CAP_RULES } from '../cap.js'
 import { MAJOR } from '../gymrec.js'
+import { M2S } from '../run.js'
 import { AREAS, area } from './areas/index.js'
+import { STEP_DONE } from './areas/base.js'
 import { normProfile, normPolicy, isTime } from './person.js'
 import { PLAN_BOUNDS } from './bounds.js'
 import { energy, trainClash, geo } from './plan.js'
@@ -85,6 +92,50 @@ const dayList = ds => {
 }
 const isOn = (cfg, id) => obj(obj(cfg.areas)[id]).on === true
 const calibrated = model => fin(obj(model).n) && model.n >= SIM_RULES.calibratedAt
+
+/* ---------- goals: what rehearsal never touches ---------- */
+
+const GOAL_PATHS = ['areas.direction.mission', 'areas.direction.goals', 'areas.direction.kpis', 'areas.direction.paths', 'areas.career.shots']
+const GOAL_KEY = /^(mission|goals?|shots|kpis|stretch|target|ambition)/i
+/** True for a value that is the person's aim rather than the way there: Direction's mission,
+    goals, KPIs and paths, the weekly number of shots, and any value whose own name starts with
+    goal, target, mission, shots, stretch or ambition. No remedy of rehearsal changes one, in
+    either direction, and a flag on one is never more than a note. */
+export function isGoalPath(path) {
+  if (typeof path !== 'string') return false
+  return GOAL_PATHS.includes(path) || GOAL_KEY.test(path.split('.').pop())
+}
+
+/* ---------- KPIs ---------- */
+
+// the step whose follow-through stands behind a check-in field
+const FIELD_STEP = {out: 'out', train: 'train', blocks: 'focus', caf: 'caf', phone: 'phone', skin: 'skin', social: 'social', protein: 'dinner', crea: 'breakfast', drinks: 'drinks'}
+
+/** The KPIs a definition has chosen: the ids in areas.direction.kpis, each found among the areas'
+    own `kpis` entries → [{id, t, area, unit, from}]. (engine/kpi.js chosenKpis() answers the same
+    for the running plan; pass its result as opts.kpis to use it instead.) */
+export function kpisOf(config) {
+  const ids = getPath(obj(config), 'areas.direction.kpis'), out = []
+  for (const id of Array.isArray(ids) ? ids.slice(0, 5) : []) {
+    for (const a of AREAS) {
+      const k = (Array.isArray(a.kpis) ? a.kpis : []).find(x => x && x.id === id)
+      if (k) { out.push({id: k.id, t: k.t, area: a.id, unit: k.unit || '', from: k.from}); break }
+    }
+  }
+  return out
+}
+// the planned step whose adherence is a KPI's expected hit rate, or '' (then: the plan as a whole)
+function kpiStep(k, steps) {
+  const f = obj(k.from), has = id => typeof id === 'string' && steps.some(x => x.id === id)
+  if (has(f.step)) return f.step
+  if (typeof f.measure === 'string' && has(M2S[f.measure])) return M2S[f.measure]
+  if (typeof f.field === 'string') {
+    if (has(FIELD_STEP[f.field])) return FIELD_STEP[f.field]
+    const own = Object.keys(STEP_DONE).find(id => STEP_DONE[id].field === f.field && has(id))
+    if (own) return own
+  }
+  return ''
+}
 
 /* ---------- the baselines ---------- */
 
@@ -282,7 +333,11 @@ export function playsInPlace(config, person, {state = null, started = null} = {}
   const view = Object.assign({log: {}, done: {}}, obj(state), {areas: AREAS.filter(a => a.core && isOn(cfg, a.id)).map(a => a.id)})
   for (const a of AREAS) {
     if (!isOn(cfg, a.id)) continue
-    for (const pl of Array.isArray(a.plays) ? a.plays : []) {
+    let list = a.plays
+    // an area whose plays depend on the definition says so through playsFor (a course being weighed)
+    if (typeof a.playsFor === 'function') { try { list = a.playsFor(cfg, person) } catch { /* its fixed plays will do */ } }
+    for (const pl of Array.isArray(list) ? list : []) {
+      if (!isObj(pl) || typeof pl.start !== 'function') continue
       let inPlace = !!rec[pl.id]
       if (!inPlace && typeof pl.on === 'function') {
         try { inPlace = !!pl.on(cfg, view) } catch { /* a test that cannot answer: not in place */ }
@@ -370,19 +425,47 @@ const fixedBlock = b => !!b && (b.kind === 'sleep' || b.kind === 'work' || b.kin
 // an area's flag, outcome or series made safe to store and show
 function cleanFlag(f, a, i) {
   if (!isObj(f) || typeof f.text !== 'string' || !f.text.trim()) return null
-  const out = {id: typeof f.id === 'string' && f.id ? f.id.slice(0, 40) : `${a.id}-${i + 1}`, level: LEVELS.includes(f.level) ? f.level : 'note', path: typeof f.path === 'string' ? f.path.slice(0, 60) : `areas.${a.id}.on`, area: a.id, text: plain(f.text).slice(0, 300)}
+  // a flag about a goal, or one the area marks as a gap, is never more than a note
+  const soft = f.gap === true || f.kind === 'gap' || isGoalPath(f.path)
+  const out = {id: typeof f.id === 'string' && f.id ? f.id.slice(0, 40) : `${a.id}-${i + 1}`, level: soft ? 'note' : LEVELS.includes(f.level) ? f.level : 'note', path: typeof f.path === 'string' ? f.path.slice(0, 60) : `areas.${a.id}.on`, area: a.id, text: plain(f.text).slice(0, 300)}
   const fix = (Array.isArray(f.fix) ? f.fix : []).filter(o => isObj(o) && typeof o.path === 'string' && o.to !== undefined).slice(0, 4).map(o => ({path: o.path, to: o.to}))
   if (fix.length) out.fix = fix
   return out
 }
+// an area gives a figure either as a range ({lo, hi}, with `now`) or as one number ({value})
 function cleanOutcome(o, a) {
-  if (!isObj(o) || typeof o.id !== 'string' || ![o.lo, o.hi].every(fin)) return null
-  return {id: `${a.id}.${o.id}`.slice(0, 50), area: a.id, label: plain(o.label || o.id).slice(0, 60), now: fin(o.now) ? o.now : null, lo: o.lo, hi: o.hi, unit: typeof o.unit === 'string' ? o.unit.slice(0, 16) : ''}
+  if (!isObj(o) || typeof o.id !== 'string') return null
+  const one = fin(o.value), range = fin(o.lo) && fin(o.hi)
+  if (!one && !range) return null
+  const out = {
+    id: (o.id.startsWith(a.id + '.') ? o.id : `${a.id}.${o.id}`).slice(0, 50), area: a.id, label: plain(o.label || o.id).slice(0, 90),
+    now: fin(o.now) ? o.now : null, lo: range ? o.lo : o.value, hi: range ? o.hi : o.value, unit: typeof o.unit === 'string' ? o.unit.slice(0, 24) : '',
+  }
+  if (typeof o.text === 'string' && o.text) out.text = plain(o.text).slice(0, 300)
+  if (o.estimate) out.estimate = true
+  return out
 }
+// a series is [{w, v}] or a plain list of numbers, one a week from the first
 function cleanSeries(s, weeks) {
   if (!Array.isArray(s)) return null
-  const out = s.filter(x => isObj(x) && fin(x.w) && fin(x.v)).slice(0, weeks + 1).map(x => Object.assign({w: x.w, v: x.v}, fin(x.lo) && fin(x.hi) ? {lo: x.lo, hi: x.hi} : null))
+  const rows = s.every(fin) ? s.map((v, i) => ({w: i + 1, v})) : s
+  const out = rows.filter(x => isObj(x) && fin(x.w) && fin(x.v)).slice(0, weeks + 1).map(x => Object.assign({w: x.w, v: x.v}, fin(x.lo) && fin(x.hi) ? {lo: x.lo, hi: x.hi} : null))
   return out.length ? out : null
+}
+// A gap between a goal and where the plan's arithmetic lands, as the area reported it. Nothing is
+// computed here: goal, lands (a text, or a number with its unit) and the changes that would shorten
+// it are the area's own. → {id, area, goal, lands, changes: [text], text} | null
+function cleanGap(g, a, i) {
+  if (!isObj(g)) return null
+  const str = (v, n) => (typeof v === 'string' ? plain(v).trim().slice(0, n) : '')
+  const goal = str(g.goal, 160) || str(g.t, 160) || str(g.label, 160)
+  const at = g.lands !== undefined ? g.lands : g.at !== undefined ? g.at : g.value
+  const lands = fin(at) ? `${at}${typeof g.unit === 'string' && g.unit ? ' ' + g.unit.slice(0, 24) : ''}` : str(at, 120)
+  const text = str(g.text, 300)
+  if (!goal || (!lands && !text)) return null
+  const list = Array.isArray(g.changes) ? g.changes : Array.isArray(g.shorten) ? g.shorten : []
+  const changes = list.map(c => (typeof c === 'string' ? str(c, 160) : isObj(c) ? str(c.t, 160) || str(c.text, 160) || str(c.title, 160) : '')).filter(Boolean).slice(0, 4)
+  return {id: (typeof g.id === 'string' && g.id ? g.id : `${a.id}-gap-${i + 1}`).slice(0, 50), area: a.id, goal, lands, changes, text}
 }
 // one accumulating quantity → a row of `returns`
 function returnRow(areaId, id, t, unit, perWeek, weeks, extra) {
@@ -410,6 +493,8 @@ function returnRow(areaId, id, t, unit, perWeek, weeks, extra) {
  *    returns: [{area, id, t, unit, perWeek, atHorizon, atYear, ifStartedAYearLater}],
  *    outcomes: [{id, label, now, lo, hi, unit, area?}],
  *    firstBenefits: [{id, t, day, area?}],     first benefit inside 14 days, soonest first
+ *    gaps: [{id, area, goal, lands, changes, text}],   a goal and where the arithmetic lands, as its area gave it
+ *    kpis: [{id, t, area, step, p}],           the chosen KPIs and their expected hit rate (series['kpi.<id>'] by week)
  *    flags: [{id, level: 'block' | 'warn' | 'note', path, area?, text, fix?: [{path, to}]}],
  *    readiness, readinessParts: [{id, t, minus}],
  *    energy: {need, needAdj, kcal, perWeek, lo, hi, range, calibrated},
@@ -427,7 +512,7 @@ export function simulate(config, person, model, opts = {}) {
   const s = obj(cfg.sleep), t = obj(cfg.train), f = obj(cfg.food), d = obj(cfg.day)
   if (!isTime(s.wake) || !isTime(s.bed) || !isObj(cfg.train) || !isObj(cfg.food)) {
     flag('no-definition', 'block', '', 'There is no complete plan to rehearse yet.')
-    return {weeks, from, week1: [], budget: null, series: {weight: [], kept: [], sleep: [], load: []}, returns: [], outcomes: [], firstBenefits: [], flags, readiness: 0, readinessParts: [], note: NOTE}
+    return {weeks, from, week1: [], budget: null, series: {weight: [], kept: [], sleep: [], load: []}, returns: [], outcomes: [], firstBenefits: [], flags, gaps: [], kpis: [], readiness: 0, readinessParts: [], note: NOTE}
   }
   const pol = normPolicy(cfg.policy, p.pace), cal = calibrated(m), g = geo(s)
   const B = baseOf(p, opts.base)
@@ -554,10 +639,11 @@ export function simulate(config, person, model, opts = {}) {
   const over1 = Math.max(0, st.extra - pol.newPerWeek)
   if (over1 > 0) {
     // the lowest-priority areas beyond the base start later: optional ones first
-    const later = st.news.slice(PB.areas.start).reverse().sort((a, b) => (area(a).core ? 1 : 0) - (area(b).core ? 1 : 0)).slice(0, over1)
+    // (Direction holds the mission and the goals: it is never the one put off)
+    const later = st.news.slice(PB.areas.start).filter(id => id !== 'direction').reverse().sort((a, b) => (area(a).core ? 1 : 0) - (area(b).core ? 1 : 0)).slice(0, over1)
     flag('too-many-new', 'warn', 'policy.newPerWeek',
-      `${st.news.length} areas start at once. A plan begins with ${PB.areas.start}, and your pace adds ${pol.newPerWeek} a week, so ${over1 === 1 ? 'one starts' : over1 + ' start'} later: ${later.map(id => area(id).t).join(', ')}.`,
-      {fix: later.map(id => ({path: `areas.${id}.on`, to: false}))})
+      `${st.news.length} areas start at once. A plan begins with ${PB.areas.start}, and your pace adds ${pol.newPerWeek} a week, so ${over1 === 1 ? 'one starts' : over1 + ' start'} later${later.length ? ': ' + later.map(id => area(id).t).join(', ') : ''}.`,
+      later.length ? {fix: later.map(id => ({path: `areas.${id}.on`, to: false}))} : null)
   }
 
   /* sleep, load and recovery */
@@ -640,7 +726,15 @@ export function simulate(config, person, model, opts = {}) {
   }
 
   /* the areas' own simulations */
-  const series = {weight, kept, sleep, load: load.series}
+  const series = {weight, kept, sleep, load: load.series}, gaps = []
+  /* the chosen KPIs: the share of weeks' days each is expected to be hit, from the step behind it */
+  const chosen = (Array.isArray(opts.kpis) ? opts.kpis : kpisOf(cfg)).filter(k => isObj(k) && typeof k.id === 'string').slice(0, 5)
+  const kpis = chosen.map(k => {
+    const step = kpiStep(k, steps), row = []
+    for (let w = 1; w <= weeks; w++) row.push({w, v: r2(step ? pOf(step, w) : kept[w - 1].v)})
+    series[`kpi.${k.id}`.slice(0, 50)] = row
+    return {id: k.id, t: String(k.t || k.id).slice(0, 60), area: k.area || null, step, p: r2(row.reduce((a, x) => a + x.v, 0) / weeks)}
+  })
   const ctx = {weeks, from, today: from, day: from, person: p, config: cfg, budget, model: m}
   for (const a of AREAS) {
     if (!isOn(cfg, a.id)) continue
@@ -648,7 +742,10 @@ export function simulate(config, person, model, opts = {}) {
     try { out = a.simulate(cfg, ctx) } catch { /* a faulty area projects nothing */ }
     if (!isObj(out)) continue
     ;(Array.isArray(out.flags) ? out.flags : []).slice(0, 6).forEach((x, i) => { const c = cleanFlag(x, a, i); if (c) flags.push(c) })
-    for (const o of (Array.isArray(out.outcomes) ? out.outcomes : []).slice(0, 6)) { const c = cleanOutcome(o, a); if (c) outcomes.push(c) }
+    for (const o of (Array.isArray(out.outcomes) ? out.outcomes : []).slice(0, 8)) { const c = cleanOutcome(o, a); if (c) outcomes.push(c) }
+    // a goal and where the arithmetic lands: the area's `gaps`, or an outcome that names its `goal`
+    const reported = (Array.isArray(out.gaps) ? out.gaps : []).concat((Array.isArray(out.outcomes) ? out.outcomes : []).filter(o => isObj(o) && (typeof o.goal === 'string' || o.gap === true)))
+    reported.slice(0, 4).forEach((x, i) => { const c = cleanGap(x, a, i); if (c && !gaps.some(y => y.id === c.id)) gaps.push(c) })
     for (const [name, list] of Object.entries(obj(out.series)).slice(0, 4)) {
       const c = /^[a-zA-Z][a-zA-Z0-9]{0,23}$/.test(name) ? cleanSeries(list, weeks) : null
       if (c) series[`${a.id}.${name}`] = c
@@ -676,6 +773,7 @@ export function simulate(config, person, model, opts = {}) {
   const ready = readinessOf({flags, kept: keptAvg})
   return {
     weeks, from, week1, budget, series, returns, outcomes, firstBenefits, flags,
+    gaps, kpis,
     readiness: ready.score, readinessParts: ready.parts,
     energy: {need: Math.round(needKcal), needAdj, kcal: f.kcal, perWeek: r2(rate), lo: r2(rate - spread), hi: r2(rate + spread), range, calibrated: !!needAdj},
     adherence: {prior: priorAdherence(pol, st.extra, 1), extra: st.extra, on: st.on, calibrated: cal, kept: r2(keptAvg), steps: steps.map(x => ({id: x.id, area: x.area, n: x.n, p: r2(pAvg(x.id))}))},
