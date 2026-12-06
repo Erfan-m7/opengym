@@ -23,6 +23,11 @@
      .level, .picks,                              added to each session, and the program itself
      .program                                     (sessions, lifts, sets and rep ranges; no weights)
                                                   when it is not the default A/B
+   engine.config          definition              the live definition (docs/ENGINE_PLAN.md section 5)
+                                                  without `food` (calories and macros are worked out
+                                                  from the body), without the reasons for the food
+                                                  numbers, and without a sleep trade (dated, and
+                                                  priced for one person). Only while a definition is live
 
    left out               why
    ---------------------  ---------------------------------------------------------------------
@@ -31,6 +36,13 @@
      moved
    gym.workouts, .active  workout history and the workout in progress
    profile.kg, .cm        body data
+   engine.person          who the engine runs: body, objectives, work, answers
+   engine.model           what the engine has learned from the logs
+   engine.changes, .runs  the history of changes and rehearsals
+   engine.draft, .status  what is being rehearsed, and whether a definition is live
+   targets                the food and step numbers: body-derived, and a projection of the definition
+   layout                 a projection of the definition (it travels inside `definition`)
+   mentor.chat            the conversation with the Mentor
    twin, twinRuns         the AI twin and its runs
    skin                   skin checks (photos, findings)
    people, pplAI          real people's names and what was said about them
@@ -48,7 +60,15 @@
 
    Importing merges by default (mergePlan): nothing the person already has is changed. Text in a
    shared file is never trusted: parsePlanBundle() runs every string and list through the bounds
-   normalize() and the forms apply (cleanPlan below).
+   normalize() and the forms apply (cleanPlan below), and a `definition` is only ever used as a
+   list of proposed values, each of which has to pass the receiver's own schema check
+   (engine/config.js) for the receiver's own person.
+
+   With a live definition on the receiving side the fields above that the definition owns (the
+   who-statement, rules, won'ts, areas, times, training days, season, Gym choices, program) are
+   projections, so an import files them as one engine change with source 'you' and the
+   projection writes them back; the rest (goals, if-then plans, priority, money, lifting goal,
+   extras) is written directly as before. A full backup (exportState) carries everything.
 
    No DOM and no exercise dataset here: exercise names for picks come from the caller (`nameOf`). */
 import {
@@ -57,8 +77,13 @@ import {
   AREA_IDS, CMKEYS_, charRename, nums, fill,
   LIFE, AREA, goalOf,
 } from './core.js'
-import { runKey } from './run.js'
+import { engineLive } from './store.js'
+import { runKey, MEAL_STEPS } from './run.js'
 import { dayPlan, cfill } from './char.js'
+import { config as liveConfig, person as enginePerson, propose, accept } from './engine/commands.js'
+import { PATHS, getPath, checkChanges } from './engine/config.js'
+import { SPLIT_FOR } from './engine/plan.js'
+import { ENGINE_BOUNDS } from './engine/person.js'
 import { DEFAULT_PROGRAM, normProgram, program, programIsOwn, sessionOf, rotationTxt, programCardModel } from './gym.js'
 import { EXP } from './exp.js'
 import { GOALS, EQUIPS, LEVELS } from './gymrec.js'
@@ -180,6 +205,79 @@ function cleanPlan(raw, known) {
   return {plan, dropped}
 }
 
+/* ---------- the definition in a bundle ---------- */
+
+const DEF_PARTS = ['sleep', 'train', 'day', 'identity', 'areas', 'policy', 'layout']
+
+/* A definition as it travels: a version-1 object of sane size, the known sections only, no food,
+   no sleep trade, no reasons for the food numbers. Its values are not checked here (that needs the
+   receiver's person): they are only ever proposed, through checkChanges(). null when unusable. */
+function cleanDefinition(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.v !== 1) return null
+  let d = null
+  try {
+    const s = JSON.stringify(raw)
+    if (s.length > ENGINE_BOUNDS.config) return null
+    d = JSON.parse(s)
+  } catch { return null }
+  const out = {v: 1}
+  if (typeof d.built === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.built)) out.built = d.built
+  for (const k of DEF_PARTS) if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) out[k] = d[k]
+  if (out.sleep) delete out.sleep.trade
+  out.why = {}
+  for (const [k, v] of Object.entries(obj(d.why)).slice(0, 200)) {
+    if (typeof v === 'string' && k.length <= ENGINE_BOUNDS.path && !k.startsWith('food.') && k !== 'sleep.trade') out.why[k] = str(v, 300)
+  }
+  return out
+}
+
+// the live definition in the bundle's shape, or null while none is live
+function currentDefinition() {
+  return engineLive() ? cleanDefinition(liveConfig()) : null
+}
+
+// what the definition owns of the classic plan: the projected fields
+const OWNED = ['rules', 'wont', 'areas', 'who', 'day', 'season', 'gym', 'program']
+// definition paths an import never proposes: body-derived, dated, or already covered by the classic plan
+const NOT_EXTRA = /^(food\.|sleep\.|identity\.|train\.(at|days|goal|equip|level|program)$)/
+
+/* The engine ops an import comes to when a definition is live: the classic fields that changed,
+   as the paths that own them; and, when replacing with a bundle that carries a definition, every
+   other value of it that differs (training length, steps, cardio, focus and reading blocks, the
+   areas, the policy, the layout). Nothing here is applied: propose() checks every op. */
+function engineOps(out, cur, next, def, replace) {
+  const changed = k => out.rows.some(r => r.k === k), C = state.char, ops = []
+  for (const kind of ['rules', 'wont']) {
+    if (!changed(kind)) continue
+    const to = replace ? next[kind] : C[kind].concat(next[kind].filter(r => !linesIn(C[kind], r.t)))
+    ops.push({path: 'identity.' + kind, to: to.map(r => ({t: r.t, m: r.m, own: r.own ? 1 : 0}))})
+  }
+  if (changed('areas')) ops.push({path: 'identity.areas', to: next.areas.slice()})
+  if (changed('who')) ops.push({path: 'identity.who', to: next.who})
+  if (changed('day')) {
+    if (next.day.wake && next.day.wake !== cur.day.wake) ops.push({path: 'sleep.wake', to: next.day.wake})
+    if (next.day.bed && next.day.bed !== cur.day.bed) ops.push({path: 'sleep.bed', to: next.day.bed})
+    if (next.day.trainAt && next.day.trainAt !== cur.day.trainAt) ops.push({path: 'train.at', to: next.day.trainAt})
+    if (next.day.trainDays && String(next.day.trainDays) !== String(cur.day.trainDays)) {
+      ops.push({path: 'train.days', to: next.day.trainDays.slice()})
+      if (SPLIT_FOR[next.day.trainDays.length] && next.day.trainDays.length !== (cur.day.trainDays || []).length) ops.push({path: 'train.split', to: SPLIT_FOR[next.day.trainDays.length]})
+    }
+  }
+  if (changed('season') && next.season) ops.push({path: 'identity.season', to: {name: next.season.name, prio: next.season.prio.slice()}})
+  if (changed('gym')) for (const f of ['goal', 'equip', 'level']) if (next.gym[f] && next.gym[f] !== cur.gym[f]) ops.push({path: 'train.' + f, to: next.gym[f]})
+  if (changed('program')) ops.push({path: 'train.program', to: next.gym.program ? JSON.parse(JSON.stringify(next.gym.program)) : null})
+  return ops.concat(replace ? extraOps(def) : [])
+}
+
+// the other values of a shared definition that differ from the live one and pass its checks
+function extraOps(def) {
+  const cfg = liveConfig()
+  if (!def || !cfg) return []
+  const want = Object.keys(PATHS).filter(p => !NOT_EXTRA.test(p)).map(p => ({path: p, to: getPath(def, p)})).filter(o => o.to !== undefined)
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  return checkChanges(want, cfg, enginePerson()).changes.filter(o => !same(getPath(cfg, o.path), o.to))
+}
+
 /* ---------- build ---------- */
 
 const weekKey = () => key(monday(fromKey(runKey())))
@@ -201,9 +299,13 @@ function currentPlan() {
   }).plan
 }
 
-/** The shareable file: {fmt, kind, app, created, plan}. Holds the plan only (see the table above). */
+/** The shareable file: {fmt, kind, app, created, plan, definition?}. Holds the plan only (see the
+    table above); `definition` is there only while a definition is live. */
 export function buildPlanBundle() {
-  return {fmt: PLAN_FMT, kind: PLAN_KIND, app: 'Peak System', created: key(new Date()), plan: currentPlan()}
+  const b = {fmt: PLAN_FMT, kind: PLAN_KIND, app: 'Peak System', created: key(new Date()), plan: currentPlan()}
+  const def = currentDefinition()
+  if (def) b.definition = def
+  return b
 }
 
 /** File name for a bundle made today: peak-plan-YYYY-MM-DD.json */
@@ -233,7 +335,10 @@ export function parsePlanBundle(text, {known} = {}) {
   if (!data.plan || typeof data.plan !== 'object' || Array.isArray(data.plan)) return {error: 'That plan file is damaged: there is no plan inside.'}
   const {plan, dropped} = cleanPlan(data.plan, known)
   const created = typeof data.created === 'string' && /^\d{4}-\d\d-\d\d$/.test(data.created) ? data.created : ''
-  return {ok: true, bundle: {fmt: PLAN_FMT, kind: PLAN_KIND, app: 'Peak System', created, plan}, dropped}
+  const bundle = {fmt: PLAN_FMT, kind: PLAN_KIND, app: 'Peak System', created, plan}
+  const def = cleanDefinition(data.definition)
+  if (def) bundle.definition = def
+  return {ok: true, bundle, dropped}
 }
 
 /* ---------- merge ---------- */
@@ -347,7 +452,17 @@ const planOf = bundle => cleanPlan(bundle && bundle.plan).plan
  */
 export function previewPlanMerge(bundle, {replace = false, nameOf} = {}) {
   const cur = currentPlan(), next = nextPlan(cur, planOf(bundle), replace, !state.setup)
-  return Object.assign(planRows(cur, next, nameOf), {replace: !!replace})
+  return withExtras(Object.assign(planRows(cur, next, nameOf), {replace: !!replace}), bundle, replace)
+}
+
+// replacing with a bundle that carries a definition, onto a live one: one more row for its other values
+function withExtras(out, bundle, replace) {
+  const extra = replace && engineLive() ? extraOps(cleanDefinition(bundle && bundle.definition)) : []
+  if (!extra.length) return out
+  out.rows.push({k: 'definition', label: 'Plan settings', add: extra.map(o => `${PATHS[o.path].label}: ${PATHS[o.path].fmt(o.to)}`), drop: 0})
+  out.changes += extra.length
+  out.nothing = false
+  return out
 }
 
 /**
@@ -361,9 +476,18 @@ export function previewPlanMerge(bundle, {replace = false, nameOf} = {}) {
  */
 export function mergePlan(bundle, {replace = false, nameOf} = {}) {
   const cur = currentPlan(), next = nextPlan(cur, planOf(bundle), replace, !state.setup)
-  const out = Object.assign(planRows(cur, next, nameOf), {replace: !!replace})
+  const out = withExtras(Object.assign(planRows(cur, next, nameOf), {replace: !!replace}), bundle, replace)
   if (out.nothing) return out
-  const changed = k => out.rows.some(r => r.k === k)
+  // with a live definition, what it owns goes through the engine as one change by you; the
+  // projection then writes those fields, so the direct writes below skip them
+  const live = engineLive()
+  if (live) {
+    const ops = engineOps(out, cur, next, cleanDefinition(bundle && bundle.definition), replace)
+    const id = ops.length ? propose({source: 'you', title: 'A shared plan, imported', why: replace ? 'It replaced your plan wherever its values pass your own limits.' : 'Merged into your plan. Nothing you already had was changed.', ops}) : null
+    const done = id ? accept(id) : null
+    out.engine = {id: done && done.ok ? id : null, refused: done && done.dropped ? done.dropped : []}
+  }
+  const changed = k => out.rows.some(r => r.k === k) && !(live && OWNED.includes(k))
 
   const C = state.char
   for (const kind of ['rules', 'wont']) {
@@ -407,16 +531,18 @@ export function mergePlan(bundle, {replace = false, nameOf} = {}) {
   const picks = out.rows.some(r => /^picks/.test(r.k))
   if (changed('gym') || changed('program') || picks) {
     const g = state.gym && typeof state.gym === 'object' && !Array.isArray(state.gym) ? state.gym : (state.gym = {})
-    for (const f of ['goal', 'equip', 'level']) {
-      if (next.gym[f] === cur.gym[f]) continue
-      if (next.gym[f]) g[f] = next.gym[f]
-      else delete g[f]
+    if (changed('gym')) {
+      for (const f of ['goal', 'equip', 'level']) {
+        if (next.gym[f] === cur.gym[f]) continue
+        if (next.gym[f]) g[f] = next.gym[f]
+        else delete g[f]
+      }
     }
     if (changed('program')) {
       if (next.gym.program) g.program = JSON.parse(JSON.stringify(next.gym.program))
       else delete g.program
     }
-    if (picks || changed('program')) {
+    if (picks || out.rows.some(r => r.k === 'program')) {
       // rows the person already has keep every field they carry; only new ids are appended
       const old = obj(g.picks)
       g.picks = {}
@@ -447,7 +573,7 @@ function timeline(k, n) {
   const p = dayPlan(n, k)
   return p.items.map(x => {
     // the people step can name a person, and the meals carry grams worked out from body weight
-    const social = x.id === 'social', meal = ['breakfast', 'lunch', 'dinner'].includes(x.id)
+    const social = x.id === 'social', meal = MEAL_STEPS.includes(x.id)
     return {
       id: x.id, area: x.area, m: x.m,
       time: clock(pad(Math.floor(x.m / 60)) + ':' + pad(x.m % 60), 0).txt,
