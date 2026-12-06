@@ -254,8 +254,10 @@ function listOptions(i) {
   const path = plain(i.path, ENGINE_BOUNDS.path)
   if (!path) return {groups: CONFIG_GROUPS.map(g => ({id: g.id, t: g.t, paths: Object.keys(PATHS).filter(p => PATHS[p].group === g.id)})).filter(g => g.paths.length)}
   if (!Object.hasOwn(PATHS, path)) {
-    const last = path.split('.').pop().toLowerCase(), head = path.split('.').slice(0, 2).join('.')
-    return {error: 'Not something a proposal can change.', closest: Object.keys(PATHS).filter(p => p.startsWith(head) || p.toLowerCase().includes(last)).slice(0, 16)}
+    // the paths of the same area, else of the same group, else the ones that share its last word
+    const parts = path.split('.'), last = parts[parts.length - 1].toLowerCase(), all = Object.keys(PATHS)
+    const near = [parts.slice(0, 2).join('.') + '.', parts[0] + '.'].map(h => all.filter(p => p.startsWith(h))).find(l => l.length) || all.filter(p => p.toLowerCase().includes(last))
+    return {error: 'Not something a proposal can change.', closest: near.slice(0, 20)}
   }
   const p = PATHS[path], cfg = live(), v = cfg ? getPath(cfg, path) : undefined
   const out = {path, label: p.label, group: p.group, accepts: p.hint || 'see the label'}
