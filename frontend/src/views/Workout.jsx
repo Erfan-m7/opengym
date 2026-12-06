@@ -9,6 +9,7 @@ import {
 import { useUI } from '../store/useUI.js'
 import { beep, vibrate } from '../lib/sound.js'
 import { openExercise } from '../lib/exercise-sheet.jsx'
+import { ROUTES } from '../lib/nav.js'
 import Header from '../components/Header.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button } from '../components/ui.jsx'
@@ -30,7 +31,7 @@ function StartScreen() {
   const day = nice(m.k, { weekday: 'long' })
   const sub = m.logged ? `${day} · ${m.todayName} is logged` : m.rest ? `${day} · ${m.restLine}` : `${day} · ${m.name}`
   return <div className="wo">
-    <Header title="Workout" subtitle={sub} back="/gym" backLabel="Gym" />
+    <Header title="Workout" subtitle={sub} back={ROUTES.gym} backLabel="Gym" />
 
     {m.logged && (
       <div className="card">
@@ -117,7 +118,7 @@ function ActiveWorkout({ A }) {
   const go = i => { setCur(i); window.scrollTo(0, 0) }
 
   return <div className="wo">
-    <Header title={A.name} subtitle={<><Elapsed start={A.start} /> · {p.done} of {plural(p.sets, 'set')}</>} back="/gym" backLabel="Gym" gear={false}>
+    <Header title={A.name} subtitle={<><Elapsed start={A.start} /> · {p.done} of {plural(p.sets, 'set')}</>} back={ROUTES.gym} backLabel="Gym" gear={false}>
       <Button size="sm" variant="tinted" icon="flag" onClick={askFinish}>Finish</Button>
     </Header>
     <div className="wprog" role="progressbar" aria-label="Sets done" aria-valuemin={0} aria-valuemax={p.sets} aria-valuenow={p.done}>

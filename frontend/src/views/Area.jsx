@@ -15,6 +15,7 @@ import { usePeak, ui, toast, AREA, fill, vAreaModel } from '../peak/core.js'
 import { actAreaOn, actAreaOff } from '../peak/lib.js'
 import { actWaist } from '../peak/log.js'
 import { actGedit, actSetGoal, actPedit, actPlan, actWaistOpen } from '../peak/system.js'
+import { ROUTES } from '../lib/nav.js'
 import '../styles/system.css'
 
 /* ---------- goal and status ---------- */
@@ -117,7 +118,7 @@ function Plan({ a, m }) {
 function Tonight({ x, m }) {
   return (
     <>
-      <Sec title="Tonight" note={<Link className="sy-link" to="/system/character">Change times</Link>}>
+      <Sec title="Tonight" note={<Link className="sy-link" to={ROUTES.character}>Change times</Link>}>
         <Facts trio items={x.facts} n={m.n} />
         {x.note && <p className="pk-tiny sy-under">{x.note}</p>}
       </Sec>
@@ -134,7 +135,7 @@ function Train({ m }) {
       <StrengthChart e={m.e} />
       <Sec title="Program and lift log">
         <div className="sect-b">
-          <Link className="lrow tap" to="/gym">
+          <Link className="lrow tap" to={ROUTES.gym}>
             <span className="lrow-i"><Icon name="gym" /></span>
             <span className="lrow-m">
               <span className="lrow-t">Open Gym</span>
@@ -237,7 +238,7 @@ function Extra({ a, m }) {
 function AreaPage({ a }) {
   const m = vAreaModel(a)
   return <>
-    <Header title={a.t} subtitle={a.sub} back="/system/areas" backLabel="All areas" />
+    <Header title={a.t} subtitle={a.sub} back={ROUTES.areas} backLabel="All areas" />
 
     <div className="cols sy-cols">
       <div>
@@ -258,7 +259,7 @@ function AreaPage({ a }) {
           <ul className="sy-pts">
             {a.learn().map((p, i) => <li key={i}><Rich html={p} /></li>)}
           </ul>
-          <Link className="sy-link" to="/know/claims">Check a claim</Link>
+          <Link className="sy-link" to={ROUTES.verdicts}>Check a claim</Link>
         </details>
         {m.on && (
           <button type="button" className="sy-link" onClick={() => actAreaOff(a.id)}>
@@ -274,6 +275,6 @@ export default function Area() {
   const { id } = useParams()
   usePeak()
   useArrive()
-  if (!Object.hasOwn(AREA, id)) return <Navigate to="/system/areas" replace />
+  if (!Object.hasOwn(AREA, id)) return <Navigate to={ROUTES.areas} replace />
   return <AreaPage a={AREA[id]} />
 }
