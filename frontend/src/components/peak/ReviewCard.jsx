@@ -9,6 +9,7 @@ import { runAct } from './Shared.jsx'
 import { usePeak, nums, reviewCardModel } from '../../peak/core.js'
 import { actReviewed, actRvopen } from '../../peak/week.js'
 import { actAreaOn } from '../../peak/lib.js'
+import { reviewModel, actEngineReview } from '../../peak/engine/review.js'
 import '../../styles/today.css'
 
 export default function ReviewCard({ n }) {
@@ -22,6 +23,7 @@ export default function ReviewCard({ n }) {
     opened.current = false
   })
   if (!m.show) return null
+  const eng = m.open ? reviewModel() : {live: false}
 
   if (!m.open) {
     return (
@@ -58,7 +60,21 @@ export default function ReviewCard({ n }) {
           </div>
         </div>
       )}
+      {eng.live && (
+        // with a plan running: last week against what the engine rehearsed, and its own review
+        <div className="td-rvnext td-rveng">
+          <span className="pk-ibadge"><Icon name="chartLine" /></span>
+          <div className="pk-ib">
+            <span className="pk-tiny">Against the rehearsal</span>
+            <b>{eng.summary}</b>
+            {eng.drift.filter(d => d.off).map(d => <span className="pk-tiny" key={d.id}>{d.txt}</span>)}
+            {eng.trade.text && <span className="pk-tiny">{eng.trade.text}</span>}
+            <span className="pk-tiny">{eng.proposals.length ? `${eng.proposals.length === 1 ? 'One proposal is' : eng.proposals.length + ' proposals are'} waiting in your Mentor.` : eng.learned.lines[0]}</span>
+          </div>
+        </div>
+      )}
       <div className="td-rvacts">
+        {eng.live && <Button variant="tinted" size="sm" onClick={() => actEngineReview()}>Run the engine’s review</Button>}
         {m.planId && (
           <Button variant="tinted" size="sm" onClick={() => { actReviewed(true); runAct({act: 'plan', id: m.planId}) }}>{m.planLabel}</Button>
         )}

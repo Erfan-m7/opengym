@@ -14,7 +14,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, plural, mTxt, hTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
-  bool, text, num, dow, list, oneOf, shift, slotAt, workOn, dowOf, past, logOf, reviewDay,
+  bool, text, num, dow, list, shift, slotAt, workOn, dowOf, past, logOf, reviewDay,
 } from './kit.js'
 
 export const AI_BOUNDS = {
@@ -33,10 +33,10 @@ function taskCheck(x) {
   if (!isObj(x)) return no('A task is what it is, whether it worked, and the minutes a week you estimate it saves.')
   const t = text(x.t, B.task)
   if (!t.ok) return t
-  const worked = x.worked === undefined ? yes('') : typeof x.worked === 'string' && WORKED_IDS.includes(x.worked) ? yes(x.worked) : oneOf(x.worked, WORKED_IDS, 'result')
-  if (!worked.ok) return worked
+  const worked = x.worked === undefined ? '' : x.worked
+  if (typeof worked !== 'string' || !WORKED_IDS.includes(worked)) return no('Whether it worked is "" (not tried), yes, partly or no.')
   const saves = num(x.saves === undefined ? 0 : x.saves, B.saves, 'minutes a week')
-  return saves.ok ? yes({t: t.value, worked: worked.value, saves: saves.value}) : saves
+  return saves.ok ? yes({t: t.value, worked, saves: saves.value}) : saves
 }
 function read(def) {
   const m = part(def, 'ai')

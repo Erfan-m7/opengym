@@ -8,8 +8,9 @@ import { Button, NumberField, Row, Section, Segmented } from '../components/ui.j
 import { usePeak, toast } from '../peak/store.js'
 import {
   engineHomeModel, definitionModel, changesModel, person,
-  setPerson, draftFromApp, goLive, accept, decline, revert,
+  setPerson, draftFromApp, rehearse, accept, decline, revert,
 } from '../peak/engine/index.js'
+import { go } from '../lib/nav.js'
 import { SEXES } from '../peak/engine/person.js'
 import '../styles/mentor.css'
 
@@ -18,6 +19,23 @@ const run = (fn, done) => () => {
   const r = fn()
   if (r && r.error) toast(r.missing && r.missing.length ? `${r.error} Missing: ${r.missing.map(m => m.t || m).join(', ').toLowerCase()}.` : r.error)
   else if (done) toast(done)
+}
+
+// build the draft, rehearse it, and open the Rehearsal page: Start is pressed there, after reading it
+function build() {
+  const d = draftFromApp()
+  if (d.error) return toast(d.missing && d.missing.length ? `${d.error} Missing: ${d.missing.map(m => m.t || m).join(', ').toLowerCase()}.` : d.error)
+  const r = rehearse()
+  if (r.error) return toast(r.error)
+  go('simulate')
+}
+// a draft that was never rehearsed is rehearsed first; then the Rehearsal page, where Start is
+function toRehearsal(simulated) {
+  if (!simulated) {
+    const r = rehearse()
+    if (r.error) return toast(r.error)
+  }
+  go('simulate')
 }
 
 // the age is saved when focus leaves the field: "2" on the way to "22" is not an age
@@ -54,8 +72,8 @@ export default function Mentor() {
           <Segmented className="seg-inline" options={SEXES.map(s => ({ value: s.id, label: s.t }))} value={body.sex || ''} onChange={v => setPerson({ body: { sex: v } })} />
         </Row>
         <div className="lrow" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <Button variant="tinted" size="sm" onClick={run(draftFromApp, 'Plan built. Read it below, then start it')}>Build my plan from what the app knows</Button>
-          <Button variant="primary" size="sm" disabled={!m.canGoLive} onClick={run(goLive, 'Plan started')}>Start this plan</Button>
+          <Button variant="tinted" size="sm" onClick={build}>Build my plan from what the app knows</Button>
+          <Button variant="primary" size="sm" disabled={!m.draft} onClick={() => toRehearsal(m.draft && m.draft.simulated)}>Start this plan</Button>
         </div>
       </Section>
 
