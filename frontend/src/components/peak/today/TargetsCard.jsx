@@ -9,8 +9,8 @@ export default function TargetsCard({ n, k }) {
   const m = targetsCardModel(n, k)
   if (!m) return null
   return (
-    <section className="td-tg" aria-labelledby="td-tg-h">
-      <h2 className="td-sr" id="td-tg-h">{m.title}</h2>
+    <section className="sect td-tg" aria-labelledby="td-tg-h">
+      <h2 className="sect-t" id="td-tg-h">{m.title}</h2>
       <Facts trio items={m.facts} />
       {(m.note || m.answer) && (
         <p className="pk-tiny td-tgn">
