@@ -75,7 +75,7 @@ describe('PLAN_PATHS', () => {
     expect(f('day.read')).toBe('10:10 pm, 20 min')
     expect(f('identity.areas')).toBe('Food, Training, Sleep')
     expect(f('identity.season')).toBe('Lean out · Hold the calorie target six days in seven. · Same wake time, seven days a week. · Every planned session, every week.')
-    expect(f('layout.nav')).toBe('Overview, Gym, Areas, Playbook, Simulate, Him, Know')
+    expect(f('layout.nav')).toBe('Overview, Gym, Areas, Playbook, Rehearsal, Him, Know')
     expect(f('layout.hidden')).toBe('None')
     expect(PLAN_PATHS['train.cardio'].fmt(null)).toBe('None')
     expect(PLAN_PATHS['day.read'].fmt(null)).toBe('None')

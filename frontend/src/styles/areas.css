@@ -38,7 +38,7 @@ a.ar-row:active{background:var(--surface-2)}
 .ar-swctl{display:flex;align-items:center}
 
 /* ----------------------------------------------------- the shared sections -- */
-.ar-generic{margin-top:6px}
+.ar-generic{margin-top:22px}
 .ar-step .ar-at{flex:none;width:68px;font-size:13px;color:var(--label-2)}
 .ar-step.d .lrow-t,.ar-step.s .lrow-t{color:var(--label-2)}
 .ar-ci .pk-ci{grid-template-columns:minmax(0,130px) minmax(0,1fr)}

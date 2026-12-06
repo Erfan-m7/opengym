@@ -42,7 +42,7 @@ export const SYSTEM_PAGES = {
   gym: {t: 'Gym', v: 'gym', on: ['gym']},
   areas: {t: 'Areas', v: 'areas', on: ['areas']},
   playbook: {t: 'Playbook', v: 'playbook', on: ['playbook']},
-  simulate: {t: 'Simulate', v: 'simulate', on: ['simulate']},
+  simulate: {t: 'Rehearsal', v: 'simulate', on: ['simulate']},
   character: {t: 'Him', v: 'character', on: ['character']},
   know: {t: 'Know', v: 'protocol', on: ['protocol', 'verdicts']},
 }

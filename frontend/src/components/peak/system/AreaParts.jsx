@@ -336,14 +336,14 @@ export function AreaGeneric({ m }) {
         <Steps m={m} />
         <Signals m={m} />
         <Phone m={m} />
-        <Wardrobe m={m} />
-        <Plays m={m} />
-      </div>
-      <div>
         <Knows m={m} />
         <Decided m={m} />
         <Time m={m} />
+      </div>
+      <div>
+        <Wardrobe m={m} />
         <Sim m={m} />
+        <Plays m={m} />
         <Limits m={m} />
       </div>
     </div>

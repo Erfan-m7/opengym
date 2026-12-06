@@ -223,7 +223,7 @@ function liveSim(cfg, now) {
 
 /** Everything the Rehearsal page shows for the draft ('draft'), or the same view of the live
     definition simulated now ('live'). null when there is no such definition.
-    → {which, simulated, stale,
+    → {which, simulated, stale, weeks,
        week: [{dow, name, date, free, freeTxt, blocks: [{id, t, area, kind, startTxt, minutes, left, width}], loose: [{id, t, minutes}]}],
        budget: {total, free, freeTxt, over, rows: [{area, t, hours, txt, pct}]},
        projections: [{id, label, now, lo, hi, txt, sub, area}], kept: {v, txt}, chart: weight chart model | null,
@@ -265,7 +265,7 @@ export function rehearsalModel(which = 'draft', {now = new Date()} = {}) {
   })
   const tr = sim.trade
   return {
-    which, simulated: true, stale: !!(d && d.stale), week,
+    which, simulated: true, stale: !!(d && d.stale), weeks: sim.weeks, week,
     budget: {total: 168, free: B.free, freeTxt: hTxt(B.free), over: B.over, rows},
     projections: (sim.outcomes || []).map(o => projection(o, sim)),
     kept: kept === null ? null : {v: kept, txt: `About ${Math.round(kept * 100)}% of the plan kept`},

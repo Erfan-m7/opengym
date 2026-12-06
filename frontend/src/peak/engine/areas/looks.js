@@ -67,16 +67,19 @@ registerArea({
     haircut: {
       label: 'Haircut every', hint: 'weeks between haircuts, 2 to 12; 0 = not tracked',
       fmt: v => (v ? `${v} weeks` : 'Not tracked'), check: haircutCheck,
+      why: 'Not tracked to start. Set how many weeks you leave between haircuts.',
     },
     shave: {
       label: 'Shave or trim', hint: SHAVE_OPTS.map(o => o.id).join(' | '),
       fmt: v => (SHAVE_OPTS.find(o => o.id === v) || SHAVE_OPTS[0]).t,
       check: v => (SHAVE_OPTS.some(o => o.id === v) ? yes(v) : no('Not a known rhythm.')),
       options: () => SHAVE_OPTS.map(o => ({id: o.id, t: o.t})),
+      why: 'Not tracked to start. Pick the rhythm you want to keep.',
     },
     wardrobe: {
       label: 'Wardrobe list', hint: `[{t: 'what it is', state: 'have' | 'replace' | 'add', done?: true}], up to ${LOOKS_BOUNDS.wardrobe}; no brands or shops`,
       fmt: wardrobeFmt, check: wardrobeCheck,
+      why: 'Empty to start. List what fits, what to replace and what to add: twenty items at most.',
     },
   },
   // the morning routine, twenty minutes after waking; only while the area is worked on

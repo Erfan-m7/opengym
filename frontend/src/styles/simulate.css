@@ -153,6 +153,79 @@
 .sm-plan .btn{align-self:flex-start;margin-top:6px}
 .sm-hist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:14px;border-top:var(--hair) solid var(--sep)}
 
+/* -------------------------------------------------------------- rehearsal -- */
+.sm-reh{margin-bottom:8px}
+.sm-part{font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:10px 4px 14px}
+.card.sm-ready{display:flex;flex-direction:column;gap:14px}
+.sm-ready-h{display:flex;align-items:center;gap:16px}
+.sm-ready-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sm-ready-n{font-size:22px;font-weight:700;letter-spacing:-.02em}
+.sm-parts{list-style:none;display:flex;flex-direction:column}
+.sm-parts li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:var(--hair) solid var(--sep);font-size:15px;line-height:1.33}
+.sm-parts b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--label-2)}
+.sm-ready-a{display:flex;flex-direction:column;gap:10px}
+.sm-blocked{padding:10px 12px;border-radius:var(--r-sm);background:var(--pk-bad-soft)}
+.sm-ready .btn{min-height:44px}
+
+/* the first week: a 24-hour bar a day, from wake-up */
+.card.sm-wk{display:flex;flex-direction:column;gap:12px;margin-bottom:0}
+.sm-wk-rows{display:flex;flex-direction:column;gap:7px}
+.sm-wk-row{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;align-items:center;gap:8px}
+.sm-wk-d{font-size:13px;font-weight:600;color:var(--label-2)}
+.sm-wk-f{font-size:12px;color:var(--label-2);text-align:right;font-variant-numeric:tabular-nums}
+.sm-wk-bar{position:relative;display:block;height:20px;border-radius:5px;background:var(--surface-2);overflow:hidden}
+.sm-wk-bar i{position:absolute;top:0;bottom:0;box-shadow:inset -1px 0 0 var(--surface)}
+.sm-wk-bar i.sm-k-meal,.sm-wk-bar i.sm-k-focus,.sm-wk-bar i.sm-k-read,.sm-wk-bar i.sm-k-other{top:3px;bottom:3px;border-radius:2px;box-shadow:none}
+.sm-k-sleep{background:var(--indigo)}
+.sm-k-work{background:var(--label-3)}
+.sm-k-train{background:var(--green)}
+.sm-k-meal{background:var(--orange)}
+.sm-k-focus{background:var(--blue)}
+.sm-k-read{background:var(--purple)}
+.sm-k-other{background:var(--teal)}
+.sm-legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--label-2)}
+.sm-legend span{display:inline-flex;align-items:center;gap:5px}
+.sm-legend i{width:10px;height:10px;border-radius:3px}
+.sm-legend-f{margin-left:auto}
+.sm-day{padding:10px 0;border-top:var(--hair) solid var(--sep)}
+.sm-day b{font-size:14px;font-weight:600}
+.sm-day ul{list-style:none;margin-top:4px}
+.sm-day li{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:8px;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+.sm-day li span:last-child{color:var(--label-2)}
+
+/* hours a week */
+.card.sm-bud{display:flex;flex-direction:column;gap:9px;margin-bottom:0}
+.sm-bud-r{display:grid;grid-template-columns:minmax(72px,30%) minmax(0,1fr) 52px;align-items:center;gap:10px;font-size:15px}
+.sm-bud-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-bud-b{display:block;height:8px;border-radius:4px;background:var(--surface-2)}
+.sm-bud-b i{display:block;height:100%;border-radius:4px;background:var(--acc)}
+.sm-bud-r.free .sm-bud-b i{background:var(--label-3)}
+.sm-bud-r.free .sm-bud-t{color:var(--label-2)}
+.sm-bud-v{text-align:right;font-variant-numeric:tabular-nums;color:var(--label-2)}
+
+/* projections */
+.sm-tiles-r .sm-tile:first-child{grid-column:auto}
+.sm-en{color:var(--label-2);margin-top:10px;max-width:62ch}
+.card.sm-ret,.card.sm-trade{display:flex;flex-direction:column;gap:14px;margin:12px 0 0}
+.card.sm-trade{gap:6px}
+.sm-ret ul,.sm-flags ul,.sm-tuned ul,.sm-drift ul{list-style:none}
+.sm-ret li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:var(--hair) solid var(--sep);font-size:15px;line-height:1.33}
+.sm-ret li>span:first-child{min-width:0}
+.sm-ret li>.pk-tiny{flex:0 1 46%;text-align:right}
+.sm-wait{display:block;margin-top:2px}
+
+/* found, changed, drift */
+.card.sm-flags{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:10px}
+.sm-flags ul,.sm-tuned ul,.sm-drift ul{align-self:stretch}
+.sm-flags li,.sm-tuned li{padding:10px 0;border-top:var(--hair) solid var(--sep)}
+.sm-flags li:first-child,.sm-tuned li:first-child{border-top:0}
+.sm-flags p,.sm-tuned p{max-width:66ch}
+.sm-tuned b{font-size:15px;font-weight:600;line-height:1.33}
+.card.sm-drift{display:flex;flex-direction:column;gap:12px;margin-bottom:0}
+.sm-drift li{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:9px 0;border-top:var(--hair) solid var(--sep)}
+.sm-drift li:first-child{border-top:0;padding-top:0}
+.sm-learn{display:flex;flex-direction:column;gap:5px;padding-top:12px;border-top:var(--hair) solid var(--sep)}
+
 /* ---------------------------------------------------------------- desktop -- */
 /* two columns: the quick model on the left, the twin on the right */
 @media (min-width:1000px){

@@ -8,7 +8,7 @@ import KnowNav from '../components/peak/agents/KnowNav.jsx'
 import { Acc, Pts } from '../components/peak/agents/Acc.jsx'
 import { usePeak } from '../peak/store.js'
 import { vProtocolModel, actAreaOn } from '../peak/lib.js'
-import { areaPath } from '../lib/nav.js'
+import { areaPath, ROUTES } from '../lib/nav.js'
 import '../styles/agents.css'
 
 // The protocol: the ranked habits, what sits outside the ranking, what to stop buying, more areas.
@@ -32,6 +32,10 @@ export default function Protocol() {
       <Header title="The protocol" subtitle="Highest return first." />
       <SysNav cur="protocol" />
       <KnowNav cur="protocol" />
+      <p className="ag-fine">
+        The guide’s habits, with their evidence. <Link to={ROUTES.playbook}>The playbook</Link> prices the same habits and
+        every other area’s, and says what to start first.
+      </p>
       <div className="cols ag-know">
         <section className="sect" aria-label="Habits, highest return first">
           <div className="sect-b">
