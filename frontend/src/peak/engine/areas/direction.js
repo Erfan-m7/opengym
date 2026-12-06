@@ -99,7 +99,8 @@ const clean = (t, max) => String(t || '').replace(/[<>]/g, ' ').replace(/\s+/g, 
 // the goals a person gave at the intake, as the definition holds them
 function goalsFrom(person) {
   const K = told(person, 'direction')
-  return [1, 2, 3].map(i => ({t: clean(K['goal' + i], B.goal), by: readDate(K['goal' + i + 'By']), stretch: K['goal' + i + 'Stretch'] === true})).filter(g => g.t)
+  const far = Array.isArray(K.stretch) ? K.stretch : []
+  return [1, 2, 3].map(i => ({t: clean(K['goal' + i], B.goal), by: readDate(K['goal' + i + 'By']), stretch: far.includes(String(i))})).filter(g => g.t)
 }
 // which look falls on a date: 'month' on the first look day of a month, 'week' on the others
 const lookOn = (mine, day) => (dowOf(day) !== mine.lookDay ? '' : nthOf(day) === 1 ? 'month' : mine.weekly ? 'week' : '')
@@ -236,16 +237,17 @@ const goalDef = n => ({t: `Goal ${n}`, kind: 'text', maxLen: B.goal, def: '', hi
 const byDef = n => ({t: `Goal ${n}: by when`, kind: 'text', maxLen: 10, def: '', hint: 'A date: YYYY-MM-DD or YYYY-MM. Leave empty if there is none.'})
 /** What is said beside the stretch switch of a goal, wherever one is shown (high-performer.md section 7.4). */
 export const STRETCH_HINT = 'A stretch goal may be far beyond what the plan reaches. The engine shows the gap as arithmetic. It does not refuse the goal or lower it.'
-const stretchDef = n => ({t: `Goal ${n}: a stretch`, kind: 'bool', def: false, hint: STRETCH_HINT})
 
 registerArea({
   id: 'direction',
   modelDefs: {
     mission: {t: 'Your mission', kind: 'text', maxLen: B.mission, def: '', hint: 'What you want, in your own words. The engine does not supply one.'},
     values: {t: 'What matters to you', kind: 'list', max: 5, maxLen: 80, def: [], hint: 'In your own words, one a line.'},
-    goal1: goalDef(1), goal1By: byDef(1), goal1Stretch: stretchDef(1),
-    goal2: goalDef(2), goal2By: byDef(2), goal2Stretch: stretchDef(2),
-    goal3: goalDef(3), goal3By: byDef(3), goal3Stretch: stretchDef(3),
+    goal1: goalDef(1), goal1By: byDef(1),
+    goal2: goalDef(2), goal2By: byDef(2),
+    goal3: goalDef(3), goal3By: byDef(3),
+    // which of the three are stretch goals, by number: the intake's switch beside each goal writes it
+    stretch: {t: 'Stretch goals', kind: 'list', max: 3, maxLen: 1, def: [], hint: 'The numbers of the goals above that are a stretch (1, 2 or 3), one a line. A stretch goal may be far beyond what the plan reaches; the engine shows the gap and never lowers it.'},
   },
   defaults: person => ({on: false, mission: clean(told(person, 'direction').mission, B.mission), goals: goalsFrom(person), kpis: [], paths: [], lookDay: 0, lookMinutes: 60, weekly: true}),
   paths: {
