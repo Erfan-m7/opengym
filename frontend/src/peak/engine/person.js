@@ -450,7 +450,7 @@ function normModel(raw) {
   for (const [id, p] of Object.entries(obj(r.adherence)).slice(0, 60)) {
     if (STEP_ID.test(id) && typeof p === 'number' && p >= 0 && p <= 1) adherence[id] = p
   }
-  return {
+  const out = {
     n: Math.round(numIn(r.n, 0, 4000, d.n)),
     at: typeof r.at === 'string' ? r.at.slice(0, 40) : d.at,
     adherence,
@@ -458,6 +458,21 @@ function normModel(raw) {
     trainRate: r.trainRate === null || r.trainRate === undefined ? null : numIn(r.trainRate, 0, 2, null),
     needAdj: numIn(r.needAdj, -1000, 1000, d.needAdj),
   }
+  // what calibration learned about the day after a short night (engine/calibrate.js); absent until it has
+  const short = normShort(r.short)
+  if (short) out.short = short
+  return out
+}
+// {energy?, mood?}: each {short, usual, n, of, clear}: the outcome after a short night and after a
+// longer one (1 to 5), the nights behind each, and whether the gap is clear in the person's data
+function normShort(raw) {
+  const out = {}
+  for (const k of ['energy', 'mood']) {
+    const x = obj(raw)[k]
+    if (!isObj(x) || [x.short, x.usual].some(v => typeof v !== 'number' || !(v >= 0 && v <= 5))) continue
+    out[k] = {short: x.short, usual: x.usual, n: Math.round(numIn(x.n, 0, 4000, 0)), of: Math.round(numIn(x.of, 0, 4000, 0)), clear: x.clear === true}
+  }
+  return Object.keys(out).length ? out : null
 }
 
 function normDraft(raw) {

@@ -1,5 +1,6 @@
 // Training: sessions on their days, and cardio where the definition has it. Wraps the Training entry of LIFE.
 import { registerArea } from './base.js'
+import { corePlays } from './plays8.js'
 import { coreFaces } from './core8.js'
 
 const fin = v => typeof v === 'number' && Number.isFinite(v)
@@ -28,5 +29,6 @@ registerArea({
     }
     return out
   },
+  plays: corePlays('train'),
   limits: 'Pain and injury are for a doctor or physio. No training through injury or illness to hit a number.',
 })

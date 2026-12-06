@@ -92,6 +92,17 @@ function recordRun(E, kind, {weeks = 0, readiness = null, flags = 0} = {}) {
   E.runs.push({id: newId('r', E.runs), at: Date.now(), kind, weeks, readiness, flags})
   if (E.runs.length > ENGINE_BOUNDS.runs) E.runs = E.runs.slice(-ENGINE_BOUNDS.runs)
 }
+/** Record a run in the engine's short history (the last ten): the weekly review calls this.
+    kind: 'rehearsal' | 'change' | 'review'. → {ok: true} */
+export function noteRun(kind, o) {
+  recordRun(eng(), kind, o)
+  save()
+  return {ok: true}
+}
+// what runs after propose() files a change: fn(id). The simulation stage registers its
+// simulateChange here (engine/index.js), so every open proposal gets a before and after.
+let proposed = null
+export function afterPropose(fn) { proposed = typeof fn === 'function' ? fn : null }
 const blockFlags = sim => (isObj(sim) && Array.isArray(sim.flags) ? sim.flags.filter(f => f && f.level === 'block') : [])
 // the reason shown beside a value once a change has set it
 const whyOf = c => cleanText(c.why, 300) || (c.source === 'you' ? 'You set this.' : cleanText(c.title, 300))
@@ -293,6 +304,7 @@ export function propose({source, title, why, ops} = {}) {
   E.changes.push(c)
   trim(E)
   save()
+  if (proposed) try { proposed(c.id) } catch { /* a failed simulation never blocks a proposal */ }
   return c.id
 }
 

@@ -1,5 +1,6 @@
 // Sleep: the largest block of the week, paid first. Wraps the Sleep entry of LIFE.
 import { registerArea } from './base.js'
+import { corePlays } from './plays8.js'
 import { coreFaces } from './core8.js'
 import { nightOf } from '../clock.js'
 
@@ -18,5 +19,6 @@ registerArea({
     const n = nightOf(def, ctx && ctx.day)
     return n ? [{id: 'sleep', kind: 'sleep', t: n.trade ? 'Sleep (trade running)' : 'Sleep', at: n.bed, minutes: n.minutes}] : []
   },
+  plays: corePlays('sleep'),
   limits: 'A floor the engine will not plan below. No driving tired. Trouble sleeping that goes on for weeks is one for a doctor.',
 })
