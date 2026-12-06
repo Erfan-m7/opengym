@@ -7,14 +7,14 @@ export const setNav = fn => { _nav = fn }
 export const nav = to => _nav(to)
 
 // View id → route: the one table of paths. Three tabs: Today, Mentor (plan, week, profile) and
-// System (overview, gym, areas, simulate, him, know). Any id not listed here is an area id
+// System (overview, gym, areas, playbook, simulate, him, know). Any id not listed here is an area id
 // (`/area/<id>`); use areaPath(id) for a link to one.
 export const ROUTES = {
   today: '/today',
   mentor: '/mentor', profile: '/mentor/profile', week: '/mentor/week',
   system: '/system', you: '/system',
   gym: '/system/gym', workout: '/system/gym/workout',
-  areas: '/system/areas', simulate: '/system/simulate', character: '/system/character',
+  areas: '/system/areas', playbook: '/system/playbook', simulate: '/system/simulate', character: '/system/character',
   protocol: '/system/know', know: '/system/know/claims', verdicts: '/system/know/claims',
   settings: '/settings',
 }
@@ -38,7 +38,7 @@ const ROUTE_ID = {
   [ROUTES.today]: 'today',
   [ROUTES.mentor]: 'mentor', [ROUTES.profile]: 'mentor', [ROUTES.week]: 'week',
   [ROUTES.system]: 'system', [ROUTES.gym]: 'gym', [ROUTES.workout]: 'gym',
-  [ROUTES.areas]: 'areas', [ROUTES.simulate]: 'simulate', [ROUTES.character]: 'character',
+  [ROUTES.areas]: 'areas', [ROUTES.playbook]: 'playbook', [ROUTES.simulate]: 'simulate', [ROUTES.character]: 'character',
   [ROUTES.protocol]: 'protocol', [ROUTES.verdicts]: 'verdicts',
   [ROUTES.settings]: 'settings',
 }

@@ -58,6 +58,8 @@ function weight(e) {
   if ([w0, w1, w2].some(w => w.n < WEEKLY_NEEDS.weighIns)) return null
   return {w0: w0.avg, w2: w2.avg, perWeek: (w0.avg - w2.avg) / 2, bw: w0.avg}
 }
+/** The weight trend the review judges by: three weekly averages with 4 weigh-ins each, or null. (Calibration uses the same.) */
+export const weightTrend3 = e => weight(e)
 const trendTxt = W => `Your weekly average went from ${W.w2.toFixed(1)} to ${W.w0.toFixed(1)} kg over two weeks`
 
 function fastLoss(plan, profile, W) {

@@ -14,12 +14,14 @@ const val = (n, d) => { const i = a.indexOf('--' + n); return i >= 0 ? a[i + 1] 
 const out = val('out')
 if (out) mkdirSync(out, { recursive: true })
 
-const AREAS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks']
+// the eight core areas, then the ten newer ones (one page serves all eighteen)
+const AREAS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks',
+  'health', 'learning', 'comms', 'ai', 'career', 'money', 'home', 'community', 'direction', 'leisure']
 const ROUTES = [
   '/today',
   '/mentor', '/mentor/profile', '/mentor/week',
   '/system', '/system/gym', '/system/gym/workout',
-  '/system/simulate', '/system/character', '/system/areas',
+  '/system/simulate', '/system/character', '/system/areas', '/system/playbook',
   ...AREAS.map(id => '/area/' + id),
   '/system/know', '/system/know/claims', '/settings',
 ]

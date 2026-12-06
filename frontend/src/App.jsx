@@ -26,6 +26,7 @@ import Simulate from './views/Simulate.jsx'
 import Character from './views/Character.jsx'
 import Areas from './views/Areas.jsx'
 import Area from './views/Area.jsx'
+import Playbook from './views/Playbook.jsx'
 import Protocol from './views/Protocol.jsx'
 import Claims from './views/Claims.jsx'
 import Settings from './views/Settings.jsx'
@@ -104,6 +105,7 @@ function Shell() {
                 <Route path={ROUTES.gym} element={<Gym />} />
                 <Route path={ROUTES.workout} element={<Workout />} />
                 <Route path={ROUTES.areas} element={<Areas />} />
+                <Route path={ROUTES.playbook} element={<Playbook />} />
                 <Route path={ROUTES.simulate} element={<Simulate />} />
                 <Route path={ROUTES.character} element={<Character />} />
                 <Route path="/area/:id" element={<Area />} />

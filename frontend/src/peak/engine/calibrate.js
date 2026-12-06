@@ -23,12 +23,11 @@
 //                    energy and for mood, where peak/links.js finds the link in the person's own
 //                    days (5 days on each side, the same test the Links card uses). 7 hours is that
 //                    module's line for a short night. A pattern in the logs, never a cause.
-import { state, save, startedPlays } from '../store.js'
-import { key, addDays, fromKey, days, dMin, TIME } from '../util.js'
+import { state, save, startedPlays, trainDays } from '../store.js'
+import { key, fromKey, days, dMin, TIME } from '../util.js'
 import { stepRate, med } from '../adapt.js'
 import { linkStats } from '../links.js'
 import { simBase } from '../sim.js'
-import { trainDays } from '../store.js'
 import { normProfile, profileComplete, isTime } from './person.js'
 import { PLAN_BOUNDS } from './bounds.js'
 import { normConfig } from './config.js'
@@ -93,7 +92,7 @@ export function calibration({now = new Date()} = {}) {
   if (cfg) for (const x of plannedSteps(cfg, obj(state.engine).person, weekSchedule(cfg, obj(state.engine).person, {from: e}))) ids.add(x.id)
   for (const id of [...ids].slice(0, 60)) {
     if (id === 'bed' || id === 'wake' || id === 'train') continue
-    const r = stepRate(key(addDays(fromKey(e), 1)), id, C.window)
+    const r = stepRate(e, id, C.window)
     if (r.n >= C.answers) adherence[id] = r2(r.d / r.n)
   }
   const late = bed ? nights.filter(s => TIME.test(s.b || '') && isTime(s.b)).map(s => dMin(s.b, bed)) : []
@@ -177,9 +176,9 @@ export function calibrationModel({now = new Date()} = {}) {
   if (fin(m.bedDrift) && Math.abs(m.bedDrift) >= 10) lines.push(m.bedDrift > 0 ? `You are usually in bed about ${Math.round(m.bedDrift)} minutes after the planned time.` : `You are usually in bed about ${Math.round(-m.bedDrift)} minutes before the planned time.`)
   if (fin(m.trainRate)) lines.push(`You do about ${Math.round(Math.min(1, m.trainRate) * 10)} of every 10 planned sessions.`)
   if (fin(m.needAdj) && m.needAdj) {
-    lines.push(m.needAdj < 0
-      ? `Your weight is moving ${'slower'} than the formula predicts for what you plan to eat, so the engine now assumes you need about ${-m.needAdj} kcal less than it says. That holds if you are eating near the target.`
-      : `Your weight is moving faster than the formula predicts for what you plan to eat, so the engine now assumes you need about ${m.needAdj} kcal more than it says. That holds if you are eating near the target.`)
+    // a lower need shows as a slower loss when leaning out and as a faster gain when building
+    const cfg = defOf(now).cfg, cut = !cfg || cfg.food.mode !== 'gain', less = m.needAdj < 0
+    lines.push(`Your weight is moving ${less === cut ? 'slower' : 'faster'} than the formula predicts for what you plan to eat, so the engine now assumes you need about ${Math.abs(m.needAdj)} kcal ${less ? 'less' : 'more'} than it says. That holds if you are eating near the target.`)
   }
   for (const k of ['energy', 'mood']) {
     const x = obj(m.short)[k]

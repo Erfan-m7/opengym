@@ -11,12 +11,15 @@ import { SleepForm, WeightForm } from '../components/peak/LogForms.jsx'
 import { PplSection } from '../components/peak/People.jsx'
 import { SkinSection } from '../components/peak/Skin.jsx'
 import { Sec } from '../components/peak/system/Parts.jsx'
-import { usePeak, ui, toast, AREA, fill, vAreaModel } from '../peak/core.js'
+import { AreaGeneric, AreaSwitch } from '../components/peak/system/AreaParts.jsx'
+import { usePeak, ui, toast, AREA, fill } from '../peak/core.js'
 import { actAreaOn, actAreaOff } from '../peak/lib.js'
 import { actWaist } from '../peak/log.js'
 import { actGedit, actSetGoal, actPedit, actPlan, actWaistOpen } from '../peak/system.js'
+import { areaPageModel } from '../peak/engine/areas/page.js'
 import { ROUTES } from '../lib/nav.js'
 import '../styles/system.css'
+import '../styles/areas.css'
 
 /* ---------- goal and status ---------- */
 
@@ -235,11 +238,14 @@ function Extra({ a, m }) {
 
 /* ---------- the page ---------- */
 
-function AreaPage({ a }) {
-  const m = vAreaModel(a)
-  return <>
-    <Header title={a.t} subtitle={a.sub} back={ROUTES.areas} backLabel="All areas" />
-
+// One page for all eighteen areas (the model is engine/areas/page.js areaPageModel). A core area
+// keeps what it has always shown: its goal, the coach, the if-then plan, its chart, what is
+// particular to it and the evidence (`pm.legacy` is its vAreaModel). Below that, and as the whole
+// page of every other area, come the sections every area has: today's steps, signals, what the
+// engine knows, what has been decided, the time it claims, its plays and its limits.
+function CorePage({ a, pm }) {
+  const m = pm.legacy
+  return (
     <div className="cols sy-cols">
       <div>
         <GoalCard a={a} m={m} />
@@ -263,18 +269,24 @@ function AreaPage({ a }) {
         </details>
         {m.on && (
           <button type="button" className="sy-link" onClick={() => actAreaOff(a.id)}>
-            Stop working on {a.t.toLowerCase()}
+            Stop working on {pm.t.toLowerCase()}
           </button>
         )}
       </div>
     </div>
-  </>
+  )
 }
 
 export default function Area() {
   const { id } = useParams()
   usePeak()
   useArrive()
-  if (!Object.hasOwn(AREA, id)) return <Navigate to={ROUTES.areas} replace />
-  return <AreaPage a={AREA[id]} />
+  const pm = areaPageModel(id)
+  if (!pm) return <Navigate to={ROUTES.areas} replace />
+  const a = pm.core && Object.hasOwn(AREA, id) ? AREA[id] : null
+  return <>
+    <Header title={pm.t} subtitle={pm.sub} back={ROUTES.areas} backLabel="All areas" />
+    {a && pm.legacy ? <CorePage a={a} pm={pm} /> : <AreaSwitch m={pm} />}
+    <AreaGeneric m={pm} />
+  </>
 }

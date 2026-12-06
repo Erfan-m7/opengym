@@ -125,6 +125,13 @@ const P = {
   arrowRight: <path d="M4.4 12h15.2M13.4 6.2l6.2 5.8-6.2 5.8" />,
   arrowLeft: <path d="M19.6 12H4.4M10.6 6.2 4.4 12l6.2 5.8" />,
   undo: <><path d="M8.4 5.2 4.4 9.2l4 4" /><path d="M4.4 9.2h9.4a5.6 5.6 0 0 1 0 11.2H9" /></>,
+
+  /* ---- the newer life areas that have no glyph above (the rest are aliases below) ---- */
+  speech: <><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6.3l-3.7 3.5v-3.5h-1a2 2 0 0 1-2-2Z" /><path d="M8.5 8.5h7M8.5 11.5h4.5" /></>,
+  briefcase: <><rect x="3.5" y="7.5" width="17" height="12" rx="2.5" /><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17" /></>,
+  wallet: <><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3M4 7.5V17a2.5 2.5 0 0 0 2.5 2.5H20V8H6.5A2.5 2.5 0 0 1 4 7.5Z" /><path d="M15.5 13.75h1" /></>,
+  compass: <><circle cx="12" cy="12" r="8.2" /><path d="m15.4 8.6-1.9 4.9-4.9 1.9 1.9-4.9Z" /></>,
+  sail: <path d="M12 3.5v11M12 5l5.5 9.5H12M12 8l-4 6.5h4M4.5 17.5h15l-2 3h-11Z" />,
 }
 
 // A few keys are aliases so call sites can say what they mean.
@@ -144,6 +151,19 @@ P.sleep = P.moon
 P.train = P.barbell
 P.focus = P.bolt
 P.looks = P.sun
+// the ten newer areas (engine/areas/base.js) and the playbook
+P.health = P.heart
+P.learning = P.lightbulb
+P.comms = P.speech
+P.ai = P.sparkles
+P.career = P.briefcase
+P.money = P.wallet
+P.home = P.house
+P.community = P.globe
+P.direction = P.compass
+P.leisure = P.sail
+P.playbook = P.clipboard
+P.areas = P.target
 P.close = P.xmark
 P.arrow = P.arrowRight
 
