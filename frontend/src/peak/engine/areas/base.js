@@ -68,8 +68,11 @@
  *           Step id → the check-in field ticking it sets: Done writes `value` to `field` for that
  *           day, Skip writes `skip` when given, clearing the tick removes the answer. The log then
  *           wins over the tick: a number logged at or above `value` (or a string equal to it)
- *           shows the step done, a lower number (or `skip`) shows it skipped. A step with no entry
- *           here is a plain tick.
+ *           shows the step done and `skip` shows it skipped. A lower number shows it skipped too
+ *           when no `skip` is given; with one, an answer in between leaves the tick to decide.
+ *           The mapping applies only while the area is on, and never to a step the core day
+ *           already maps (wake, bed, train, focus, caf, phone, skin, social, out, drinks).
+ *           A step with no entry here is a plain tick.
  * @property {(def: object, ctx: object) => {series?: object, outcomes?: Array, flags: Array}} simulate
  *           Simulation: its projections and what can go wrong, flags as {level, path, text, fix?}.
  * @property {(def: object, logs: object) => Array<{title, why, ops: Array<{path, to}>}>} review

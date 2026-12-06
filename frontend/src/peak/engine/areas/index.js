@@ -10,9 +10,10 @@
 //   known(person, id) what the engine knows about the person in an area (answers over defaults)
 //   playsOf(a, def)  an area's plays for a definition; playById(id); shownFields(id); stepArea(…)
 //
-// Eight areas wrap what exists (sleep, train, fuel, looks, focus, mood, people, limits); ten are
-// stubs for the Areas stage (health, learning, comms, ai, career, money, home, community,
-// direction, leisure).
+// Eight areas wrap what exists (sleep, train, fuel, looks, focus, mood, people, limits) and take
+// their plays from the ranked Protocol (plays8.js); ten are written against the interface directly
+// (health, learning, comms, ai, career, money, home, community, direction, leisure).
+// page.js turns any of them into its page; ../playbook.js ranks every area's plays.
 import './sleep.js'
 import './train.js'
 import './fuel.js'

@@ -46,10 +46,11 @@ function areaDone(id) {
   return g && liveAreas().some(a => a.id === g.area) ? g : null
 }
 // how a logged value reads for such a step: a number at or above the done value (or the same
-// string) is done; a lower number, or the skip value, is skipped
+// string) is done and the skip value is skipped. A lower number is skipped too when the area
+// gave no skip value; when it did, an answer in between ("part of it") leaves the tick to decide.
 function areaDoneState(g, v) {
   if (v === g.skip) return 's'
-  if (typeof g.value === 'number') return typeof v === 'number' ? (v >= g.value ? 'd' : 's') : ''
+  if (typeof g.value === 'number') return typeof v !== 'number' ? '' : v >= g.value ? 'd' : g.skip === undefined ? 's' : ''
   return v === g.value ? 'd' : ''
 }
 

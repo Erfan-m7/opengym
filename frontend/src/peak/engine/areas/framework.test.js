@@ -228,6 +228,17 @@ describe('steps: an area on Today’s timeline', () => {
     doStep(K, 'leisure-hobby', '')
     expect(L(K).fun).toBeUndefined()
     expect(stepState(K, 'leisure-hobby')).toBe('')
+    // with a skip value, an answer between skip and done leaves the tick to decide; without one, lower is skipped
+    registerArea({id: 'leisure', done: {'leisure-hobby': {field: 'rested', value: 30, skip: 0}}})
+    setL(K, 'rested', 10)
+    expect(stepState(K, 'leisure-hobby')).toBe('')
+    setL(K, 'rested', 30)
+    expect(stepState(K, 'leisure-hobby')).toBe('d')
+    registerArea({id: 'leisure', done: {'leisure-hobby': {field: 'rested', value: 30}}})
+    setL(K, 'rested', 10)
+    expect(stepState(K, 'leisure-hobby')).toBe('s')
+    setL(K, 'rested', undefined)
+    registerArea({id: 'leisure', done: {'leisure-hobby': {field: 'fun', value: 1, skip: 0}}})
     ciSet('fun', K, 1)                                   // answered in the check-in: the step shows done
     expect(stepState(K, 'leisure-hobby')).toBe('d')
     // a step with no mapping is a plain tick
