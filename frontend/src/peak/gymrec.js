@@ -187,7 +187,7 @@ export const ISOLATION = {
     t: 'Hamstrings', muscle: 'hamstring',
     ex: {
       gym: [c('0586', 'eh'), c('0599', 'eh')],            // lying leg curl, seated leg curl
-      dumbbells: [c('1757', 'h'), c('0696', 'h')],        // single-leg deadlift, floor leg curl
+      dumbbells: [c('0696', 'h'), c('1757', 'h')],        // floor leg curl, single-leg deadlift
       home: [c('0696', 'h'), c('3645', 'eh')],            // floor leg curl, single-leg bridge
     },
   },
