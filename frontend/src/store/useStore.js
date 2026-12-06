@@ -1,203 +1,126 @@
+// Session + sync. Who is signed in, what this server can do, and keeping the server's copy
+// of the Peak state in step with the local one. The state itself lives in the engine
+// (peak/store.js); this module only moves it.
 import { create } from 'zustand'
 import { api } from '../lib/api.js'
-import { localTZ } from '../lib/format.js'
-import { registerCustom } from '../lib/exercises.js'
-import { DEMO, DEMO_SEEDED } from '../lib/demo.js'
-import { MOBILE, nativeLoad, nativeSave, syncReminder } from '../lib/mobile.js'
+import { state, exportState, replaceState, resetState, onSave, setToast } from '../peak/store.js'
+import { useUI } from './useUI.js'
 
-const KEY = 'gym_state_v1'
-export const DEF = {
-  unit: 'kg', restSec: 90, sound: true, keepAwake: true, lang: 'en',
-  theme: 'dark', accent: 'lime', body: 'male', targetW: null,
-  bodyweight: [], routines: [], week: {}, dayPlan: {},
-  exWeights: {}, workouts: [], active: null, customEx: [], gifSize: 'full',
-  // effort: which per-set effort scale is logged — 'none' | 'rir' | 'rpe'. null, not 'none', so
-  // that a profile which never chose (loaded state is overlaid on DEF, on every path: local,
-  // server pull, backup import) still falls back to the `showRir` boolean this replaced and
-  // keeps the column it had. See effortOf.
-  reminder: { on: false, time: '08:00', tz: null }, effort: null,
-  // AI Coach (issue: AI enablement). null until the profile opts in — a null namespace is the
-  // same app it was before the feature existed, which is what Epic F asks for. Shape and
-  // bounds live in lib/coach.js.
-  coach: null
-}
-const clone = o => JSON.parse(JSON.stringify(o))
+const USER = 'peak_user'
+const GUEST = 'peak_guest'
+const DIRTY = 'peak_dirty'     // set when a push failed: local holds changes the server has not seen
+const PUSH_DELAY = 1500
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(KEY)
-    if (raw) return Object.assign(clone(DEF), JSON.parse(raw))
-  } catch (e) { /* ignore */ }
-  return clone(DEF)
-}
+const readUser = () => { try { return JSON.parse(localStorage.getItem(USER)) || null } catch { return null } }
+const isDirty = () => localStorage.getItem(DIRTY) === '1'
 
-const hasData = st => !!((st.workouts || []).length || (st.routines || []).length || (st.bodyweight || []).length)
+// The engine calls toast(msg, {undo}) without knowing about React.
+setToast((msg, opts) => useUI.getState().toast(msg, opts))
 
 export const useStore = create((set, get) => {
   let pushTm = null
-  let saveTm = null
 
-  // Mobile build: mirror the state into a file in the app's data directory (survives WebView
-  // storage eviction) and keep the native reminder schedule in step with the weekly plan.
-  const nativePersist = () => {
-    clearTimeout(saveTm)
-    saveTm = setTimeout(() => { saveTm = null; nativeSave(get().S); syncReminder(get().S) }, 800)
-  }
+  onSave(() => {
+    if (!get().user) return
+    clearTimeout(pushTm)
+    pushTm = setTimeout(() => { pushTm = null; get().pushState() }, PUSH_DELAY)
+  })
 
-  const persist = (S, push = true) => {
-    S._ts = Date.now()
-    registerCustom(S.customEx)
-    localStorage.setItem(KEY, JSON.stringify(S))
-    set({ S })
-    if (MOBILE) nativePersist()
-    if (push && get().user) {
-      clearTimeout(pushTm)
-      pushTm = setTimeout(() => get().pushState(), 1500)
-    }
-  }
-
-  // A setting changed right before switching away/closing the tab must not get lost mid-debounce
-  // (e.g. setting the reminder time then immediately backgrounding to test it). On mobile the
-  // same applies to the file mirror — backgrounding is often the last thing before the OS
-  // kills the app.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden') return
-    if (MOBILE && saveTm) {
-      clearTimeout(saveTm)
-      saveTm = null
-      nativeSave(get().S)
-    }
-    if (pushTm) {
+  // A change made right before switching away or closing the tab must not be lost
+  // mid-debounce: backgrounding is often the last thing that happens before the page dies.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden' || !pushTm) return
       clearTimeout(pushTm)
       pushTm = null
       get().pushState()
-    }
-  })
+    })
+  }
 
   // Everything a sign-out leaves behind on this device, whichever way it was triggered.
   const clearLocalSession = () => {
+    clearTimeout(pushTm)
+    pushTm = null
     get().setUser(null)
-    localStorage.removeItem('gym_guest')
-    localStorage.removeItem('gym_dirty')
-    localStorage.removeItem(KEY)
-    persist(clone(DEF), false)
+    localStorage.removeItem(GUEST)
+    localStorage.removeItem(DIRTY)
+    resetState()
+    useUI.getState().closeAll()
   }
 
   return {
-    S: (() => { const s = loadState(); registerCustom(s.customEx); return s })(),
-    user: (() => { try { return JSON.parse(localStorage.getItem('gym_user')) || null } catch { return null } })(),
+    user: readUser(),
     ready: false,
-    // Instance capabilities from GET /api/config. `config.coach` is present only when the
-    // owner has both enabled the Coach and connected a provider — every Coach entry point in
-    // the app hangs off it, so an unconfigured instance renders exactly what it always did.
+    // GET /api/config: { name, inviteOnly, ai }. null until boot() has asked (or when offline).
     config: null,
 
-    // Mutate a draft of S via producer fn, then persist + schedule sync.
-    update(mut, push = true) {
-      const S = clone(get().S)
-      mut(S)
-      persist(S, push)
+    isGuest: () => localStorage.getItem(GUEST) === '1',
+    setGuest(v) {
+      if (v) localStorage.setItem(GUEST, '1')
+      else localStorage.removeItem(GUEST)
+      set({})     // isGuest() reads localStorage; this makes subscribers look again
     },
-    replaceState(S, push = false) { persist(clone(S), push) },
-
-    isGuest: () => localStorage.getItem('gym_guest') === '1',
-    setGuest(v) { if (v) localStorage.setItem('gym_guest', '1'); else localStorage.removeItem('gym_guest'); set({}) },
 
     setUser(u) {
-      if (u) { localStorage.setItem('gym_user', JSON.stringify(u)); localStorage.removeItem('gym_guest') }
-      else localStorage.removeItem('gym_user')
-      set({ user: u })
+      if (u) { localStorage.setItem(USER, JSON.stringify(u)); localStorage.removeItem(GUEST) }
+      else localStorage.removeItem(USER)
+      set({ user: u || null })
     },
 
+    // Never throws: offline or a server error leaves the dirty flag for the next pull.
     async pushState() {
       if (!get().user) return
       clearTimeout(pushTm)
-      try { await api('/api/data', { method: 'PUT', body: JSON.stringify({ state: get().S }) }); localStorage.removeItem('gym_dirty') }
-      catch (e) { localStorage.setItem('gym_dirty', '1') }
+      pushTm = null
+      try {
+        await api('/api/data', { method: 'PUT', body: JSON.stringify({ state: exportState() }) })
+        localStorage.removeItem(DIRTY)
+      } catch { localStorage.setItem(DIRTY, '1') }
     },
+
+    // Newest wins, by the state's own `updated` stamp. Unsynced local changes are never
+    // overwritten; a device that was never set up always takes what the server has.
     async pullState() {
       try {
-        const { state } = await api('/api/data')
-        const S = get().S
-        const dirty = localStorage.getItem('gym_dirty') === '1'
-        if (state && (!hasData(S) || ((state._ts || 0) >= (S._ts || 0) && !dirty))) {
-          const active = S.active
-          const next = Object.assign(clone(DEF), state)
-          if (active) next.active = active
-          persist(next, false)
-        } else if (hasData(S)) { await get().pushState() }
-      } catch (e) { /* offline — keep local */ }
+        const { state: remote } = await api('/api/data')
+        const dirty = isDirty()
+        const has = remote && typeof remote === 'object'
+        const newer = has && (remote.updated || 0) > (state.updated || 0)
+        const same = has && (remote.updated || 0) === (state.updated || 0)
+        if (has && !dirty && (newer || !state.setup)) {
+          replaceState(remote)     // does not run the onSave hooks, so nothing is pushed back
+        } else if ((state.setup || dirty) && !(same && !dirty)) {
+          await get().pushState()
+        }
+      } catch { /* offline: keep local */ }
     },
 
     async signOut() {
-      try { await get().pushState(); await api('/api/logout', { method: 'POST', body: '{}' }) } catch (e) { /* */ }
+      try { await get().pushState(); await api('/api/logout', { method: 'POST', body: '{}' }) } catch { /* signed out locally either way */ }
       clearLocalSession()
     },
 
-    // "Sign out everywhere": the server bumps this profile's session version, which kills every
-    // session it has on any device — this browser included, so the app has to end up exactly
-    // where a normal signOut leaves it. Unlike signOut the request is NOT swallowed: if it fails
-    // the sessions elsewhere are all still valid, and wiping this device's copy of the data
-    // would sign the user out of the one place the bump didn't reach. Caller reports the error.
+    // "Sign out everywhere": the server ends every session this profile has, this browser's
+    // included. Unlike signOut the request is NOT swallowed: if it fails, the sessions
+    // elsewhere are all still valid, and wiping this device's copy would sign the user out
+    // of the one place the request did not reach. The caller reports the error.
     async signOutAll() {
-      await get().pushState()   // never throws — stores gym_dirty and moves on when offline
+      await get().pushState()
       await api('/api/logout/all', { method: 'POST', body: '{}' })
       clearLocalSession()
     },
 
-    // Demo build only: drop the seeded example profile back in (Settings → "Reset demo data").
-    // Dynamic import so the generator never ships in a self-hosted bundle.
-    async resetDemo() {
-      const { buildDemoState } = await import('../lib/demoSeed.js')
-      localStorage.removeItem('gym_dirty')
-      persist(Object.assign(clone(DEF), buildDemoState()), false)
-    },
-
-    // Boot: ask the server who we are, then pull.
+    // Ask the server what it can do and who we are, then pull.
     async boot() {
-      // Mobile build: no backend either — restore from the file mirror (the durable copy;
-      // localStorage may have been evicted since the last run) and go straight in.
-      if (MOBILE) {
-        const saved = await nativeLoad()
-        const S = get().S
-        if (saved && (!hasData(S) || (saved._ts || 0) >= (S._ts || 0))) {
-          persist(Object.assign(clone(DEF), saved), false)
-        } else if (hasData(S)) {
-          nativeSave(S)   // first run after an update from a file-less version: seed the mirror
-        }
-        get().setGuest(true)
-        syncReminder(get().S)
-        set({ ready: true })
-        return
-      }
-      // Demo build (GitHub Pages): no backend at all — seed once, stay in guest mode.
-      if (DEMO) {
-        if (!localStorage.getItem(DEMO_SEEDED)) {
-          localStorage.setItem(DEMO_SEEDED, '1')
-          await get().resetDemo()
-        }
-        get().setGuest(true)
-        set({ ready: true })
-        return
-      }
-      // Instance capabilities are public and needed whether or not anyone is signed in.
-      try { set({ config: await api('/api/config') }) } catch (e) { /* offline — assume nothing extra */ }
+      try { set({ config: await api('/api/config') }) } catch { /* offline: assume nothing extra */ }
       try {
         const me = await api('/api/me')
         get().setUser(me.user)
         await get().pullState()
-        // Re-stamp the reminder's timezone on every load — keeps it correct if you're travelling,
-        // without needing to revisit Settings.
-        const tz = localTZ()
-        if (get().S.reminder?.on && get().S.reminder.tz !== tz) {
-          get().update(s => { s.reminder = { ...s.reminder, tz } })
-        }
       } catch (e) {
         if (e.status === 401) get().setUser(null)
       }
       set({ ready: true })
-    }
+    },
   }
 })
-
-export { hasData }

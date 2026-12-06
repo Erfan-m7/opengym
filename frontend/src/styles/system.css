@@ -1,0 +1,278 @@
+/* The System slice: overview, areas, area page and "Him" (views/System, Areas, Area, Character),
+   plus the link map and rows in components/peak/Links.jsx. Built on the tokens in index.css. */
+
+.sy-vh{
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
+
+/* ------------------------------------------------------------ switcher -- */
+.sy-nav{margin-bottom:18px}
+/* the painted control keeps its size; the pseudo-element makes each cell a 44px target */
+.sy-nav .seg button{min-height:36px}
+.sy-nav .seg button::after{content:'';position:absolute;inset:-4px 0}
+
+/* ------------------------------------------------------------ sections -- */
+.sy-sec{margin-bottom:22px}
+.sy-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:27px}
+.sy-h .sect-t{font-weight:400;margin:0}
+.sy-hn{flex:none;text-align:right;padding:0 4px 7px}
+.sy-sec>.card:last-child,.sy-sec>.pk-note:last-child,.sy-sec>.pk-facts:last-child{margin-bottom:0}
+
+.sy-link{
+  display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-14px 0;padding:0 2px;
+  color:var(--acc-text);font-size:15px;font-weight:400;letter-spacing:-.006em;
+}
+.sy-link:active{opacity:.5}
+.sy-more{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin:-14px 0;color:var(--acc-text);font-size:13px}
+.sy-more .icn{font-size:13px;--icon-stroke:2.2}
+.sy-under{padding:8px 4px 0}
+.sy-gapb{margin-bottom:16px}
+.sy-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sy-fx{
+  display:inline-flex;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;
+  background:var(--pk-mid-soft);color:var(--orange);
+}
+
+/* a card that opens: "How scores work", "The evidence", "Your details" */
+.card.sy-more-d{padding:0}
+.sy-more-d>summary{
+  cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:48px;padding:0 16px;font-size:16px;font-weight:600;letter-spacing:-.009em;
+}
+.sy-more-d>summary::-webkit-details-marker{display:none}
+.sy-more-d>summary::after{
+  content:'';width:7px;height:7px;margin-top:-4px;flex:none;
+  border-right:1.6px solid var(--label-3);border-bottom:1.6px solid var(--label-3);
+  transform:rotate(45deg);transition:transform var(--fast);
+}
+.sy-more-d[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.sy-more-d>:not(summary){margin:0 16px 14px}
+.sy-more-d .pk-fact{background:var(--surface-2)}
+.sy-more-d>p{max-width:68ch}
+
+/* "See 2 more" inside a list card */
+.sy-moreins{position:relative}
+.sy-moreins::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.sy-moreins>summary{
+  cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px;padding:0 14px;
+  font-size:15px;color:var(--acc-text);
+}
+.sy-moreins>summary::-webkit-details-marker{display:none}
+.sy-moreins[open]>summary{color:var(--label-2)}
+
+/* forms that sit on a card take the nested fill */
+.sy-form{display:flex;flex-direction:column;gap:8px}
+.sy-form .field{background:var(--surface-2)}
+.field.area.sy-ta{min-height:66px;resize:vertical}
+
+/* ------------------------------------------------------- score, season -- */
+.sy-score{display:flex;flex-direction:column;gap:4px}
+.sy-score-t{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sy-score-v{display:flex;align-items:baseline;gap:6px}
+.sy-score-v b{font-size:56px;font-weight:700;line-height:1;letter-spacing:-.03em;color:var(--acc-text)}
+.sy-score-v small{font-size:15px;color:var(--label-2)}
+.sy-line{margin-top:6px}
+
+.sy-season{display:flex;flex-direction:column;gap:6px}
+.sy-season .sy-acts{margin-top:6px}
+.sy-prio{margin:2px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.33}
+.sy-prio li::marker{color:var(--label-2);font-variant-numeric:tabular-nums}
+
+/* ---------------------------------------------------------- link map -- */
+.sy-map{display:flex;flex-direction:column;align-items:center;gap:8px}
+.card.sy-map.empty{padding:14px 16px}
+.sy-cap{text-align:center;max-width:46ch}
+.sy-cap b{color:var(--label);font-weight:600}
+.sy-lmapf{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;margin:0}
+.sy-lmap{width:100%;max-width:400px;height:auto;display:block;overflow:visible}
+.sy-lmap .lk{fill:none;stroke:var(--acc);stroke-linecap:round}
+.sy-lmap .lk.erl{opacity:.55;stroke-dasharray:4 5}
+.sy-lmap .nd circle{fill:var(--surface);stroke:var(--label-3);stroke-width:1.5}
+.sy-lmap .nd.on circle{fill:var(--acc);stroke:none}
+.sy-lmap .nd.key circle{stroke:var(--acc-line);stroke-width:6}
+.sy-lmap .nd text{font-size:12.5px;font-weight:400;fill:var(--label-2)}
+.sy-lmap .nd.on text{fill:var(--label);font-weight:600}
+.sy-lleg{display:flex;gap:16px;justify-content:center}
+.sy-lleg span{display:inline-flex;align-items:center;gap:6px}
+.sy-lleg i{display:block;width:22px;border-top:2.5px solid var(--acc)}
+.sy-lleg i.erl{border-top-style:dashed;opacity:.55}
+
+.sy-lkl{list-style:none;display:flex;flex-direction:column}
+.sy-lkr{display:flex;flex-direction:column;gap:2px;padding:10px 0;position:relative}
+.sy-lkr:first-child{padding-top:0}
+.sy-lkr:last-child{padding-bottom:0}
+.sy-lkr+.sy-lkr::before{content:'';position:absolute;left:0;right:-16px;top:0;height:var(--hair);background:var(--sep)}
+.sy-lkr b{font-weight:600}
+
+/* the same sentence under a step on Today */
+.sy-chain{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.sy-chain-d{flex:none;width:6px;height:6px;border-radius:50%;background:var(--acc);transform:translateY(-1px)}
+
+/* ------------------------------------------------------ domain tiles -- */
+.sy-doms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sy-dom{
+  display:flex;flex-direction:column;gap:6px;min-width:0;min-height:112px;padding:14px;
+  background:var(--surface);border-radius:var(--r-card);color:inherit;transition:background var(--fast);
+}
+.sy-dom:active{background:var(--surface-2)}
+.sy-dom.na{background:none;box-shadow:inset 0 0 0 var(--hair) var(--sep)}
+.sy-dv{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.sy-dv b{font-size:26px;font-weight:600;line-height:1.1;letter-spacing:-.026em}
+.sy-dv small{font-size:13px;color:var(--label-2)}
+.sy-dv .pk-ts{margin-left:auto}
+
+/* -------------------------------------------------------- experiments -- */
+.sy-xr{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:12px 14px;position:relative}
+.sy-xr+.sy-xr::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.sy-xm{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sy-xm b{font-weight:600;font-size:16px}
+.sy-xs{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none;text-align:right}
+.sy-xf{padding:10px 14px;border-top:var(--hair) solid var(--sep)}
+
+/* ------------------------------------------------ bars per weekday -- */
+.sy-dbars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:84px}
+.sy-dbars.tall{height:132px}
+.sy-dcol{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.sy-dcol>span{font-size:12px;color:var(--label-2)}
+.sy-dbar{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}
+.sy-dbar i{display:block;width:12px;min-height:2px;border-radius:4px 4px 0 0;background:var(--acc)}
+.sy-dbars.tall .sy-dbar i{width:8px}
+.sy-dbar i.m,.sy-dleg i.m{background:var(--label)}
+.sy-dbar i.s,.sy-dleg i.s{background:var(--label-3)}
+/* a short night is told from a full one by its stripes as well as its colour */
+.sy-dbar i.lo,.sy-dleg i.lo{background:repeating-linear-gradient(135deg,var(--orange) 0 3px,color-mix(in srgb,var(--orange) 35%,transparent) 3px 6px)}
+.sy-dleg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+.sy-dleg span{display:inline-flex;align-items:center;gap:6px}
+.sy-dleg i{display:block;width:8px;height:8px;border-radius:3px;background:var(--acc)}
+
+/* ---------------------------------------------------- since you started -- */
+.sy-snt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.sy-snt th,.sy-snt td{padding:8px 0 8px 8px;text-align:right;font-weight:400;white-space:nowrap}
+.sy-snt th:first-child{padding-left:0;text-align:left;white-space:normal}
+.sy-snt thead th{font-size:12px;color:var(--label-2);padding-top:0;padding-bottom:4px}
+.sy-snt tbody tr{border-top:var(--hair) solid var(--sep)}
+.sy-snt tbody tr:first-child{border-top:0}
+.sy-snt td:last-child{font-weight:600}
+.sy-snt td.up{color:var(--green)} .sy-snt td.dn{color:var(--orange)}
+.sy-snt tr.sub th{font-size:12px;color:var(--label-2);padding:12px 0 2px}
+.sy-snt tr.sub+tr{border-top:0}
+.sy-kept{margin-top:10px}
+
+/* --------------------------------------------------------------- radar -- */
+.sy-radar{width:100%;max-width:280px;height:auto;display:block;margin:0 auto;overflow:visible}
+.sy-radar .rg0{fill:none;stroke:var(--sep);stroke-width:1}
+.sy-radar .rg1{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.6;stroke-linejoin:round}
+.sy-radar .rd{fill:var(--acc)}
+.sy-radar text{font-size:13px;fill:var(--label-2)}
+
+/* ---------------------------------------------------------------- areas -- */
+.tiles.sy-tiles{margin-bottom:0}
+.sy-fields{display:flex;flex-direction:column}
+.sy-field{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;position:relative}
+.sy-field+.sy-field::before{content:'';position:absolute;left:0;right:-16px;top:0;height:var(--hair);background:var(--sep)}
+.sy-field input{width:112px;text-align:right}
+.sy-field input[type=time]{width:auto}
+
+/* Areas list: the name keeps one line and the status line takes what is left */
+.sy-sec .pk-arow{grid-template-columns:40px auto minmax(0,1fr) 15px}
+.sy-sec .pk-arow .pk-an{white-space:nowrap}
+
+/* ------------------------------------------------------------ area page -- */
+.sy-goal{display:flex;flex-direction:column;gap:14px}
+.sy-gc{display:flex;gap:16px;align-items:center}
+.sy-gt{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.sy-gname{font-size:17px;font-weight:600;line-height:1.29;letter-spacing:-.012em}
+.sy-gt .pk-ts{white-space:nowrap}
+.sy-gopts{background:var(--surface-2);border-radius:var(--r);overflow:hidden}
+.sy-gopts .lrow:active{background:var(--surface-3)}
+.sy-gopts .lrow-t{font-size:16px}
+
+.sy-wrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sy-wrow .timef{width:104px}
+.sy-wrow .grow{flex:1;min-width:0}
+
+.sy-nuts{display:flex;flex-direction:column}
+.sy-nut{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;position:relative}
+.sy-nut+.sy-nut::before{content:'';position:absolute;left:0;right:-16px;top:0;height:var(--hair);background:var(--sep)}
+.sy-nut b{font-weight:600}
+.sy-nut .num{color:var(--label-2)}
+.sy-nut .muted{grid-column:1/-1}
+
+.sy-pts{padding-left:18px;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.4;color:var(--label-2)}
+.sy-pts b{color:var(--label);font-weight:600}
+.sy-pts li::marker{color:var(--label-3)}
+.sy-tel{display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+
+/* ------------------------------------------------------------------ him -- */
+.sy-who{display:flex;flex-direction:column;gap:8px}
+.sy-whot{font-size:22px;font-weight:700;line-height:1.2;letter-spacing:-.021em;max-width:28ch}
+
+.sy-tl{list-style:none;margin-bottom:12px}
+.sy-tl li{position:relative}
+.sy-tl li+li::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.sy-tl summary{
+  cursor:pointer;list-style:none;display:grid;grid-template-columns:72px 20px minmax(0,1fr) auto;gap:10px;
+  align-items:center;min-height:46px;padding:8px 14px;
+}
+.sy-tl summary::-webkit-details-marker{display:none}
+.sy-tl summary b{font-weight:600;font-size:16px}
+.sy-tt{font-size:15px;white-space:nowrap;color:var(--label-2)}
+.sy-tdot{display:grid;font-size:18px;color:var(--label-3)}
+.sy-tl details>p{padding:0 14px 12px 116px}
+.sy-tl li.past .sy-tt,.sy-tl li.past b{color:var(--label-3)}
+.sy-tl li.now{background:var(--acc-soft)}
+.sy-tl li.now .sy-tt,.sy-tl li.now .sy-tdot{color:var(--acc-text)}
+.sy-tl li.now details>p{color:var(--label)}
+
+.sect.sy-times{margin-bottom:0}
+.sy-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding:12px 14px;position:relative}
+.sy-days::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.sy-days .chip{min-height:44px;padding:0;background:var(--surface-2);text-align:center}
+.sy-days .chip:active{background:var(--surface-3)}
+.sy-days .chip.on{background:var(--acc);color:var(--on-acc)}
+.sy-warn{color:var(--orange);padding:8px 4px 0}
+
+.card.sy-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:12px 8px}
+.sy-wd{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--label-3);font-size:20px;min-width:0}
+.sy-wd.on{color:var(--acc-text)}
+.sy-wdot{width:6px;height:6px;margin:7px 0;border-radius:50%;background:var(--label-4)}
+.sy-wl{font-size:12px;font-weight:600;min-height:16px}
+
+.sy-rule{
+  display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:6px 12px;align-items:center;
+  padding:11px 14px;min-height:46px;position:relative;
+}
+.sy-rule+.sy-rule::before,.sy-moreins .sy-rule:first-of-type::before{
+  content:'';position:absolute;left:40px;right:0;top:0;height:var(--hair);background:var(--sep);
+}
+/* kept: a ring. won't: a square, so the two lists differ by shape as well as colour */
+.sy-mk{width:10px;height:10px;border-radius:50%;border:2px solid var(--green)}
+.sy-rule.no .sy-mk{border-radius:3px;border-color:var(--red)}
+.sy-rt{font-size:16px;line-height:1.31;letter-spacing:-.009em}
+@media (max-width:420px){
+  .sy-rule .pk-d14,.sy-rule .pk-tiny{grid-column:2}
+}
+
+.sy-redit{display:flex;flex-direction:column;gap:10px}
+.sy-rtop{display:flex;align-items:flex-start}
+.sy-rtop .field{flex:1;min-width:0;border-radius:0;background:none;display:block}
+.sy-rtop .field.area.sy-ta{min-height:58px}
+.sy-rtop .field:focus{box-shadow:inset 0 0 0 2px var(--acc);border-radius:var(--r-card) 0 0 0}
+.sy-rm{
+  flex:none;width:48px;height:48px;margin:5px 4px 0 0;display:grid;place-items:center;
+  border-radius:var(--r);color:var(--red);font-size:19px;
+}
+.sy-rm:active{background:var(--surface-2)}
+.sy-rline .lrow::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+
+/* an area's chart is a block of its own between sections */
+.sy-cols .card.pk-chart{margin-bottom:22px}
+
+/* -------------------------------------------------- desktop (>=1000px) -- */
+@media (min-width:1000px){
+  .sy-cols{gap:22px}
+  .sy-nav{max-width:520px}
+  .sy-doms{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cols .sy-doms{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

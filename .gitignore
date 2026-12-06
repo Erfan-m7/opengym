@@ -1,9 +1,11 @@
 # Exercise media — fetched on first `docker compose up` (or via scripts/fetch-media.sh)
-media/img/
-media/gif/
+/media/img/
+/media/gif/
 
-# Runtime data — users, passkeys, per-user state, session secret
-data/
+# Runtime data — users, passkeys, per-user state, session secret. Anchored: a bare `data/`
+# would also hide source folders that happen to be called data.
+/data/
+/api/data/
 
 # Local config
 .env
@@ -14,9 +16,5 @@ node_modules/
 *.log
 .DS_Store
 
-# Local AI-assistant tooling — contributor's own setup, not part of the app
+# Local Claude Code settings (a contributor's own setup, not part of the app)
 .claude/
-.codex/
-CLAUDE.md
-AGENTS.md
-graphify-out/

@@ -1,11 +1,11 @@
-// Import a training history exported from another app.
+// Read a training history exported from another app (from openGym, adapted to Peak System).
 //
 // Every one of these apps exports the same thing in a different dialect: one row per
 // *set*, carrying a date, an exercise name and some mix of weight/reps/distance/time.
 // So this reads a column MAP built from the header rather than fixed positions, which
 // means a new app is usually a few header aliases rather than another importer.
 //
-// Verified against real exports:
+// Column headers handled (from the apps' documented export formats):
 //   FitNotes (Android) Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment
 //   FitNotes 2 (iOS)   Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind
 //   Strong             Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
@@ -15,11 +15,24 @@
 // date, an exercise name and something measured.
 //
 // Apple Health is a different animal — an XML dump, often hundreds of MB — and only its
-// body-weight records are interesting here. parseBodyweight() scans for those without
-// building a DOM.
+// body-weight records are interesting here. They are pulled out with a scan, without
+// building a DOM (parseBodyweight), and without holding the file in memory (readImportFile).
+//
+// What comes out is Peak's shape (docs/ARCHITECTURE.md, "state.gym"), and nothing here touches the state:
+//   workouts  {id, d, start?, end?, name, session: null, imported: 'strong' | 'hevy' | 'fitnotes' | 'csv',
+//              entries: [{id, slot?, timed?, sets} | {id: null, name, timed?, sets}]}
+//              sets: {w (kg), r, sec?, km?, warm?, done: true}
+//   weights   [{d, kg}]
+// An exercise the library cannot match keeps `id: null` and the name the file used, so nothing in
+// the file is dropped. Peak has no per-set effort and no pace, so RPE/RIR columns are not read and
+// a cardio row keeps its time (`sec`) and distance (`km`) only. peak/importer.js does the merge.
+//
+// This module imports the exercise dataset (888 KB): load it with import(), never statically
+// from a view in the first chunk.
 
 import { EXDB, EXIDX } from './exercises.js'
 import { uid } from './format.js'
+import { exIdOf, slotOfEx } from '../peak/gymmap.js'
 
 /* ----------------------------------------------------------------- CSV ---- */
 
@@ -60,23 +73,18 @@ const COLUMNS = [
   ['startTime', ['start time']],
   ['endTime', ['end time']],
   ['workoutName', ['workout name', 'title']],
-  ['category', ['category', 'body part', 'muscle group']],
   ['weightKg', ['weight kg']],
   ['weightLb', ['weight lbs', 'weight lb']],
   ['weight', ['weight']],
   ['weightUnit', ['weight unit', 'unit']],
   ['reps', ['reps', 'repetitions']],
-  // Hevy and Strong both write an RPE per set. Nothing mainstream exports RIR, but read it
-  // when it is there rather than dropping the column on the floor.
-  ['rpe', ['rpe', 'rpe rating']],
-  ['rir', ['rir', 'reps in reserve']],
   ['distanceKm', ['distance km']],
   ['distance', ['distance']],
   ['distanceUnit', ['distance unit']],
   ['seconds', ['seconds', 'duration seconds']],
   ['time', ['time', 'duration']],
   ['setType', ['set type']],
-  ['note', ['comment', 'comments', 'notes', 'note']],
+  ['setOrder', ['set order']],
 ]
 
 function mapHeader(header) {
@@ -100,6 +108,8 @@ export function detectSource(header) {
   if (h.includes('exercise') && h.includes('category')) return 'FitNotes'
   return null
 }
+// the short id stored on each workout as `imported`
+const SOURCE_ID = { Hevy: 'hevy', Strong: 'strong', 'FitNotes (iOS)': 'fitnotes', FitNotes: 'fitnotes' }
 
 /* ------------------------------------------------------ exercise matching -- */
 
@@ -175,11 +185,39 @@ const ALIAS_EX = {
   lunge: '0054', lunges: '0054', 'cable crossover': '1269', 'cable cross over': '1269',
 }
 
+// Peak's own lifts, by the names the other apps give them. These resolve through
+// peak/gymmap.js, so an imported "Squat (Barbell)" lands on the exact library exercise
+// Peak's program uses for its slot, and the session can feed the lift log. They are
+// checked before the general table above (which, for one, files "lat pulldown" under a
+// different pulldown than the one Peak's Pull slot demonstrates).
+const PEAK_ALIAS = {
+  'Back squat': ['squat', 'back squat', 'barbell squat', 'barbell back squat', 'high bar squat', 'low bar squat'],
+  'Leg press': ['leg press', 'leg press machine', 'sled leg press', '45 degree leg press'],
+  'Goblet squat': ['goblet squat', 'dumbbell goblet squat'],
+  'Romanian deadlift': ['romanian deadlift', 'rdl', 'barbell romanian deadlift', 'barbell rdl'],
+  'Deadlift': ['deadlift', 'barbell deadlift', 'conventional deadlift'],
+  'Hip thrust': ['hip thrust', 'hip thrusts', 'barbell hip thrust'],
+  'Bench press': ['bench press', 'barbell bench press', 'flat bench press', 'flat barbell bench press'],
+  'Dumbbell press': ['dumbbell press', 'dumbbell bench press', 'flat dumbbell press', 'flat dumbbell bench press'],
+  'Push-up': ['push up', 'pushup', 'pushups'],
+  'Barbell row': ['barbell row', 'bent over row', 'bent over barbell row', 'barbell bent over row'],
+  'Pull-up': ['pull up', 'pullup', 'pullups'],
+  'Lat pulldown': ['lat pulldown', 'lat pull down', 'pulldown', 'cable lat pulldown', 'lat pulldown machine'],
+  'Overhead press': ['overhead press', 'military press', 'shoulder press', 'barbell overhead press', 'barbell shoulder press', 'standing overhead press'],
+  'Dumbbell shoulder press': ['dumbbell shoulder press', 'dumbbell overhead press', 'seated dumbbell shoulder press', 'seated dumbbell press'],
+}
+
 let ALIAS_IDX = null
 const aliasIndex = () => {
   if (!ALIAS_IDX) {
     ALIAS_IDX = new Map()
-    for (const k in ALIAS_EX) ALIAS_IDX.set(wordsOf(k).sort().join(' '), ALIAS_EX[k])
+    for (const k in ALIAS_EX) ALIAS_IDX.set(keyOf(k), ALIAS_EX[k])
+    for (const lift in PEAK_ALIAS) {
+      const id = exIdOf(lift)
+      if (!id) continue
+      ALIAS_IDX.set(keyOf(lift), id)
+      for (const k of PEAK_ALIAS[lift]) ALIAS_IDX.set(keyOf(k), id)
+    }
   }
   return ALIAS_IDX
 }
@@ -190,8 +228,8 @@ const aliasIndex = () => {
  * Curated alias first, then an exact word-bag match, then entries that contain every
  * word of the query — but only when exactly one candidate is that close. Guessing
  * between "barbell bench press" and "dumbbell bench press" would file years of training
- * under the wrong lift, which is worse than leaving it as a custom exercise the user can
- * see and fix.
+ * under the wrong lift, which is worse than keeping the name the file used, which the
+ * person can see and recognise.
  */
 export function matchExercise(name) {
   const idx = buildIndex()
@@ -218,31 +256,12 @@ export function matchExercise(name) {
   return ties === 1 ? best : null
 }
 
-// Categories the exporters use -> the dataset's body parts, for exercises we invent.
-const CATEGORY_BP = {
-  chest: 'chest', back: 'back', lats: 'back', shoulders: 'shoulders', delts: 'shoulders',
-  legs: 'upper legs', quads: 'upper legs', hamstrings: 'upper legs', glutes: 'upper legs',
-  calves: 'lower legs', abs: 'waist', core: 'waist', obliques: 'waist',
-  arms: 'upper arms', biceps: 'upper arms', triceps: 'upper arms', forearms: 'lower arms',
-  cardio: 'cardio', 'full body': 'upper legs', olympic: 'upper legs', neck: 'neck',
-}
-
 /* ----------------------------------------------------------- conversion --- */
 
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : 0 }
-// An effort rating out of someone else's export. A blank cell means "not rated" and has to
-// stay absent rather than becoming 0 — and 0 itself means opposite things on the two scales:
-// RIR 0 is a set taken to failure and worth keeping, while RPE has no 0 (the scale is 1–10),
-// so an app writing 0 for "nothing here" must not be read as an effort. Ratings above the
-// scale are capped rather than dropped — the set was still rated, just written oddly.
-const effortNum = (raw, zeroMeansRated) => {
-  const s = String(raw ?? '').trim()
-  if (!s) return null
-  const n = parseFloat(s.replace(',', '.'))
-  if (!isFinite(n) || n < 0 || (n === 0 && !zeroMeansRated)) return null
-  return Math.min(10, Math.round(n * 100) / 100)
-}
 const LB_TO_KG = 0.45359237
+const lbToKg = x => Math.round(x * LB_TO_KG * 10) / 10
+const r2 = x => Math.round(x * 100) / 100
 const p2 = n => String(n).padStart(2, '0')
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }
 
@@ -267,19 +286,23 @@ export function parseWhen(s) {
   return null
 }
 const hm = (h, mi) => (h === undefined ? null : (parseInt(h, 10) || 0) * 3600000 + (parseInt(mi, 10) || 0) * 60000)
+// a date that exists: "2024-13-45" parses as text but is no day
+const realDay = d => {
+  const [y, m, dd] = d.split('-').map(Number), x = new Date(y, m - 1, dd)
+  return y >= 1990 && y <= 2100 && x.getMonth() === m - 1 && x.getDate() === dd
+}
 
-/** "HH:MM:SS" · "MM:SS" · "90" -> minutes */
-function toMinutes(v) {
+/** "HH:MM:SS" · "MM:SS" · "2h 38m" · "90" (minutes) -> seconds */
+function toSeconds(v) {
   const s = String(v ?? '').trim()
   if (!s) return 0
   if (s.includes(':')) {
     const p = s.split(':').map(x => parseInt(x, 10) || 0)
-    const sec = p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]
-    return Math.round(sec / 60 * 10) / 10
+    return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]
   }
-  const m = s.match(/(\d+)\s*h/i), mm = s.match(/(\d+)\s*m/i)      // Strong's "2h 38m"
-  if (m || mm) return (m ? +m[1] * 60 : 0) + (mm ? +mm[1] : 0)
-  return Math.round(num(s) * 10) / 10
+  const h = s.match(/(\d+)\s*h/i), m = s.match(/(\d+)\s*m/i)      // Strong's "2h 38m"
+  if (h || m) return (h ? +h[1] * 3600 : 0) + (m ? +m[1] * 60 : 0)
+  return Math.round(num(s) * 60)
 }
 const KM = { m: 0.001, km: 1, cm: 0.00001, in: 0.0000254, ft: 0.0003048, yd: 0.0009144, mi: 1.609344 }
 const toKm = (v, unit) => num(v) * (KM[String(unit || 'km').toLowerCase().trim()] ?? 1)
@@ -287,25 +310,34 @@ const toKm = (v, unit) => num(v) * (KM[String(unit || 'km').toLowerCase().trim()
 /* --------------------------------------------------------------- parse ---- */
 
 /**
- * Read an export into workouts openGym understands, WITHOUT touching state — the caller
- * shows the summary for confirmation first. Nothing here throws on a bad row: a history
- * of several thousand sets will contain oddities, and losing the file over one of them
- * helps nobody. Bad rows are counted and reported instead.
+ * Read an export into Peak workouts, WITHOUT touching state — the caller shows the summary
+ * for confirmation first. Nothing here throws on a bad row: a history of several thousand
+ * sets will contain oddities, and losing the file over one of them helps nobody. Bad rows
+ * are counted and reported instead.
+ *
+ * Weights come out in kg. A row that names its unit (FitNotes writes one next to every
+ * set, Hevy and FitNotes iOS have a kg or lbs column) is converted on its own, so a history
+ * recorded partly in lb and partly in kg comes out right. A file that says nothing (Strong)
+ * is read in `assume`; `askUnit` is then true so the caller can ask which it is.
  */
-export function parseWorkoutCSV(text, { unit = 'kg' } = {}) {
+export function parseWorkoutCSV(text, { assume = 'kg' } = {}) {
   const rows = parseCSV(text)
   if (rows.length < 2) return { error: 'empty' }
   const map = mapHeader(rows[0])
   const source = detectSource(rows[0])
+  const sourceId = SOURCE_ID[source] || 'csv'
   const dateCol = map.date !== undefined ? 'date' : map.startTime !== undefined ? 'startTime' : null
   if (!dateCol || map.exercise === undefined) return { error: 'unrecognised' }
+  // Strong has both: Seconds is the set's own time and Duration the whole workout's.
+  // Everywhere else a Time column is per set (FitNotes).
+  const sessionTime = map.seconds !== undefined && map.time !== undefined
 
-  const resolved = new Map()          // exercise name -> dataset id | null, resolved once
+  const resolved = new Map()          // exercise name key -> dataset id | null, resolved once
   const byDate = new Map()
-  const created = new Map()
-  const unmatched = new Set()
-  let sets = 0, skipped = 0, matched = 0, warmups = 0, rpeSets = 0, rirSets = 0
-  let sawLb = false, sawKg = false
+  const matchedNames = new Set()
+  const unmatched = new Map()         // name key -> the first spelling the file used
+  let sets = 0, skipped = 0, warmups = 0
+  let sawLb = false, sawKg = false, sawBare = false
 
   const cell = (r, f) => (map[f] === undefined ? '' : String(r[map[f]] ?? '').trim())
 
@@ -313,7 +345,9 @@ export function parseWorkoutCSV(text, { unit = 'kg' } = {}) {
     const r = rows[i]
     const name = cell(r, 'exercise')
     const when = parseWhen(cell(r, dateCol))
-    if (!name || !when) { skipped++; continue }
+    if (!name || !when || !realDay(when.d)) { skipped++; continue }
+    // Strong writes the rest between sets as rows of their own
+    if (/rest/i.test(cell(r, 'setOrder'))) { skipped++; continue }
 
     // explicit kg/lb columns beat a generic column plus a unit column
     let w = 0, rowUnit = ''
@@ -324,114 +358,99 @@ export function parseWorkoutCSV(text, { unit = 'kg' } = {}) {
       const u = cell(r, 'weightUnit').toLowerCase()
       rowUnit = u.startsWith('lb') ? 'lb' : u.startsWith('kg') ? 'kg' : ''
     }
-    if (rowUnit === 'lb') sawLb = true
-    if (rowUnit === 'kg') sawKg = true
+    w = Math.max(0, w)
+    if (w) {
+      if (rowUnit === 'lb') sawLb = true
+      else if (rowUnit === 'kg') sawKg = true
+      else sawBare = true
+    }
 
-    const reps = Math.round(num(cell(r, 'reps')))
-    const secs = num(cell(r, 'seconds'))
-    const mins = secs > 0 ? Math.round(secs / 60 * 10) / 10 : toMinutes(cell(r, 'time'))
-    const km = map.distanceKm !== undefined && cell(r, 'distanceKm')
+    const reps = Math.max(0, Math.round(num(cell(r, 'reps'))))
+    const secs = map.seconds !== undefined ? Math.max(0, Math.round(num(cell(r, 'seconds')))) : toSeconds(cell(r, 'time'))
+    const km = Math.max(0, map.distanceKm !== undefined && cell(r, 'distanceKm')
       ? num(cell(r, 'distanceKm'))
-      : toKm(cell(r, 'distance'), cell(r, 'distanceUnit'))
-    if (!w && !reps && !mins && !km) { skipped++; continue }
-    if (/warm/i.test(cell(r, 'setType'))) warmups++
+      : toKm(cell(r, 'distance'), cell(r, 'distanceUnit')))
+    if (!w && !reps && !secs && !km) { skipped++; continue }
+    const warm = /warm/i.test(cell(r, 'setType')) || /^w$/i.test(cell(r, 'setOrder'))
+    if (warm) warmups++
 
-    const key = keyOf(name)
+    const key = keyOf(name) || name.toLowerCase()
     let id = resolved.get(key)
     if (id === undefined) { id = matchExercise(name); resolved.set(key, id) }
-    if (id) matched++
-    else {
-      let c = created.get(key)
-      if (!c) {
-        c = {
-          id: 'im' + uid(), n: name.toLowerCase(), custom: true, eq: 'custom', tg: '', desc: '',
-          bp: CATEGORY_BP[cell(r, 'category').toLowerCase()] || (km || (mins && !reps) ? 'cardio' : 'upper legs'),
-        }
-        created.set(key, c)
-        unmatched.add(name)
-      }
-      id = c.id
-    }
+    if (id) matchedNames.add(name)
+    else if (!unmatched.has(key)) unmatched.set(key, name.slice(0, 80))
 
-    const isCardio = (km > 0 || mins > 0) && !reps
     // `u` carries the row's own unit into the conversion pass below and is dropped there —
     // it never reaches the stored set.
-    const set = isCardio
-      ? { min: mins || 0, speed: mins > 0 ? Math.round(km / (mins / 60) * 10) / 10 : 0, done: true }
-      : { w, r: reps || 0, done: true, u: rowUnit }
-    // Effort rides along only where the app can show it again: a weighted rep set. A treadmill
-    // row with an RPE would have nowhere to put it. A set is kept on one scale, so a file
-    // carrying both columns is read as RIR — the same precedence setLabel reads them back with.
-    if (!isCardio) {
-      const rir = effortNum(cell(r, 'rir'), true)
-      const rpe = rir == null ? effortNum(cell(r, 'rpe'), false) : null
-      if (rir != null) { set.rir = rir; rirSets++ }
-      else if (rpe != null) { set.rpe = rpe; rpeSets++ }
-    }
+    const set = { w, r: reps, done: true, u: rowUnit }
+    // time and distance only where there are no reps: FitNotes fills Time on a held or cardio
+    // set, and a rep set's stopwatch reading is not something Peak has a place for
+    if (!reps && secs) set.sec = secs
+    if (!reps && km) set.km = r2(km)
+    if (warm) set.warm = 1
 
     let day = byDate.get(when.d)
     if (!day) {
-      day = { ex: new Map(), name: cell(r, 'workoutName') || '', start: when.t, end: null }
+      day = { ex: new Map(), name: '', start: when.t, end: null, dur: 0 }
       byDate.set(when.d, day)
     }
-    if (!day.name) day.name = cell(r, 'workoutName') || ''
+    if (!day.name) day.name = cell(r, 'workoutName').slice(0, 60)
+    if (day.start == null && when.t != null) day.start = when.t
     if (map.endTime !== undefined) { const e = parseWhen(cell(r, 'endTime')); if (e && e.t != null) day.end = e.t }
-    else if (map.time !== undefined && !map.seconds && reps) { /* FitNotes' Time is per-set */ }
-    if (!day.ex.has(id)) day.ex.set(id, [])
-    day.ex.get(id).push(set)
+    else if (sessionTime && !day.dur && /[hm:]/i.test(cell(r, 'time'))) day.dur = toSeconds(cell(r, 'time'))
+    const ek = id || 'n:' + key
+    if (!day.ex.has(ek)) day.ex.set(ek, id ? { id, sets: [] } : { id: null, name: unmatched.get(key), sets: [] })
+    day.ex.get(ek).sets.push(set)
     sets++
   }
 
-  // lb -> kg only where a row disagrees with the profile. The app never converts units on
-  // its own, so importing unconverted would silently rewrite someone's numbers.
-  // Converting PER ROW matters: apps like FitNotes write the unit next to every set, and a
-  // history recorded partly in lb and partly in kg used to be taken over as-is, turning
-  // "185 lb" into 185 kg.
+  // A row without its own unit follows the file's; a file that says nothing is read in `assume`.
   const fileUnit = sawLb && !sawKg ? 'lb' : sawKg && !sawLb ? 'kg' : ''
   const mixedUnits = sawLb && sawKg
-  const toKg = x => Math.round(x * LB_TO_KG * 10) / 10
-  const toLb = x => Math.round(x / LB_TO_KG * 10) / 10
-  // A row without its own unit follows the file's, and a file that says nothing is taken
-  // to already be in the profile's unit.
-  const convRow = s => {
-    const u = s.u || fileUnit
-    if (!u || u === unit) return s.w
-    return u === 'lb' ? toKg(s.w) : toLb(s.w)
-  }
-  const converted = (!!fileUnit && fileUnit !== unit) || mixedUnits
+  const bare = fileUnit || (assume === 'lb' ? 'lb' : 'kg')
+  const kgOf = s => ((s.u || bare) === 'lb' ? lbToKg(s.w) : r2(s.w))
 
   const dates = [...byDate.keys()].sort()
   const workouts = dates.map(d => {
     const day = byDate.get(d)
-    const entries = [...day.ex.entries()].map(([id, ss]) => {
-      const conv2 = ss.map(({ u, ...s }) => (s.w !== undefined ? { ...s, w: convRow({ ...s, u }) } : s))
-      const mx = Math.max(0, ...conv2.map(s => s.w || 0))
-      return { id, sets: conv2, topW: mx || null }
+    const entries = [...day.ex.values()].map(e => {
+      const slot = e.id ? slotOfEx(e.id) : null
+      const ss = e.sets.map(({ u, ...s }) => ({ ...s, w: kgOf({ w: s.w, u }) }))
+      // held or cardio work: no reps anywhere, only time (the guided workout marks its holds the same way)
+      const timed = ss.every(x => !x.r) && ss.some(x => x.sec) ? { timed: true } : {}
+      return e.id ? { id: e.id, ...(slot ? { slot } : {}), ...timed, sets: ss } : { id: null, name: e.name, ...timed, sets: ss }
     })
-    const base = new Date(d + 'T00:00:00').getTime()
-    const start = base + (day.start ?? 18 * 3600000)
-    const end = day.end != null ? base + day.end : start
-    const w = {
-      id: 'iw' + uid(), d, start, end: end > start ? end : start,
-      routineId: null, name: day.name || 'Imported', entries, prs: [],
+    const w = { id: 'iw' + uid(), d, name: day.name || 'Imported', session: null, imported: sourceId, entries }
+    // Only a clock the file actually had: an imported day without one has no start or end.
+    if (day.start != null) {
+      const [y, m, dd] = d.split('-').map(Number)
+      w.start = new Date(y, m - 1, dd).getTime() + day.start
+      const end = day.end != null ? new Date(y, m - 1, dd).getTime() + day.end : day.dur ? w.start + day.dur * 1000 : 0
+      if (end > w.start) w.end = end
+      else if (day.end != null && day.end < day.start) w.end = end + 86400000      // finished after midnight
     }
-    w.vol = entries.reduce((a, e) => a + e.sets.reduce((b, s) => b + (s.w || 0) * (s.r || 0), 0), 0)
     return w
   })
 
   return {
-    kind: 'workouts', source, workouts, customEx: [...created.values()],
+    kind: 'workouts', source, sourceId, workouts,
     // distinct library exercises behind the matched rows — the summary calls this
     // "exercises matched", and counting rows there made three exercises read as five
     matched: new Set([...resolved.values()].filter(Boolean)).size,
-    matchedSets: matched,
-    created: created.size, unmatchedNames: [...unmatched].sort(),
-    sets, skipped, warmups, fileUnit, mixedUnits, converted, rpeSets, rirSets,
+    matchedNames: [...matchedNames].sort(),
+    unmatchedNames: [...unmatched.values()].sort(),
+    sets, skipped, warmups,
+    fileUnit, mixedUnits, askUnit: sawBare && !fileUnit, assumed: bare,
+    converted: sawLb || (sawBare && bare === 'lb'),
     from: dates[0] || null, to: dates[dates.length - 1] || null,
   }
 }
 
 /* ------------------------------------------------------- body weight ------ */
+
+const HEALTH_MARK = 'HKQuantityTypeIdentifierBodyMass'
+// the range Peak's own weight form accepts; anything else is a typo or a different quantity
+const BW_OK = kg => kg >= 40 && kg <= 200
 
 /**
  * Body-weight history from Apple Health, or any CSV with a date and a weight.
@@ -440,13 +459,17 @@ export function parseWorkoutCSV(text, { unit = 'kg' } = {}) {
  * it step counts and heart rate. Building a DOM would blow up the tab, so the body-mass
  * records are pulled out with a scan instead. Health writes weights in the unit the
  * phone is set to and labels each record, so the unit is read per record.
+ * Comes out in kg, one value per day (the last weigh-in of the day).
  */
-export function parseBodyweight(text, { unit = 'kg' } = {}) {
+export function parseBodyweight(text, { assume = 'kg' } = {}) {
   const s = String(text)
-  const out = new Map()          // iso date -> { w, t }  (one weigh-in per day, the last)
-  let fileUnit = ''
+  const out = new Map()          // iso date -> weight as written (the day's last record wins)
+  const unitOf = new Map()       // iso date -> the unit that record named
+  let fileUnit = '', source = 'CSV', sourceId = 'csv', askUnit = false
 
-  if (s.includes('HKQuantityTypeIdentifierBodyMass')) {
+  // markup is a Health export (or nothing usable), never a CSV
+  if (s.includes(HEALTH_MARK) || /^\uFEFF?\s*</.test(s)) {
+    source = 'Apple Health'; sourceId = 'apple-health'
     const re = /<Record[^>]*type="HKQuantityTypeIdentifierBodyMass"[^>]*>/g
     let m
     while ((m = re.exec(s))) {
@@ -456,9 +479,11 @@ export function parseBodyweight(text, { unit = 'kg' } = {}) {
       const u = /unit="([^"]+)"/.exec(tag)
       if (!val || !dt) continue
       const when = parseWhen(dt[1])
-      if (!when) continue
-      if (u) fileUnit = /lb/i.test(u[1]) ? 'lb' : 'kg'
-      out.set(when.d, { w: parseFloat(val[1]), t: new Date(dt[1]).getTime() || null })
+      if (!when || !realDay(when.d)) continue
+      const ru = u ? (/lb/i.test(u[1]) ? 'lb' : /^st/i.test(u[1]) ? 'st' : 'kg') : ''
+      if (ru) fileUnit = ru
+      out.set(when.d, parseFloat(val[1]))
+      unitOf.set(when.d, ru)
     }
   } else {
     const rows = parseCSV(s)
@@ -470,57 +495,98 @@ export function parseBodyweight(text, { unit = 'kg' } = {}) {
     if (wCol === undefined || dCol === undefined) return { error: 'unrecognised' }
     if (map.weightKg !== undefined) fileUnit = 'kg'
     else if (map.weightLb !== undefined) fileUnit = 'lb'
+    else askUnit = true
     for (let i = 1; i < rows.length; i++) {
       const when = parseWhen(String(rows[i][dCol] ?? ''))
       const w = num(rows[i][wCol])
-      if (!when || !w) continue
-      out.set(when.d, { w, t: new Date(when.d).getTime() + (when.t ?? 0) })
+      if (!when || !realDay(when.d) || !w) continue
+      out.set(when.d, w)
     }
   }
 
-  if (!out.size) return { error: 'unrecognised' }
-  const converted = !!fileUnit && fileUnit !== unit
-  const conv = converted
-    ? (fileUnit === 'lb' ? x => Math.round(x * LB_TO_KG * 10) / 10 : x => Math.round(x / LB_TO_KG * 10) / 10)
-    : x => Math.round(x * 10) / 10
-  const dates = [...out.keys()].sort()
+  const bare = fileUnit || (assume === 'lb' ? 'lb' : 'kg')
+  let converted = false
+  const kgOf = d => {
+    const u = unitOf.get(d) || bare, w = out.get(d)
+    if (u !== 'kg') converted = true
+    return Math.round(w * (u === 'lb' ? LB_TO_KG : u === 'st' ? 6.35029318 : 1) * 10) / 10
+  }
+  const weights = [...out.keys()].sort().map(d => ({ d, kg: kgOf(d) })).filter(x => BW_OK(x.kg))
+  if (!weights.length) return { error: sourceId === 'csv' ? 'unrecognised' : 'nothing' }
   return {
-    kind: 'bodyweight', source: 'Apple Health',
-    bodyweight: dates.map(d => ({ d, w: conv(out.get(d).w), t: out.get(d).t || new Date(d).getTime() })),
-    fileUnit, converted, from: dates[0], to: dates[dates.length - 1],
+    kind: 'bodyweight', source, sourceId, weights,
+    fileUnit, askUnit, assumed: bare, converted,
+    from: weights[0].d, to: weights[weights.length - 1].d,
   }
 }
 
-/** Sniff the file and parse it as whatever it is. */
+/** Sniff the text and parse it as whatever it is. */
 export function parseImport(text, opts) {
   const s = String(text)
   if (s.includes('HKQuantityTypeIdentifier') || /^\s*</.test(s)) return parseBodyweight(s, opts)
   const asWorkouts = parseWorkoutCSV(s, opts)
-  if (!asWorkouts.error) return asWorkouts
+  if (!asWorkouts.error) return asWorkouts.workouts.length ? asWorkouts : { error: 'nothing' }
   const asWeights = parseBodyweight(s, opts)
   return asWeights.error ? asWorkouts : asWeights
 }
 
-/* --------------------------------------------------------------- merge ---- */
+/* ---------------------------------------------------------------- files --- */
 
-/** Merge into state. Existing days win — importing twice never duplicates a workout. */
-export function mergeImport(S, parsed) {
-  if (parsed.kind === 'bodyweight') {
-    const have = new Set(S.bodyweight.map(b => b.d))
-    const fresh = parsed.bodyweight.filter(b => !have.has(b.d))
-    S.bodyweight = [...S.bodyweight, ...fresh].sort((a, b) => (a.d < b.d ? -1 : 1))
-    return { added: fresh.length, skipped: parsed.bodyweight.length - fresh.length }
+const CSV_MAX = 40 * 1024 * 1024     // a decade of sets is a few MB; past this it is not a set log
+const TAG_MAX = 4096
+
+// Pull the body-mass <Record> tags out of a Health export chunk by chunk, so a 700 MB
+// export.xml never has to exist as one string. Returns the tags joined, ready for parseBodyweight.
+async function scanHealth(file) {
+  const dec = new TextDecoder()
+  const reader = file.stream().getReader()
+  const tags = []
+  let tail = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    const s = tail + (done ? dec.decode() : dec.decode(value, { stream: true }))
+    const re = /<Record[^>]*type="HKQuantityTypeIdentifierBodyMass"[^>]*>/g
+    let m, end = 0
+    while ((m = re.exec(s))) { tags.push(m[0]); end = re.lastIndex }
+    // whatever follows the last '>' may be the start of a tag cut by the chunk boundary
+    tail = s.slice(Math.max(end, s.lastIndexOf('>') + 1)).slice(-TAG_MAX)
+    if (done) break
   }
-  const have = new Set(S.workouts.map(w => w.d))
-  const fresh = parsed.workouts.filter(w => !have.has(w.d))
-  const used = new Set(fresh.flatMap(w => w.entries.map(e => e.id)))
-  const customs = parsed.customEx.filter(c => used.has(c.id) && !EXIDX[c.id])
-  S.customEx = [...(S.customEx || []), ...customs]
-  S.workouts = [...S.workouts, ...fresh].sort((a, b) => (a.d < b.d ? -1 : 1))
-  // seed the weight suggestions from the newest imported set of each lift
-  fresh.forEach(w => w.entries.forEach(e => {
-    const mx = Math.max(0, ...e.sets.map(s => s.w || 0), e.topW || 0)
-    if (mx > 0) { const cur = S.exWeights[e.id]; if (!cur || w.d >= cur.d) S.exWeights[e.id] = { w: mx, d: w.d } }
-  }))
-  return { added: fresh.length, skipped: parsed.workouts.length - fresh.length }
+  return tags.join('\n')
+}
+
+/**
+ * Read a chosen file and parse it. Resolves to a parse result, or to {error} with one of
+ *   'zip' | 'big' | 'unreadable' | 'empty' | 'unrecognised' | 'nothing'.
+ * The result carries `text` (the CSV text, or the few Health records that mattered) so the
+ * caller can parse again with another `assume` unit without reading the file twice.
+ */
+export async function readImportFile(file, opts) {
+  try {
+    const name = String(file.name || '').toLowerCase()
+    if (name.endsWith('.zip') || /zip/.test(file.type || '')) return { error: 'zip' }
+    const head = await file.slice(0, 2048).text()
+    let text
+    if (/^﻿?\s*</.test(head)) {
+      text = await scanHealth(file)
+      if (!text) return { error: 'nothing' }
+    } else {
+      if (file.size > CSV_MAX) return { error: 'big' }
+      text = await file.text()
+    }
+    const parsed = parseImport(text, opts)
+    return parsed.error ? parsed : { ...parsed, text }
+  } catch {
+    return { error: 'unreadable' }
+  }
+}
+
+/** What to tell the person for each error code. */
+export const IMPORT_ERRORS = {
+  zip: 'That is a zip archive. Unzip it first, then choose the CSV inside it (for Apple Health: export.xml).',
+  big: 'That file is too large to be a workout export.',
+  unreadable: 'That file could not be read. Export it again and try once more.',
+  empty: 'That file is empty.',
+  unrecognised: 'The columns in that file are not recognised. It needs a date, an exercise name and weight, reps or time. FitNotes, Strong and Hevy exports work as they are.',
+  nothing: 'There is nothing to import in that file: no sets, and no body-weight records.',
 }

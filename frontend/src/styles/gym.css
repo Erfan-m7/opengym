@@ -1,0 +1,297 @@
+/* Gym slice: session targets, the program, the lift log, recommendations, the tutorial sheet and
+   history. Built on the design system's tokens and classes; only what those do not cover is here,
+   prefixed gy-. The target list is also shown on Today, so this file must not assume the Gym page. */
+
+:root{--gy-ink:var(--acc)}
+/* small accent-coloured text needs the darker accent on a light surface */
+:root[data-theme="light"]{--gy-ink:var(--acc-2)}
+
+.gy-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* a text button: small type, finger-sized target */
+.gy-link{
+  display:inline-flex;align-items:center;min-height:44px;padding:0 2px;
+  color:var(--gy-ink);font-size:14px;font-weight:500;letter-spacing:-.006em;text-align:left;
+}
+.gy-link:active{opacity:.6}
+
+.gy-eye{font-size:12px;font-weight:600;line-height:1.3;letter-spacing:.05em;text-transform:uppercase;color:var(--label-2)}
+.gy-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* chips that sit on a card take the nested fill; 40px tall with a 44px target */
+.gy-chips{display:flex;flex-wrap:wrap;gap:7px}
+.gy-chips .chip{min-height:40px;background:var(--surface-2);position:relative}
+.gy-chips .chip::after{content:'';position:absolute;inset:-2px 0}
+.gy-chips .chip:active{background:var(--surface-3)}
+.gy-chips .chip.on{background:var(--acc);color:var(--on-acc)}
+
+/* ---------------------------------------------------------- target list -- */
+.gy-sess{margin:0 0 2px;color:var(--label-2)}
+.gy-sess b{color:var(--label);font-weight:600}
+.gy-tgts{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.gy-tgts li{position:relative;display:flex;align-items:stretch;min-width:0}
+.gy-tgts li+li::before,.gy-tl>.gy-tgts li:first-child::before{
+  content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep);
+}
+.gy-tg{
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:48px;padding:7px 0;text-align:left;color:inherit;font-size:16px;line-height:1.3;letter-spacing:-.009em;
+}
+button.gy-tg{transition:opacity var(--fast)}
+button.gy-tg:active{opacity:.55}
+.gy-tn{flex:1;min-width:0;overflow-wrap:anywhere}
+.gy-tg b.gy-num{font-weight:600}
+.gy-tgts li.new b.gy-num{color:var(--label-2);font-weight:500}
+.gy-tgts li.acc .gy-tn,.gy-tgts li.acc .gy-num{color:var(--label-2)}
+.gy-tgts li.acc .gy-num{font-weight:500;font-size:15px}
+.gy-rr{display:block;font-weight:400}
+.gy-up{color:var(--gy-ink);font-weight:700}
+.gy-play{
+  flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;
+  background:var(--acc-soft);color:var(--gy-ink);font-size:12px;
+}
+.gy-play .icn{fill:currentColor;stroke:none;margin-left:1px}
+.gy-adjl{display:flex;gap:8px;align-items:baseline;margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--orange);font-weight:500}
+:root[data-theme="light"] .gy-adjl{color:#b25000}
+.gy-adjd{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--orange);flex:none;margin-left:6px;transform:translateY(-1px)}
+.gy-adjl .gy-adjd{margin-left:0}
+.gy-adjl.nt,:root[data-theme="light"] .gy-adjl.nt{color:var(--label-2);font-weight:400}
+.gy-adjl.nt .gy-adjd{background:var(--label-3)}
+.gy-warm{margin-top:8px}
+.gy-gx>.gy-tgts{margin-top:0}
+.gy-gx>:last-child{margin-bottom:6px}
+
+/* a pick the person added: the row, then a remove button */
+.gy-x{
+  flex:none;width:44px;min-height:44px;display:grid;place-items:center;margin-right:-10px;
+  color:var(--label-2);font-size:15px;--icon-stroke:2.2;
+}
+.gy-x:active{color:var(--label)}
+
+/* ------------------------------------------------------------- the page -- */
+.gy-tabs{
+  position:sticky;top:0;z-index:5;margin:-6px calc(var(--pad) * -1) 12px;
+  padding:calc(var(--sat) + 6px) var(--pad) 8px;background:var(--bg);
+}
+.gy-tabs .seg button{min-height:36px}
+.gy-sec{margin:22px 0 0;scroll-margin-top:64px}
+.gy-sec:focus{outline:none}
+.gy-h{display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:0 4px 8px}
+.gy-h h2{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.021em}
+.gy-h .gy-link{min-height:0;position:relative}
+.gy-h .gy-link::after{content:'';position:absolute;inset:-13px -6px}
+.card h2.gy-ch,.card h2.gy-ph{font-size:17px;font-weight:600;letter-spacing:-.012em;color:var(--label);margin:0 0 8px}
+
+/* today's session */
+.gy-today{display:flex;flex-direction:column;gap:10px}
+.gy-th{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card h2.gy-eye{font-size:12px;font-weight:600;letter-spacing:.05em;color:var(--label-2);margin:0}
+.gy-today .gy-tl .pk-why summary{min-height:40px}
+.gy-mine{margin-top:-6px}
+.gy-mine li:first-child::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
+.gy-done{font-size:16px;line-height:1.35}
+.gy-cap{line-height:1.4}
+.gy-cap b{font-weight:600}
+.gy-nudge{align-self:center;min-height:36px}
+
+/* ----------------------------------------------------------- the program -- */
+.gy-prog{display:flex;flex-direction:column;gap:6px}
+.gy-pcols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.gy-pcol{
+  display:flex;flex-direction:column;gap:2px;padding:12px 12px 4px;min-width:0;
+  border-radius:var(--r);box-shadow:inset 0 0 0 var(--hair) var(--sep);
+}
+.gy-pcol.nx{box-shadow:inset 0 0 0 1.5px var(--acc-line);background:var(--acc-soft)}
+.gy-pcol>b,.gy-pfold>summary>b{font-size:17px;font-weight:600;letter-spacing:-.012em}
+.gy-pcol .gy-tgts{margin-top:8px}
+.gy-pcol .gy-tgts li:first-child::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
+.gy-pcol .gy-tg{font-size:15px;min-height:44px}
+.gy-pfold{padding-bottom:12px}
+.gy-pfold[open]{padding-bottom:4px}
+.gy-pfold>summary{
+  list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;
+  min-height:44px;
+}
+.gy-pfold>summary::-webkit-details-marker{display:none}
+.gy-pfold>summary>*{grid-column:1}
+.gy-pfold>summary::after{
+  content:'';grid-column:2;grid-row:1 / span 3;width:8px;height:8px;margin-right:4px;
+  border-right:2px solid var(--label-2);border-bottom:2px solid var(--label-2);
+  transform:rotate(45deg);transition:transform var(--fast);
+}
+.gy-pfold[open]>summary::after{transform:rotate(-135deg)}
+.gy-rules{margin:0 0 6px;padding-left:18px;display:flex;flex-direction:column;gap:5px;line-height:1.4}
+
+/* ---------------------------------------------------------- the lift log -- */
+.gy-gp{display:flex;flex-direction:column;gap:6px;min-width:0;padding:0 4px 10px}
+.gy-gmiss{padding:0 4px 8px}
+.gy-goal{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 4px 10px}
+.gy-goal .gy-link{min-height:0;position:relative}
+.gy-goal .gy-link::after{content:'';position:absolute;inset:-13px -8px}
+.gy-goalf{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.gy-goalf .field{flex:1;min-width:0}
+.gy-goalf .btn{flex:none;min-height:44px}
+
+.card.gy-sum,.card.gy-form{padding:4px 14px}
+.gy-lsr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:11px 0;position:relative}
+.gy-lsr+.gy-lsr::before,.gy-fa::before,.gy-lift+.gy-lift::before,.gy-more::before{
+  content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep);
+}
+.gy-ln{font-weight:600}
+.gy-nx{grid-column:1 / -1;font-size:13px;color:var(--green);font-weight:600}
+:root[data-theme="light"] .gy-nx{color:#1d7a35}
+.gy-none{padding:16px 0;color:var(--label-2);text-align:center}
+.gy-fa{position:relative;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}
+.gy-fa .btn{min-height:44px}
+.gy-sum .gy-none+.gy-fa::before{display:none}
+.gy-err{color:var(--red);padding:0 0 10px;font-weight:500}
+:root[data-theme="light"] .gy-err{color:#c5221b}
+
+.gy-lift{
+  position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 0;align-items:end;
+}
+.gy-lx{grid-column:1 / -1;display:flex;flex-direction:column;gap:6px;min-width:0}
+.gy-ll{font-size:15px;font-weight:600;letter-spacing:-.006em}
+.gy-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gy-f label{font-size:12px;color:var(--label-2)}
+.field.gy-in{
+  background:var(--surface-2);padding:10px 12px;min-height:44px;text-align:left;
+  font-variant-numeric:tabular-nums;
+}
+.gy-hint{grid-column:1 / -1;font-size:13px;line-height:1.4;color:var(--label-2)}
+.gy-hint b{color:var(--green);font-weight:600}
+:root[data-theme="light"] .gy-hint b{color:#1d7a35}
+.gy-more{position:relative}
+.gy-more>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;min-height:48px;
+  font-weight:500;font-size:16px;color:var(--gy-ink);
+}
+.gy-more>summary::-webkit-details-marker{display:none}
+.gy-more[open]>summary{display:none}
+.gy-how summary{min-height:40px}
+.gy-how p{padding-bottom:10px}
+
+.gy-sets{display:flex;flex-direction:column;gap:8px}
+.gy-sbars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.gy-sb{display:flex;flex-direction:column;align-items:center;gap:4px}
+.gy-sbt{position:relative;width:100%;max-width:56px;height:48px;background:var(--surface-2);border-radius:5px;display:flex;align-items:flex-end;overflow:hidden}
+.gy-sbt i{display:block;width:100%;background:var(--acc)}
+.gy-sb.ok .gy-sbt i{background:var(--green)}
+/* the dashed line is "about 10" on the 0 to 12 scale */
+.gy-sbt em{position:absolute;left:0;right:0;bottom:83.3%;border-top:1.5px dashed var(--label-3)}
+.gy-sb b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.gy-sb.zero b{color:var(--red)}
+:root[data-theme="light"] .gy-sb.zero b{color:#c5221b}
+
+.card.gy-hist{padding:0 14px}
+.gy-hist>summary{
+  list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:48px;
+  font-weight:600;font-size:16px;
+}
+.gy-hist>summary::-webkit-details-marker{display:none}
+.gy-hist>summary::after{
+  content:'';width:8px;height:8px;margin-right:4px;border-right:2px solid var(--label-2);border-bottom:2px solid var(--label-2);
+  transform:rotate(45deg);transition:transform var(--fast);
+}
+.gy-hist[open]>summary::after{transform:rotate(-135deg)}
+.gy-hl{display:flex;flex-direction:column}
+.gy-hb{
+  position:relative;display:flex;flex-direction:column;gap:2px;padding:11px 0;min-height:48px;text-align:left;width:100%;
+}
+.gy-hb::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
+.gy-hb b{font-weight:600;font-size:16px}
+.gy-hb[aria-current] b{color:var(--gy-ink)}
+.gy-hb:active{opacity:.6}
+
+/* ------------------------------------------------------------- for you -- */
+.gy-prefs{display:flex;flex-direction:column;gap:14px}
+.gy-prefs.set{gap:12px;padding:12px 14px}
+.card h2.gy-ph{margin:0;font-size:20px;font-weight:700;letter-spacing:-.021em}
+.gy-prefs>p{margin-top:-8px;line-height:1.4}
+.gy-q{display:flex;flex-direction:column;gap:8px}
+.gy-ql{font-size:15px;font-weight:600;letter-spacing:-.006em}
+.gy-pline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gy-psum{display:flex;flex-direction:column;gap:1px;min-width:0}
+.gy-psum b{font-size:17px;font-weight:600;letter-spacing:-.012em}
+.gy-pline .btn{flex:none;min-height:44px}
+.gy-pc{display:flex;flex-direction:column;gap:14px;padding:2px 0 4px}
+
+.gy-wk{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;align-items:center}
+.gy-bm .bm-v{max-height:170px}
+.gy-bm .bm-ph{height:170px}
+.gy-wt{display:flex;flex-direction:column;gap:8px;min-width:0}
+.gy-wt .hm-legend{justify-content:flex-start;margin-top:2px;color:var(--label-2)}
+.gy-wt .mchip.miss{font-weight:600}
+:root[data-theme="light"] .gy-wt .mchip.miss{color:#b25000}
+
+.gy-grp{display:flex;flex-direction:column;gap:6px}
+.gy-grp.sig{box-shadow:inset 0 0 0 1.5px var(--acc-line)}
+.gy-gh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.gy-gh h3{font-size:20px;font-weight:700;line-height:1.2;letter-spacing:-.021em;min-width:0}
+.gy-gh .pk-tiny{flex:none;white-space:nowrap}
+.gy-gs{margin-top:-4px}
+.gy-why{color:var(--label-2);line-height:1.4;max-width:62ch}
+.gy-items{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.gy-it{position:relative;display:flex;align-items:center;gap:8px;padding:8px 0}
+.gy-it::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
+.gy-it:last-child{padding-bottom:0}
+.gy-im{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;text-align:left;color:inherit}
+.gy-im:active{opacity:.6}
+.gy-thumb{position:relative;flex:none;display:flex}
+.gy-tplay{
+  position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;
+  background:var(--acc);color:var(--on-acc);font-size:9px;box-shadow:0 0 0 2px var(--surface);
+}
+.gy-tplay .icn{fill:currentColor;stroke:none;margin-left:1px}
+.gy-in2{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.gy-inm{font-size:16px;font-weight:500;line-height:1.25;letter-spacing:-.009em;overflow-wrap:anywhere}
+.gy-irx{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font-size:14px;color:var(--label-2)}
+.gy-irx b{font-weight:600;color:var(--label);font-variant-numeric:tabular-nums}
+.gy-watch{font-size:13px;font-weight:600;color:var(--gy-ink)}
+.gy-picks{display:flex;gap:8px}
+.gy-picks .btn{flex:1 1 0;min-width:0;min-height:44px;font-weight:500}
+.gy-picks .btn .icn{--icon-stroke:2.4}
+.gy-picks.sm{flex:none;gap:6px}
+.gy-picks.sm .btn{flex:none;width:52px;padding:8px 0;gap:2px;font-weight:600}
+.gy-picks.sm .btn .icn{font-size:13px}
+.gy-how2{padding:0 4px 10px}
+.gy-foot{padding:4px 4px 0;max-width:62ch}
+
+/* ---------------------------------------------------- the tutorial sheet -- */
+.gy-xsw{margin-bottom:12px}
+.gy-xsw .chip{background:var(--surface-2);min-height:36px}
+.gy-xsw .chip.on{background:var(--acc)}
+.card.gy-xadd{display:flex;flex-direction:column;gap:12px}
+.gy-xrx{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.gy-xrx .pk-tiny{flex-basis:100%}
+.gy-xrx b{font-size:20px;font-weight:600;letter-spacing:-.021em;font-variant-numeric:tabular-nums}
+.card.gy-xm{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1fr);gap:14px;align-items:center}
+.gy-xbm .bm-v{max-height:140px}
+.gy-xbm .bm-ph{height:140px}
+.gy-xmt{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gy-xmt p{display:flex;flex-direction:column;gap:1px;font-size:15px;line-height:1.35}
+.gy-xmt b{font-weight:600}
+
+/* -------------------------------------------------------------- library -- */
+.gy-libn{padding:0 4px 10px}
+.gy-lsearch{margin-bottom:10px}
+.gy-lchips{margin-bottom:8px}
+.gy-lchips .chip{min-height:36px}
+.gy-lcount{padding:2px 4px 8px}
+
+/* -------------------------------------------------------------- history -- */
+.gy-hs{display:flex;flex-direction:column}
+.gy-w{display:flex;flex-direction:column;gap:4px;padding-bottom:6px}
+.gy-wh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.gy-wh h3{font-size:17px;font-weight:600;letter-spacing:-.012em}
+.gy-wh .pk-tiny{flex:none;white-space:nowrap;padding-top:3px}
+.gy-w .gy-tgts li:first-child::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
+.gy-w .gy-tg{font-size:15px}
+
+@media (min-width:1000px){
+  /* two columns: the session and program on the left, the lift log on the right */
+  .gy-cols>div:last-child>.gy-sec:first-child{margin-top:0}
+  .gy-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
+  .gy-hs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:start}
+  .gy-hs>.btn{grid-column:1 / -1}
+}

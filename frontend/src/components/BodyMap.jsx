@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MUSCLES, INERT, MUSCLE_NAME, levelsOf } from '../lib/muscles.js'
-import { t } from '../lib/i18n.js'
+import { MUSCLES, INERT, MUSCLE_NAME, levelsOf } from '../lib/muscle-map.js'
 
 // Front and back views of a body, each muscle shaded by how hard it was worked.
 //
@@ -38,7 +37,7 @@ function View({ view, levels, onMuscle, selected }) {
           d={d}
           onClick={onMuscle ? () => onMuscle(slug) : undefined}
         >
-          <title>{t(MUSCLE_NAME[slug])}</title>
+          <title>{MUSCLE_NAME[slug]}</title>
         </path>))}
     </svg>
   )
@@ -48,6 +47,7 @@ function View({ view, levels, onMuscle, selected }) {
  * <BodyMap load={{ chest: 12, … }} body="male" />
  * `load` is effective sets per muscle (see lib/muscles.js); shading is relative to
  * the hardest-worked muscle in that same load, so it always reads as a balance.
+ * `body` is 'male' | 'female'; callers pass state.prefs.body.
  */
 export default function BodyMap({ load = {}, body = 'male', onMuscle, selected, className = '' }) {
   const paths = useBodyPaths()
@@ -65,7 +65,7 @@ export default function BodyMap({ load = {}, body = 'male', onMuscle, selected, 
 
 export function BodyMapLegend() {
   return <div className="hm-legend">
-    {t('Less')} <div className="hm-c l0" /><div className="hm-c l1" /><div className="hm-c l2" />
-    <div className="hm-c l3" /><div className="hm-c l4" /> {t('More')}
+    Less <div className="hm-c l0" /><div className="hm-c l1" /><div className="hm-c l2" />
+    <div className="hm-c l3" /><div className="hm-c l4" /> More
   </div>
 }

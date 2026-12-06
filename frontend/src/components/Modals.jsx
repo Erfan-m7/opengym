@@ -79,6 +79,19 @@ export default function Modals() {
     }
   }, [sheets.length > 0])
 
+  // Escape closes the top sheet, unless it is locked
+  useEffect(() => {
+    if (!sheets.length) return
+    const onKey = e => {
+      if (e.key !== 'Escape') return
+      const { sheets: open, closeSheet } = useUI.getState()
+      const top = open[open.length - 1]
+      if (top && !top.locked) closeSheet(top.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheets.length > 0])
+
   if (!sheets.length) return null
   return (
     <div id="modal-root" className="open">

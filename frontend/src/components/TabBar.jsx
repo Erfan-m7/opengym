@@ -1,43 +1,45 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
-import { effectiveRoutine } from '../lib/history.js'
-import { todayISO } from '../lib/format.js'
-import { t } from '../lib/i18n.js'
+import { usePeak } from '../peak/store.js'
 import Icon from './Icon.jsx'
 
-export default function TabBar({ onStart }) {
-  const nav = useNavigate()
+/** Which tab a path belongs to: area pages sit under System, Settings under none. */
+export function tabOf(pathname) {
+  const p = pathname || ''
+  if (p === '/today') return 'today'
+  if (p === '/week') return 'week'
+  if (p === '/gym' || p.startsWith('/gym/')) return 'gym'
+  if (p === '/system' || p.startsWith('/system/') || p.startsWith('/area/')) return 'system'
+  if (p === '/know' || p.startsWith('/know/')) return 'know'
+  return null
+}
+
+export default function TabBar() {
+  const navigate = useNavigate()
   const loc = useLocation()
-  const S = useStore(s => s.S)
   const user = useStore(s => s.user)
   const isGuest = useStore(s => s.isGuest())
+  const state = usePeak()
   if (!user && !isGuest) return null
-  const cur = loc.pathname.split('/')[1] || 'home'
-  const on = k => cur === k || (cur === 'history' && k === 'stats') || (cur === 'settings' && k === 'home')
+  const cur = tabOf(loc.pathname)
+  // A guided workout in progress (state.gym.active) turns the Gym tab into "Resume".
+  const running = !!(state.gym && state.gym.active)
 
-  const startWorkout = () => {
-    if (!S.active) {
-      const r = effectiveRoutine(S, todayISO())
-      if (r && r.ex.length) { onStart(r.id); return }
-    }
-    nav('/workout')
-  }
-  const Tab = ({ k, icon, to, label }) => (
-    <button className={on(k) ? 'on' : ''} onClick={() => nav(to)}>
+  const Tab = ({ k, icon, label, to = '/' + k, className = '' }) => (
+    <button className={(cur === k ? 'on ' : '') + className} aria-current={cur === k ? 'page' : undefined} onClick={() => navigate(to)}>
       <Icon name={icon} /><span>{label}</span>
     </button>
   )
 
   return (
-    <nav id="tabbar">
-      <Tab k="home" icon="house" to="/home" label={t('Home')} />
-      <Tab k="plan" icon="calendar" to="/plan" label={t('Plan')} />
-      <button className={'start' + (S.active ? ' rec' : '')} onClick={startWorkout}>
-        <span className="cir"><Icon name={S.active ? 'play' : 'dumbbell'} /></span>
-        <span>{S.active ? t('Resume') : t('Start')}</span>
-      </button>
-      <Tab k="stats" icon="chart" to="/stats" label={t('Stats')} />
-      <Tab k="library" icon="list" to="/library" label={t('Exercises')} />
+    <nav id="tabbar" aria-label="Sections">
+      <Tab k="today" icon="checkCircle" label="Today" />
+      <Tab k="week" icon="calendar" label="Week" />
+      <Tab k="system" icon="network" label="System" />
+      {running
+        ? <Tab k="gym" icon="play" label="Resume" to="/gym/workout" className="rec" />
+        : <Tab k="gym" icon="dumbbell" label="Gym" />}
+      <Tab k="know" icon="book" label="Know" />
     </nav>
   )
 }

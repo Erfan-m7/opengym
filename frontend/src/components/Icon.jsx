@@ -1,4 +1,4 @@
-// openGym icon set — hand-drawn on a 24×24 grid, stroke-based, single weight.
+// Icon set (openGym's, plus the Peak section and area glyphs) — hand-drawn on a 24×24 grid, stroke-based, single weight.
 //
 // Everything is one <svg> primitive with `currentColor`, so an icon inherits the
 // text colour and optical size of whatever it sits in. No emoji anywhere in the
@@ -112,6 +112,19 @@ const P = {
   signOut: <><path d="M14.2 4.6H7a1.9 1.9 0 0 0-1.9 1.9v11a1.9 1.9 0 0 0 1.9 1.9h7.2" /><path d="m16.8 8.4 3.6 3.6-3.6 3.6M20.4 12H10.2" /></>,
   shuffle: <><path d="M3.6 7.2h2.9c1.6 0 2.8.9 3.8 2.4l3 4.8c1 1.5 2.2 2.4 3.8 2.4h2.9M3.6 16.8h2.9c1.6 0 2.8-.9 3.8-2.4l.7-1.1M15.6 9.9l.7-1.1c1-1.5 2.2-2.4 3.8-2.4h1.9" /><path d="m17.9 4.3 2.8 2.1-2.8 2.1M17.9 14.7l2.8 2.1-2.8 2.1" /></>,
   info: <><circle cx="12" cy="12" r="8.2" /><path d="M12 11v5.4" /><circle cx="12" cy="7.9" r=".9" fill="currentColor" stroke="none" /></>,
+
+  /* ---- Peak sections and areas (geometry from the prototype's rail and ICONS) ---- */
+  network: <><circle cx="12" cy="12" r="2.5" /><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="18" r="2" /><path d="M6.6 7.2l3.4 3.2M17.4 7.2 14 10.4M6.6 16.8l3.4-3.2M17.4 16.8 14 13.6" /></>,
+  book: <><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H18v14H6.5A1.5 1.5 0 0 0 5 19.5Z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H18v-3" /></>,
+  fuel: <path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v4.5M9 3v4.5M17.5 3c-1.8 1.6-2.6 3.6-2.6 6.2V13h2.6v8" />,
+  mood: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19.5c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6" /><circle cx="17" cy="9" r="2.4" /><path d="M16.2 14.7c2.2 0 3.8 1.3 4.3 4.3" /></>,
+  people: <><circle cx="9" cy="8" r="3" /><path d="M3.5 19.5c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6M16 6.5h5M18.5 4v5" /></>,
+  limits: <path d="M7 4h10l-1.2 7.5a3.8 3.8 0 0 1-7.6 0ZM12 15.5V20M8.5 20h7" />,
+  drop: <path d="M12 3.8c3.4 3.9 5.6 6.9 5.6 9.9a5.6 5.6 0 0 1-11.2 0c0-3 2.2-6 5.6-9.9Z" />,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>,
+  arrowRight: <path d="M4.4 12h15.2M13.4 6.2l6.2 5.8-6.2 5.8" />,
+  arrowLeft: <path d="M19.6 12H4.4M10.6 6.2 4.4 12l6.2 5.8" />,
+  undo: <><path d="M8.4 5.2 4.4 9.2l4 4" /><path d="M4.4 9.2h9.4a5.6 5.6 0 0 1 0 11.2H9" /></>,
 }
 
 // A few keys are aliases so call sites can say what they mean.
@@ -121,6 +134,18 @@ P.exercises = P.magnifier
 P.weight = P.scale
 P.streak = P.flame
 P.done = P.check
+// Peak view ids and area ids, so `<Icon name={area.id} />` and `<Icon name={viewId} />` work.
+P.today = P.checkCircle
+P.week = P.calendar
+P.gym = P.dumbbell
+P.system = P.network
+P.know = P.book
+P.sleep = P.moon
+P.train = P.barbell
+P.focus = P.bolt
+P.looks = P.sun
+P.close = P.xmark
+P.arrow = P.arrowRight
 
 export const ICON_NAMES = Object.keys(P)
 

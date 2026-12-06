@@ -1,0 +1,204 @@
+/* Shared Peak pieces (components/peak/Vis.jsx and Shared.jsx), on the design system's tokens.
+   Status letters used as class names throughout: w on track, l partly, a act now, s no data, p accent. */
+
+:root{
+  --pk-ok-soft:color-mix(in srgb,var(--green) 16%,transparent);
+  --pk-mid-soft:color-mix(in srgb,var(--orange) 16%,transparent);
+  --pk-bad-soft:color-mix(in srgb,var(--red) 15%,transparent);
+}
+
+.pk-tiny{font-size:12px;line-height:1.33;color:var(--label-2)}
+.pk-note{
+  padding:12px 14px;margin-bottom:12px;background:var(--surface-2);border-radius:var(--r-sm);
+  color:var(--label-2);font-size:13px;line-height:1.38;
+}
+
+/* ------------------------------------------------------------------ ring -- */
+.pk-ring{position:relative;display:inline-grid;place-items:center;flex:none;color:var(--label)}
+.pk-ring>svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.pk-rt{fill:none;stroke:var(--surface-2);stroke-width:4.5}
+.pk-ra{fill:none;stroke:var(--acc);stroke-width:4.5;stroke-linecap:round;transition:stroke-dasharray 500ms var(--ease)}
+.pk-ring.l .pk-ra{stroke:var(--orange)}
+.pk-ring.a .pk-ra{stroke:var(--red)}
+.pk-ring.s .pk-ra{stroke:var(--label-3)}
+.pk-ri{position:relative;display:grid;place-items:center;color:var(--acc-text);font-size:20px}
+.pk-ri b{font-size:17px;font-weight:600;line-height:1;letter-spacing:-.012em;color:var(--label);font-variant-numeric:tabular-nums}
+
+/* ----------------------------------------------------------------- facts -- */
+.pk-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.pk-facts.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pk-fact{
+  background:var(--surface);border-radius:var(--r-card);padding:14px;
+  display:flex;flex-direction:column;gap:6px;min-width:0;
+}
+.pk-fn{font-size:26px;font-weight:600;line-height:1.1;letter-spacing:-.026em;color:var(--label);font-variant-numeric:tabular-nums}
+.pk-fn small{font-size:13px;font-weight:500;color:var(--label-2);margin-left:5px;letter-spacing:0}
+.pk-facts.trio .pk-fn{font-size:17px;letter-spacing:-.012em;white-space:nowrap}
+
+/* ------------------------------------------------- area tiles and rows -- */
+.pk-ts{font-size:13px;font-weight:600;line-height:1.3}
+.pk-ts.w{color:var(--green)} .pk-ts.l{color:var(--orange)} .pk-ts.a{color:var(--red)}
+.pk-ts.s{color:var(--label-2);font-weight:400}
+
+.pk-tile{
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;
+  padding:14px;background:var(--surface);border-radius:var(--r-card);color:inherit;
+  transition:background var(--fast);
+}
+.pk-tile:active{background:var(--surface-2)}
+.pk-tile.dim{background:none;box-shadow:inset 0 0 0 var(--hair) var(--sep)}
+.pk-tn{font-size:16px;font-weight:600;line-height:1.25;letter-spacing:-.009em;margin-top:4px}
+.pk-tile .pk-ts{overflow-wrap:anywhere}
+
+.pk-arow{
+  display:grid;grid-template-columns:40px minmax(0,1fr) auto 15px;align-items:center;gap:12px;
+  padding:10px 14px;min-height:60px;color:inherit;position:relative;
+  transition:background var(--fast);
+}
+.pk-arow+.pk-arow::before{content:'';position:absolute;left:66px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.pk-arow:active{background:var(--surface-2)}
+.pk-arow .pk-ri{font-size:18px}
+.pk-an{font-size:16px;font-weight:600;letter-spacing:-.009em}
+.pk-arow .pk-ts{text-align:right}
+.pk-chev{color:var(--label-3);font-size:15px;--icon-stroke:2.4}
+
+/* ---------------------------------------------------------------- charts -- */
+.pk-ch-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.pk-ch-x{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.pk-chart .big{margin-top:4px}
+.pk-chart .chart{margin-top:8px}
+
+.pk-bars{
+  position:relative;display:grid;grid-template-columns:repeat(var(--n,14),minmax(0,1fr));
+  gap:4px;align-items:end;height:88px;margin-top:14px;
+}
+.pk-bars i{display:block;background:var(--acc);border-radius:3px 3px 0 0;min-height:3px}
+.pk-bars i.warn{background:var(--orange)}
+.pk-bars i.none{background:var(--surface-2)}
+.pk-bars .ln{position:absolute;left:0;right:0;border-top:1px dashed var(--label-3);pointer-events:none}
+.pk-bars .ln em{
+  position:absolute;right:0;top:-16px;font-style:normal;font-size:12px;font-weight:600;
+  color:var(--label-2);background:var(--surface);padding:0 2px;
+}
+
+.pk-days14{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin-top:12px}
+.pk-days14 i{height:36px;border-radius:4px;background:var(--surface-2)}
+.pk-days14 i.lift,.pk-lg i.lift{background:var(--acc)}
+/* striped, so cardio is told from lifting by more than its colour */
+.pk-days14 i.cardio,.pk-lg i.cardio{background:repeating-linear-gradient(135deg,var(--teal) 0 3px,color-mix(in srgb,var(--teal) 30%,transparent) 3px 6px)}
+.pk-days14 i.rest,.pk-lg i.rest{background:var(--surface-3)}
+.pk-lg{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pk-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px}
+.pk-lg i:first-child{margin-left:0}
+
+.pk-bedc{position:relative;height:120px;margin:12px 0 0 60px;border-left:var(--hair) solid var(--sep)}
+.pk-bedc .pk-win{position:absolute;left:0;right:0;background:var(--pk-ok-soft);border-radius:4px}
+.pk-bedc .pk-ax{
+  position:absolute;left:-60px;width:54px;text-align:right;white-space:nowrap;
+  font-size:12px;color:var(--label-2);transform:translateY(50%);
+}
+.pk-bedc .pk-ax.t{bottom:100%} .pk-bedc .pk-ax.m{bottom:50%} .pk-bedc .pk-ax.b{bottom:0}
+.pk-bedc i{position:absolute;width:10px;height:10px;margin:0 0 -5px -5px;border-radius:50%;background:var(--green)}
+.pk-bedc i.late{background:var(--orange)}
+/* the lowest axis label hangs half a line below the plot */
+.pk-bedc+.pk-ch-x{margin-top:14px}
+
+.pk-slines{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.pk-sl{display:grid;grid-template-columns:minmax(0,104px) minmax(0,1fr) 52px;gap:12px;align-items:center}
+.pk-sn{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-sl .chart{margin-top:0}
+.pk-sl>b{text-align:right;font-size:13px;font-weight:600;color:var(--label-2);font-variant-numeric:tabular-nums}
+.pk-sl>b.up{color:var(--green)} .pk-sl>b.down{color:var(--red)}
+
+.pk-d14{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.pk-d14 i{width:7px;height:16px;border-radius:2px;background:var(--surface-2)}
+.pk-d14 i.on{background:var(--green)}
+.pk-d14 i.off{background:var(--pk-bad-soft);box-shadow:inset 0 0 0 1px var(--red)}
+.pk-d14.wk i{width:14px}
+.pk-d14 b{font-size:12px;font-weight:600;color:var(--label-2);margin-left:6px;min-width:30px;font-variant-numeric:tabular-nums}
+
+/* ---------------------------------------------------- when/then, ranges -- */
+.pk-ift{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.4fr);align-items:center;gap:10px}
+.pk-ifc,.pk-ifd{display:flex;flex-direction:column;gap:2px;min-width:0}
+.pk-ifc i,.pk-ifd i{font-style:normal;font-size:11px;font-weight:600;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--label-2)}
+.pk-ifc b{font-size:16px;font-weight:600;line-height:1.3;color:var(--acc-text)}
+.pk-ifd b{font-size:16px;font-weight:600;line-height:1.3}
+.pk-ifa{color:var(--acc-text);display:flex;font-size:18px}
+
+.pk-rgb{position:relative;display:block;height:8px;border-radius:4px;background:var(--surface-2);margin:6px 0 2px}
+.pk-rgb .band{position:absolute;top:0;bottom:0;border-radius:4px;background:color-mix(in srgb,var(--acc) 70%,transparent)}
+.pk-rgb .now{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:4px;background:var(--label)}
+
+.pk-flow{width:100%;max-width:420px;height:auto;display:block;margin:4px auto}
+.pk-flow .edge{fill:none;stroke:var(--acc);stroke-width:2}
+.pk-flow marker path{fill:var(--acc)}
+.pk-flow .node rect{fill:var(--surface-2);stroke:var(--sep);stroke-width:var(--hair)}
+.pk-flow .node text{font-size:12px;font-weight:600;fill:var(--label)}
+
+.pk-bar{display:block;height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.pk-bar i{display:block;height:100%;border-radius:3px;background:var(--green);transition:width var(--med) var(--ease)}
+.pk-bar.l i{background:var(--orange)} .pk-bar.a i{background:var(--red)} .pk-bar.s i{background:var(--label-3)}
+
+/* -------------------------------------------------------------- insights -- */
+.pk-ins{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:14px;position:relative}
+.pk-ins+.pk-ins::before{content:'';position:absolute;left:66px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.pk-ibadge{
+  width:40px;height:40px;border-radius:var(--r);display:grid;place-items:center;font-size:20px;
+  background:var(--surface-2);color:var(--label-2);
+}
+.pk-ins.fix .pk-ibadge{background:var(--pk-mid-soft);color:var(--orange)}
+.pk-ins.alert .pk-ibadge{background:var(--pk-bad-soft);color:var(--red)}
+.pk-ins.win .pk-ibadge{background:var(--pk-ok-soft);color:var(--green)}
+.pk-ins.pattern .pk-ibadge{background:var(--acc-soft);color:var(--acc-text)}
+.pk-ib{display:flex;flex-direction:column;gap:5px;min-width:0}
+.pk-ib>b{font-weight:600;line-height:1.3}
+.pk-ib p{max-width:62ch}
+.pk-it{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* the area link is small type; the pseudo-element gives it a finger-sized target */
+.pk-it a.pk-tiny{position:relative;display:inline-flex;align-items:center;min-height:32px;padding:0 4px;color:var(--label-2)}
+.pk-it a.pk-tiny::after{content:'';position:absolute;inset:-6px -4px}
+.pk-do{font-size:16px;line-height:1.31;letter-spacing:-.009em;color:var(--label)}
+.pk-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+
+.pk-pill{
+  display:inline-flex;align-items:center;gap:6px;align-self:start;white-space:nowrap;
+  font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;
+}
+/* a different mark per status, so the pill does not rely on colour alone */
+.pk-pill::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.pk-pill.w{background:var(--pk-ok-soft);color:var(--green)}
+.pk-pill.l{background:var(--pk-mid-soft);color:var(--orange)} .pk-pill.l::before{border-radius:2px}
+.pk-pill.s{background:var(--surface-2);color:var(--label-2)} .pk-pill.s::before{height:2px;border-radius:0}
+.pk-pill.a{background:var(--pk-bad-soft);color:var(--red)} .pk-pill.a::before{border-radius:0;transform:rotate(45deg)}
+.pk-pill.p{background:var(--acc-soft);color:var(--acc-text)}
+
+.pk-why summary{
+  cursor:pointer;list-style:none;display:inline-flex;align-items:center;min-height:44px;
+  font-size:13px;font-weight:600;color:var(--acc-text);
+}
+.pk-why summary::-webkit-details-marker{display:none}
+.pk-why summary::after{
+  content:'';width:6px;height:6px;margin:-3px 0 0 8px;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
+  transform:rotate(45deg);transition:transform var(--fast);
+}
+.pk-why[open] summary::after{transform:rotate(-135deg);margin-top:3px}
+
+/* -------------------------------------------------------------- check-in -- */
+.pk-ci{
+  display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:8px 14px;align-items:center;
+  padding:10px 14px;position:relative;
+}
+.pk-ci+.pk-ci::before{content:'';position:absolute;left:14px;right:0;top:0;height:var(--hair);background:var(--sep)}
+.pk-cl{font-size:15px;line-height:1.33;letter-spacing:-.006em;color:var(--label-2)}
+.pk-cs{display:flex;flex-wrap:wrap;gap:6px}
+/* chips sit on a card here, so they take the nested fill; 40px keeps them tappable */
+.pk-cs .chip{min-height:40px;background:var(--surface-2);position:relative}
+.pk-cs .chip::after{content:'';position:absolute;inset:-2px 0}
+.pk-cs .chip:active{background:var(--surface-3)}
+.pk-cs .chip.on{background:var(--acc);color:var(--on-acc)}
+.pk-step{justify-self:start;width:132px}
+.pk-step .val{font-size:17px;font-weight:500;letter-spacing:-.012em;font-variant-numeric:tabular-nums}
+@media (max-width:420px){
+  .pk-ci{grid-template-columns:minmax(0,1fr)}
+}
