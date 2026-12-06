@@ -277,8 +277,8 @@ export function buildProgram(train) {
       const [k, nth] = w.split(':'), G = ISOLATION[k] || GROUPS[k]
       if (!G || out(k)) continue
       let list = ordered(G.ex[o.equip], o).filter(x => !used.has(x.id))
-      // an exercise that is a main lift somewhere in the program stays one, where there is a choice
-      if (list.some(x => !mainIds.has(x.id))) list = list.filter(x => !mainIds.has(x.id))
+      // an exercise that is a lift somewhere in the program is not also an accessory
+      list = list.filter(x => !mainIds.has(x.id))
       // a finisher is intervals: a steady 20 minutes is a session of its own
       if (k === 'cond') list = list.filter(x => x.kind === 'interval')
       if (!list.length) continue

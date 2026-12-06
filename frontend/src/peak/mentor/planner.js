@@ -99,6 +99,9 @@ const hhmm = m => pad(Math.floor(mod(m) / 60)) + ':' + pad(mod(m) % 60)
 const rTo = (v, s) => Math.round(v / s) * s
 const upTo = (v, s) => Math.ceil(v / s - 1e-9) * s
 const downTo = (v, s) => Math.floor(v / s + 1e-9) * s
+// whole grams either side of a g/kg bound, safe from float noise (70 × 2.2 = 154.00000000000003)
+const gUp = v => Math.ceil(v - 1e-6)
+const gDown = v => Math.floor(v + 1e-6)
 const fin = v => typeof v === 'number' && Number.isFinite(v)
 const n3 = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const at12 = t => clock(t, 0).txt
@@ -217,7 +220,7 @@ export function macros(profile, en = energy(profile)) {
   }
   const f = foodDerived({bmr: en.bmr, need: en.need, mode: '', pct: 0, kcal, protein: 0, fat: 0, carbs: 0, water: 0, meals: p.food.meals, rate: 0})
   const perKg = f.mode === 'cut' ? PB.protein.cut[p.pace] : PB.protein.def
-  const fatLo = Math.ceil(kg * PB.fat.lo)
+  const fatLo = gUp(kg * PB.fat.lo)
   f.protein = Math.round(kg * perKg)
   f.fat = Math.max(fatLo, Math.round(kcal * PB.fat.share / 9))
   if (4 * f.protein + 9 * f.fat > kcal) f.fat = fatLo                                      // a heavy body on few calories:
@@ -693,7 +696,7 @@ export const PLAN_PATHS = {
   'food.protein': P('Protein', 'food', 'g a day; 1.2 to 2.2 g per kg of body weight; must fit inside the calories with fat',
     v => `${v} g`, (value, plan, p) => {
       if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value), kg = p.body.kg, lo = Math.floor(kg * PB.protein.lo), hi = Math.ceil(kg * PB.protein.hi), f = obj(plan.food)
+      const v = Math.round(value), kg = p.body.kg, lo = gDown(kg * PB.protein.lo), hi = gUp(kg * PB.protein.hi), f = obj(plan.food)
       if (v < lo || v > hi) return no(`Between ${lo} and ${hi} g for your weight (${PB.protein.lo} to ${PB.protein.hi} g per kg).`)
       if (fin(f.kcal) && fin(f.fat) && 4 * v + 9 * f.fat > f.kcal) return no('That does not fit inside your calories.')
       return yes(v)
@@ -701,8 +704,8 @@ export const PLAN_PATHS = {
   'food.fat': P('Fat', 'food', 'g a day; at least 0.6 g per kg; at most 1.5 g per kg or 35% of calories; must fit inside the calories with protein',
     v => `${v} g`, (value, plan, p) => {
       if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value), kg = p.body.kg, f = obj(plan.food), lo = Math.ceil(kg * PB.fat.lo)
-      const hi = Math.max(Math.floor(kg * PB.fat.hi), fin(f.kcal) ? Math.floor(f.kcal * PB.fat.maxShare / 9) : 0)
+      const v = Math.round(value), kg = p.body.kg, f = obj(plan.food), lo = gUp(kg * PB.fat.lo)
+      const hi = Math.max(gDown(kg * PB.fat.hi), fin(f.kcal) ? gDown(f.kcal * PB.fat.maxShare / 9) : 0)
       if (v < lo || v > hi) return no(`Between ${lo} and ${hi} g for your weight and calories.`)
       if (fin(f.kcal) && fin(f.protein) && 4 * f.protein + 9 * v > f.kcal) return no('That does not fit inside your calories.')
       return yes(v)

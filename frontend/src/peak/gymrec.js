@@ -172,7 +172,7 @@ export const MUSCLE_EX = {
 }
 
 /* The smaller work a program puts around the five movements: one muscle, one joint, or a lighter
-   single-leg version. Two per equipment choice, the first being the one to reach for. `muscle` is the
+   single-leg version. Two or three per equipment choice, the first being the one to reach for. `muscle` is the
    major muscle each of them trains (gymrec.test.js holds them to it). */
 export const ISOLATION = {
   quads: {
@@ -180,7 +180,7 @@ export const ISOLATION = {
     ex: {
       gym: [c('0585', 'eh'), c('2368', 'eh')],            // leg extension, split squat
       dumbbells: [c('0410', 'h'), c('2368', 'eh')],       // rear-foot split squat, split squat
-      home: [c('1460', 'h'), c('2368', 'eh')],            // walking lunge, split squat
+      home: [c('1460', 'h'), c('2368', 'eh'), c('1004', 'eh')],   // walking lunge, split squat, band squat
     },
   },
   hams: {
