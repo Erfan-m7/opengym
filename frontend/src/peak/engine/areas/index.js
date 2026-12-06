@@ -37,5 +37,5 @@ export {
   AREAS, GROUPS, AREA_IDS, CORE_IDS, area, areasIn, registerArea, onArea,
   AREA_FIELDS, FIELD_AREA, CORE_FIELD_IDS, AREA_BOUNDS, STEP_DONE, SHOWN_IN,
   known, modelRows, normAnswers, normAreaAnswers, cleanField, cleanModelDef,
-  playsOf, allPlays, playById, stepArea, shownFields, areasOnIn,
+  playsOf, allPlays, playById, stepArea, shownFields, areasOnIn, cleanKpi, allKpis,
 } from './base.js'

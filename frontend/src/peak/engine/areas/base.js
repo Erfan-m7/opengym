@@ -79,6 +79,11 @@
  *           Its proposals from the person's own data.
  * @property {Play[]} plays
  *           Plays: what can be done here, each with its cost and return (see Play below).
+ * @property {Kpi[]} [kpis]
+ *           KPIs: its lead measures (see Kpi below). Each is a number the person controls today
+ *           (minutes studied, protein hit, in bed on time, shots taken), never an outcome they
+ *           hope for. The person keeps up to five across all areas (`areas.direction.kpis`), and
+ *           engine/kpi.js shows them as one tracker on Today.
  * @property {(def: object, person?: object) => Play[]} [playsFor]
  *           The plays for one definition, when some depend on it (a course being weighed): the
  *           playbook asks this instead of reading `plays`. Each needs the same facts as any play.
@@ -114,6 +119,26 @@
  *   {t, kind: 'list',   maxLen? (80 per item), max? (10 items; at most 20), def: []}   short lines of text
  * A value outside its bounds is pulled inside (numbers) or falls back to `def`. A model field id is
  * /^[a-z][a-zA-Z0-9]{0,23}$/. At most 16 per area. Nothing here is ever part of a shared plan.
+ *
+ * Kpi: one lead measure of an area (high-performer.md section 7; engine/kpi.js reads it).
+ *   {id, t, unit, from, target(def) → number | true, atMost?}
+ *     id      unique across all areas: start it with the area id ('learning-minutes');
+ *             /^[a-z][a-z0-9_-]{0,31}$/
+ *     t       its name as the tracker shows it, a few words, plain text: 'Minutes studied'
+ *     unit    a singular noun for the number ('minute', 'page', 'shot'); '' for a yes / no measure
+ *     from    where the day's value is read, one of
+ *               {field: fieldId}  the day's answer to a check-in field (one of the area's `fields`)
+ *               {step: stepId}    whether one of the area's steps was done that day (ticked, or
+ *                                 logged through its `done` mapping)
+ *     target(def) → what counts as hit on a day, from the definition:
+ *               a number  the field's value reaches it (at or above; with `atMost: true`, at or below)
+ *               true      yes / no: the step was done; for a field, any answer of 1 or more
+ *               null      the definition sets no target: the KPI is not offered
+ *     atMost  optional, true when the target is a ceiling (drinks, minutes on the phone)
+ *   A day reads as hit, missed or not logged: a field with no answer, a step neither ticked nor
+ *   skipped, or a step the day did not ask for is not logged (it neither counts nor breaks a run).
+ *   (The eight core areas may also read {measure: id}: one of the character measures of
+ *   peak/char.js CM, which is how "in bed on time" and "protein hit" are already defined.)
  *
  * Play: one thing that can be done in an area, priced (high-performer.md section 4).
  * @typedef {Object} Play
@@ -195,6 +220,7 @@ function blank([id, t, group, sub, core]) {
     simulate: () => ({flags: []}),
     review: none,
     plays: [],
+    kpis: [],
     limits: '',
   }
 }
@@ -229,7 +255,7 @@ export const FIELD_ID = /^[a-z][a-z0-9]{1,11}$/
 export const STEP_ID = /^[a-z][a-z0-9_-]{0,23}$/
 export const PLAY_ID = /^[a-z][a-z0-9_-]{0,31}$/
 export const MODEL_ID = /^[a-z][a-zA-Z0-9]{0,23}$/
-export const AREA_BOUNDS = {fieldLabel: 40, optionLabel: 24, options: 6, fields: 8, model: 16, text: 200, textMax: 400, item: 80, items: 10, itemsMax: 20, money: 10000000}
+export const AREA_BOUNDS = {fieldLabel: 40, optionLabel: 24, options: 6, fields: 8, model: 16, kpis: 6, text: 200, textMax: 400, item: 80, items: 10, itemsMax: 20, money: 10000000}
 
 /** The fields areas have declared: id → FieldDef, cleaned. FIELDS in peak/store.js has this
     object as its prototype, so FIELDS[id] finds a declared field the moment its area registers. */
@@ -394,14 +420,29 @@ function cleanDone(x, areaId) {
   return out
 }
 
+/* ---------- KPIs: an area's lead measures ---------- */
+
+/** A Kpi made safe, with its `area`; null when it is not one. */
+export function cleanKpi(k, areaId) {
+  if (!isObj(k) || typeof k.id !== 'string' || !PLAY_ID.test(k.id) || typeof k.target !== 'function' || !isObj(k.from)) return null
+  const t = text(k.t, 40), f = k.from
+  const from = typeof f.field === 'string' && FIELD_ID.test(f.field) ? {field: f.field}
+    : typeof f.step === 'string' && STEP_ID.test(f.step) ? {step: f.step}
+      : typeof f.measure === 'string' && /^[a-z][a-z0-9]{0,11}$/.test(f.measure) ? {measure: f.measure} : null
+  if (!t || !from) return null
+  return Object.assign({id: k.id, t, unit: text(k.unit, 16), from, target: k.target, area: areaId}, k.atMost === true ? {atMost: true} : null)
+}
+/** Every KPI of every area, in area order. */
+export function allKpis() { return AREAS.flatMap(a => a.kpis) }
+
 /* ---------- registration ---------- */
 
 /** Fill in an area. def = {id, ...faces}: the faces given replace the blank ones; id, group and
     core cannot be changed, and an unknown id is ignored. Returns the registered area, or null.
     Safe to call at a module's top level.
     What is declared as data is cleaned here: fieldDefs join the field table (AREA_FIELDS), modelDefs
-    bound person.areas[id] (and make the model face when none is given), done joins STEP_DONE, and
-    every play gets its `area`. */
+    bound person.areas[id] (and make the model face when none is given), done joins STEP_DONE,
+    and every play and KPI gets its `area`. */
 export function registerArea(def) {
   const a = def && typeof def === 'object' ? area(def.id) : null
   if (!a) return null
@@ -433,6 +474,7 @@ export function registerArea(def) {
     a.done = cleanDone(faces.done, a.id)
     for (const [k, d] of Object.entries(a.done)) if (!STEP_DONE[k]) STEP_DONE[k] = d
   }
+  if ('kpis' in faces) a.kpis = (Array.isArray(faces.kpis) ? faces.kpis : []).map(k => cleanKpi(k, a.id)).filter(Boolean).slice(0, AREA_BOUNDS.kpis)
   if ('plays' in faces) {
     a.plays = (Array.isArray(faces.plays) ? faces.plays : [])
       .filter(p => isObj(p) && typeof p.id === 'string' && PLAY_ID.test(p.id))
