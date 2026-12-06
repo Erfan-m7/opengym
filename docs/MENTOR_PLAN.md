@@ -1,6 +1,6 @@
 # AI Mentor and Planner — refined plan
 
-Status: plan for review. Nothing here is built yet.
+Status: approved, being built. Sections 1–9 are the product plan; section 10 records the decisions; section 11 is the build contract for the agents doing the work.
 
 ## 1. The idea in one paragraph
 
@@ -139,10 +139,125 @@ using the workout history that guided workouts and imports already write.
 3. **Mentor.** Tailoring, proposals, ask-your-mentor, weekly re-plan.
 4. **Finish.** Docs, browser checks on every flow, a real run against Claude if a key is available.
 
-## 10. Decisions needed before building
+## 10. Decisions
 
-1. **Control:** proposals you accept (recommended), or changes applied automatically.
-2. **Gym program:** generate the split from your days and goal, replacing the fixed A/B
-   (recommended), or keep A/B and only add exercises to it.
-3. **Where it lives:** its own tab, or a page inside System.
-4. **Scope now:** build all three stages in one go, or stage 1 first.
+1. **Control:** the Mentor proposes; you accept each change. Accepted changes can be reverted.
+2. **Gym program:** generated from your days, goal and equipment. The fixed A/B is the default until
+   the Mentor has a profile.
+3. **Navigation:** three tabs, **Today · Mentor · System**. Gym, Protocol and Claims move inside
+   System. The Week page (scorecard, week plan, experiment, review) moves inside Mentor, because the
+   weekly plan and review are the Mentor's rhythm.
+4. **Layout and data are the Mentor's to shape.** The Mentor can reorder and hide the cards on Today
+   and the sections of System, reorder System's pages, and change any plan value, always as a
+   proposal you accept.
+5. **Scope:** all stages, in order.
+
+## 11. Build contract
+
+### 11.1 State
+
+```js
+state.mentor = {
+  profile,                  // intake answers (peak/mentor/profile.js: normProfile)
+  plan,                     // the plan in force (shape below); null until the first plan is started
+  proposals: [{id, at, source: 'planner' | 'mentor' | 'weekly' | 'you', title, why,
+               changes: [{path, to}], status: 'open' | 'accepted' | 'declined' | 'reverted', before?: [{path, from}]}],
+  chat: [{role: 'you' | 'mentor', text, at, proposals?: [id]}],   // last 30
+  weekly: 'YYYY-MM-DD'      // Monday of the last week the weekly re-plan ran for
+}
+state.targets = {kcal, protein, fat, carbs, water, steps}   // written by apply; read by nums()
+state.gym.program = {v: 1, split, name, sessions: [session], order: [sessionId]}
+state.layout = {today: [moduleId], system: [moduleId], nav: [pageId], hidden: [moduleId]}
+```
+All four survive `normalize()` (bounded, unknown ids dropped) and are **excluded** from nothing in the
+backup; the plan-share bundle carries `mentor.plan` minus `food` (body-derived) and never `mentor.profile`,
+`mentor.chat` or `targets`.
+
+### 11.2 Plan shape (`peak/mentor/planner.js`: `buildPlan(profile, {now})`)
+
+```js
+plan = {
+  v: 1, built: 'YYYY-MM-DD',
+  food:  {bmr, need, mode: 'cut' | 'gain' | 'maintain', pct, kcal, protein, fat, carbs, water /* glasses */, meals, rate /* kg per week, signed */},
+  sleep: {wake: 'HH:MM', bed: 'HH:MM', hours, caffeine: 'HH:MM'},
+  train: {days: [dow], at: 'HH:MM', minutes, split: 'full2' | 'full3' | 'ul4' | 'ulf5' | 'ppl6',
+          goal, equip, level, steps, cardio: {perWeek, minutes, kind} | null, avoid: [slot]},
+  day:   {work: {days: [dow], start, end} | null, focus: [{at: 'HH:MM', minutes}], read: {at: 'HH:MM', minutes} | null},
+  identity: {who, rules: [{t, m}], wont: [{t, m}], areas: [areaId], season: {name, prio: [s, s, s]}},
+  layout: {today: [moduleId], system: [moduleId], nav: [pageId], hidden: [moduleId]},
+  why:   {[path]: 'one hedged sentence'}
+}
+```
+`train.goal | equip | level` use the ids already in `peak/gymrec.js` (`GOALS`, `EQUIPS`, `LEVELS`).
+The program itself is not stored in the plan: `peak/mentor/program.js` `buildProgram(plan.train)`
+derives it, and apply writes the result to `state.gym.program`.
+
+**Paths.** `planner.js` exports `PLAN_PATHS`: `{[path]: {label, group: 'food' | 'sleep' | 'train' | 'day' | 'identity' | 'layout', fmt(value) → text, check(value, plan, profile) → {ok, value} | {ok: false, why}}}`
+for every value a proposal may change (`food.kcal`, `food.protein`, `sleep.wake`, `sleep.bed`,
+`train.days`, `train.at`, `train.split`, `train.goal`, `train.equip`, `train.level`, `train.steps`,
+`train.cardio`, `day.focus`, `day.read`, `identity.who`, `identity.rules`, `identity.wont`,
+`identity.areas`, `identity.season`, `layout.today`, `layout.system`, `layout.nav`, `layout.hidden`, …).
+`check` is the single gate: manual edits, planner diffs and everything Claude returns go through it.
+`getPath(plan, path)`, `setPath(plan, path, value)` are exported too.
+
+### 11.3 Layout registry (`peak/mentor/layout.js`)
+
+```
+Today modules:   timeline* · targets · water · session · adjust · insights · close* · review
+System modules:  score* · season · map · domains · experiments · rhythm · sleep · since · momentum · radar
+System pages:    overview* · gym · areas · simulate · character · know
+```
+`*` = locked: always shown, `timeline` and `score`/`overview` always first. Exports: `TODAY_MODULES`,
+`SYSTEM_MODULES`, `SYSTEM_PAGES` (id → {t, locked}), `DEFAULT_LAYOUT`, `normLayout(raw)`,
+`todayModules()` / `systemModules()` / `systemPages()` → the visible ids in order from `state.layout`
+(falling back to the default), `layoutFor(profile)` → the layout the planner proposes.
+Views render their cards by mapping over these lists; a card that has nothing to show still returns null.
+
+### 11.4 Program (`peak/mentor/program.js`, `peak/gym.js`)
+
+```js
+session = {id, t, sub, main: [lift], acc: [acc]}
+lift = {id /* stable key within the program, e.g. 'squat', 'push2' */, slot? /* one of the five Peak slots */, ex /* display name */,
+        exId /* library id */, sets, lo, hi, inc, bw /* start = bw × body weight; 0 = bodyweight */}
+acc  = {name, exIds: [libraryId], sets, lo, hi, sec? /* timed */, each?}
+```
+`DEFAULT_PROGRAM` is today's A/B in this format; `program()` returns `state.gym.program` or the
+default. `sessionFor(k)` returns a session **id**, cycling through `order` by the number of training
+days logged before `k` (identical to today's behaviour for A/B). `exTarget` keeps its rule
+(one more rep → top of range → more weight; two sessions under the range or three stalled → 10% lighter),
+reading a lift's history from `state.lifts[day][slot]` when the lift has a `slot` and from
+`state.gym.workouts` (by `exId`) when it has none. Every existing test of the A/B behaviour must
+still pass unchanged in meaning.
+
+### 11.5 Apply (`peak/mentor/apply.js`)
+
+`draftPlan()`, `planDiff(a, b)` → `[{path, label, group, from, to, fromTxt, toTxt, why}]`,
+`addProposal({source, title, why, changes})` → id or null (every change through `check`; empty after
+checking → null), `acceptProposal(id)`, `declineProposal(id)`, `revertProposal(id)`,
+`startPlan()` (first run: adopt the planner's draft whole), `replan()` (profile edited: diff the
+plan in force against a fresh draft and file the differences as `planner` proposals, grouped by
+`group`), `applyPlan(plan)` (write-through: `profile.bed/wake`, `char.trainDays/trainAt/who/rules/wont`,
+`areas`, `season`, `targets`, `gym.goal/equip/level/program`, `layout`), and the models the views
+render: `mentorHomeModel()`, `planModel()`, `proposalsModel()`.
+
+### 11.6 Mentor AI (`peak/mentor/ai.js`)
+
+`mentorTailor()`, `mentorAsk(text)`, `mentorWeekly()` use `getAI().json()` with tools
+(`get_profile`, `get_plan`, `get_logs`, `lookup_guide`, `list_options(path)`), and return
+`{text, proposals: [{title, why, changes: [{path, to}]}]}`; every proposal is filed through
+`addProposal` (so through `check`). `peak/mentor/weekly.js` `weeklyRules()` produces the same shape
+without Claude. Prompts tell Claude what it may change (the `PLAN_PATHS` list with their bounds) and
+that everything else is fixed.
+
+### 11.7 Routes and ownership
+
+| Route | View |
+| --- | --- |
+| `/mentor` | Mentor home: plan summary, open proposals, ask box (intake first when there is no profile) |
+| `/mentor/profile` | Intake / edit profile |
+| `/mentor/week` | The Week page (moved; `/week` redirects) |
+| `/system`, `/system/gym`, `/system/gym/workout`, `/system/simulate`, `/system/character`, `/system/areas`, `/area/:id`, `/system/know`, `/system/know/claims` | System pages (`/gym*` and `/know*` redirect) |
+
+Rules from the refactor still apply (`docs/ARCHITECTURE.md`): no DOM in the engine, no logic in
+components, models and `act…` functions, reuse the existing components, hedged wording, tests beside
+every engine module, the exercise dataset stays out of the first chunk.
