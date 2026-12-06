@@ -440,7 +440,7 @@ export function changesModel() {
 
 /** A definition as sections of rows, for showing or editing it: the live one, or with 'draft' the
     one being rehearsed. null when there is none.
-    → {which, built, sections: [{id, t, rows: [{path, label, group, area?, areaT?, hint, value, valueTxt, why, options?}]}]} */
+    → {which, built, sections: [{id, t, rows: [{path, label, group, area?, areaT?, hint, value, valueTxt, wide, why, options?}]}]} */
 export function definitionModel(which = 'live') {
   const d = which === 'draft' ? draftOf() : null, cfg = which === 'draft' ? d && d.config : config()
   if (!cfg) return null
@@ -449,7 +449,9 @@ export function definitionModel(which = 'live') {
     id: g.id, t: g.t,
     rows: Object.entries(PATHS).filter(([, p]) => p.group === g.id).map(([path, p]) => {
       const value = getPath(cfg, path), a = p.area ? area(p.area) : null
-      const row = {path, label: p.label, group: p.group, hint: p.hint, value: value === undefined ? null : value, valueTxt: value === undefined ? '' : p.fmt(value), why: typeof why[path] === 'string' ? why[path] : ''}
+      const valueTxt = value === undefined ? '' : p.fmt(value)
+      // wide: the value as text is too long to sit beside its label on a phone
+      const row = {path, label: p.label, group: p.group, hint: p.hint, value: value === undefined ? null : value, valueTxt, wide: valueTxt.length > 22, why: typeof why[path] === 'string' ? why[path] : ''}
       if (a) Object.assign(row, {area: a.id, areaT: a.t})
       if (p.options) row.options = p.options()
       return row

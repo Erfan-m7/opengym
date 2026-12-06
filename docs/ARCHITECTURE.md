@@ -115,7 +115,8 @@ from the prototype with behaviour kept, so thresholds, wording and rounding in i
 | `adapt.js` | Adjustments to the day from recent behaviour. |
 | `water.js` | Water target, pace and nudge. |
 | `gym.js` | The gym program as data (`DEFAULT_PROGRAM`, `program()`, `normProgram`, `actProgram`), the rotation (`sessionFor`), double progression on any main lift (`exTarget`), session targets, lift log actions. The shapes are documented at the top of the file. |
-| `mentor/program.js` | The program generator: `buildProgram(plan.train)` → a program for the split, goal, equipment, level and minutes; `SPLITS`, `splitFor`, `sessionDays`. Ids only, no dataset. |
+| `engine/` | The engine (docs/ENGINE_PLAN.md): the person, the definition and its schema, the schedule, the commands and the projection. See [The engine core](#the-engine-core-frontendsrcpeakengine). |
+| `engine/program.js` | The program generator: `buildProgram(config.train)` → a program for the split, goal, equipment, level and minutes; `SPLITS`, `splitFor`, `sessionDays`. Ids only, no dataset. |
 | `gymmap.js` | Peak lift names ↔ exercise-library ids. Ids only, no dataset. |
 | `gymrec.js` | Goal-based exercise recommendations and the user's picks. Ids only, no dataset. |
 | `workout.js` | The guided-workout lifecycle and the bridge from a finished workout to the lift log. |
@@ -132,6 +133,27 @@ from the prototype with behaviour kept, so thresholds, wording and rounding in i
 | `lib.js` | The Protocol page model; turning an area on or off. |
 
 List a module's API with `grep -n "^export" frontend/src/peak/<name>.js`.
+
+### The engine core (`frontend/src/peak/engine/`)
+
+One person, one definition, one door. `state.engine = {v, person, status: 'default' | 'rehearsal' | 'live', config, draft, model, changes, runs}`; `state.mentor = {chat}`.
+
+| Module | Holds |
+| --- | --- |
+| `person.js` | The person model (`normProfile` / `normPerson`, `profileFromState`), the stored shape of `state.engine` and `state.mentor` (`normEngine`, `engineFromMentor`, `normMentor`) and the policy defaults (`policyOf`). Imports `util.js` only: `store.js` imports it. |
+| `bounds.js` | `PLAN_BOUNDS`. Imports nothing. |
+| `plan.js` | `buildPlan(person)`: the planner's part of a definition (food, sleep, train, day, identity, layout, why). |
+| `config.js` | The schema: `PATHS[path] = {label, group, hint, fmt, check}`, `checkChanges`, `getPath`, `setPath`, `buildConfig` (plan + areas + policy), `normConfig`, `registerPaths`. The single safety gate. |
+| `areas/` | The eighteen areas behind one interface (`base.js` has the typedef and the registry; one file per area; `index.js` loads them). Eight wrap the `LIFE` entries, ten are stubs. |
+| `clock.js`, `schedule.js` | A definition laid out in time: `scheduleFor(config, person, dow, {day})`, `weekSchedule`, `weekBudget` (the 168 hours, clashes reported). Pure. |
+| `commands.js` | The only door: `setPerson`, `draft`, `setDraftSim`, `goLive`, `stop`, `propose`, `accept`, `decline`, `revert`, `edit`, `editAll`, and the models `engineHomeModel`, `changesModel`, `definitionModel`. |
+| `project.js` | `project()`: the live definition written onto `state.profile`, `char`, `areas`, `season`, `targets`, `gym.goal/equip/level/program` and `layout`. Idempotent; does nothing unless the engine is live. |
+| `review.js`, `layout.js`, `todaycard.js` | The weekly review rules; layout as data; the targets card model. |
+| `index.js` | The facade views import. |
+
+While the engine is `default` (or only rehearsing) the app behaves exactly as it did before the engine: `dayPlan` uses its fixed offsets and the actions write their fields directly. While it is `live`, the projected fields are written only by `project()`; every action that used to write one of them (`actProfile`, `actCday`, `actTday`, `actWho`, `actClist`, `actProp`, `actAreaOn/Off`, `actSeason`, `actGymPrefs`, `actLayout*`, `actProgram*`, `mergePlan`) calls `edit()` instead, which records a change with source `you`; and `dayPlan` takes the focus blocks, the reading step, the meals and a traded bedtime from `scheduleOn()`.
+
+The engine modules and `core.js` import each other, so rule 6 below applies to all of them: nothing is called across modules while a module is being evaluated. Area modules register themselves in `areas/base.js`, which imports nothing; `store.test.js` loads every module first in turn to keep this true.
 
 ### The store (`peak/store.js`)
 

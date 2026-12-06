@@ -72,7 +72,7 @@ export default function Mentor() {
 
       {def && def.sections.map(s => (
         <Section key={s.id} title={`${s.t}${def.which === 'draft' ? ' (draft)' : ''}`}>
-          {s.rows.map(r => <Row key={r.path} title={r.label} subtitle={r.why} value={r.valueTxt} />)}
+          {s.rows.map(r => <Row key={r.path} title={r.label} subtitle={r.wide ? r.valueTxt : r.why} value={r.wide ? null : r.valueTxt} />)}
         </Section>
       ))}
 
