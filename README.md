@@ -14,15 +14,35 @@ It is built on [openGym](https://github.com/DuarteSantos8/openGym), which surviv
 Gym section. See [Licence and attribution](#licence-and-attribution).
 
 <p>
-  <img src="assets/screenshots/today.png" alt="Today: the day as a timeline with the next step open" width="195">
-  <img src="assets/screenshots/week.png" alt="Week: the scorecard and next week's plan" width="195">
-  <img src="assets/screenshots/system.png" alt="System: the system score, the season and scores per domain" width="195">
-  <img src="assets/screenshots/simulate.png" alt="Simulate: the quick what-if model" width="195">
+  <img src="assets/screenshots/today.png" alt="Today: the day as a timeline, with Done on the current step" width="195">
+  <img src="assets/screenshots/mentor.png" alt="Mentor: the mission, the engine state, a conversation and a proposal waiting for a decision" width="195">
+  <img src="assets/screenshots/profile.png" alt="Profile: the intake the plan is built from" width="195">
+  <img src="assets/screenshots/week.png" alt="Week: your lead measures and the scorecard" width="195">
 </p>
 
-The screenshots are the app at 390 × 844 with the seeded three-week test state
-(`frontend/src/peak/testing/fixture.js`), not a real person's data. They were taken before the
-engine: they show the earlier five-tab bar, and the Rehearsal page under its old name, Simulate.
+<p>
+  <img src="assets/screenshots/system.png" alt="System overview: the system score and since you started" width="195">
+  <img src="assets/screenshots/rehearsal.png" alt="Rehearsal: readiness and last week against what the engine expected" width="195">
+  <img src="assets/screenshots/playbook.png" alt="Playbook: what to do first, ranked by cost and how soon it pays" width="195">
+  <img src="assets/screenshots/areas.png" alt="Areas: eighteen life areas in six groups" width="195">
+</p>
+
+<p>
+  <img src="assets/screenshots/career.png" alt="An area page: Career, with its signals and lead measures" width="195">
+  <img src="assets/screenshots/gym.png" alt="Gym: the next session and the generated program" width="195">
+  <img src="assets/screenshots/for-you.png" alt="Gym, For you: exercises picked for your goal" width="195">
+  <img src="assets/screenshots/workout.png" alt="A guided workout with the animated demo" width="195">
+</p>
+
+<p>
+  <img src="assets/screenshots/desktop-mentor.png" alt="The Mentor on a desktop, light theme" width="266">
+  <img src="assets/screenshots/desktop-rehearsal.png" alt="Rehearsal on a desktop, light theme" width="266">
+  <img src="assets/screenshots/desktop-today.png" alt="Today on a desktop, light theme" width="266">
+</p>
+
+The screenshots show a plan running for a seeded three-week test person
+(`frontend/src/peak/testing/fixture.js`), not a real person's data: phones at 390 × 844 in the dark
+theme, desktop at 1280 wide in the light theme. The Mentor's reply in them is a scripted test reply.
 
 ## What is in it
 
