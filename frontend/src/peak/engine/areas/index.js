@@ -7,6 +7,8 @@
 //   area(id)         one area or null
 //   areasIn(group)   a group's areas
 //   registerArea(def) fill in (or replace faces of) an area; its `paths` join the schema at once
+//   known(person, id) what the engine knows about the person in an area (answers over defaults)
+//   playsOf(a, def)  an area's plays for a definition; playById(id); shownFields(id); stepArea(…)
 //
 // Eight areas wrap what exists (sleep, train, fuel, looks, focus, mood, people, limits); ten are
 // stubs for the Areas stage (health, learning, comms, ai, career, money, home, community,
@@ -30,4 +32,9 @@ import './direction.js'
 import './leisure.js'
 import './limits.js'
 
-export { AREAS, GROUPS, AREA_IDS, CORE_IDS, area, areasIn, registerArea, onArea } from './base.js'
+export {
+  AREAS, GROUPS, AREA_IDS, CORE_IDS, area, areasIn, registerArea, onArea,
+  AREA_FIELDS, FIELD_AREA, CORE_FIELD_IDS, AREA_BOUNDS, STEP_DONE, SHOWN_IN,
+  known, modelRows, normAnswers, normAreaAnswers, cleanField, cleanModelDef,
+  playsOf, allPlays, playById, stepArea, shownFields, areasOnIn,
+} from './base.js'

@@ -48,7 +48,7 @@ function read(def) {
 }
 // days from a date to what is coming up, when a rehearsal is planned that day (1 to rehearseDays), else 0
 const toGo = (mine, day) => { const n = mine.rehearse && day ? daysBetween(day, mine.rehearse.on) : 0; return n >= 1 && n <= B.rehearseDays ? n : 0 }
-// what a person said is coming up, as the definition holds it; null without a date still ahead
+// what a person said is coming up, as the definition holds it; null without a date on or after e
 function upcoming(person, e) {
   const K = told(person, 'comms'), on = readDate(K.comingOn)
   return K.coming && on && on >= e ? {t: K.coming.slice(0, B.rehearse), on} : null
@@ -151,7 +151,7 @@ registerArea({
     comingOn: {t: 'Its date', kind: 'text', maxLen: 10, def: '', hint: 'YYYY-MM-DD.'},
     feedback: {t: 'Who can give you feedback', kind: 'choice', options: FEEDBACK, def: ''},
   },
-  defaults: person => ({on: false, writeMinutes: 10, writeAt: 'evening', speakDay: 3, speakMinutes: 10, feedbackDay: 5, rehearse: upcoming(person, today())}),
+  defaults: person => ({on: false, writeMinutes: 10, writeAt: 'evening', speakDay: 3, speakMinutes: 10, feedbackDay: 5, rehearse: upcoming(person, '')}),
   paths: {
     writeMinutes: {label: 'Daily writing', hint: 'minutes, to the nearest 5; 5 to 30', fmt: v => `${v} min`, check: v => num(v, B.writeMinutes, 'minutes')},
     writeAt: {label: 'Writing time', hint: 'HH:MM, or morning | midday | evening', fmt: slotTxt, check: slot},

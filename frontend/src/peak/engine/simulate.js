@@ -625,8 +625,12 @@ export function simulate(config, person, model, opts = {}) {
       returns.push(returnRow(pl.area, pl.id, String(pl.t || pl.id).slice(0, 80), acc.unit.slice(0, 16), acc.amount * PER_WEEK[acc.per] * keptAvg, weeks))
     }
   }
-  // a play that counts the sessions' own time replaces the plain count of sessions
-  if (returns.some(x => x.area === 'train' && x.id !== 'sessions')) returns.splice(returns.findIndex(x => x.id === 'sessions'), 1)
+  // the three rows above are the seam for areas without plays: where a play of the area counts the
+  // same time itself (the sessions, the focus blocks, Learning's reading), the play's row stands
+  for (const [own, areaId] of [['sessions', 'train'], ['focus', 'focus'], ['read', 'learning']]) {
+    const i = returns.findIndex(x => x.id === own)
+    if (i >= 0 && returns.some(x => x.area === areaId && !['sessions', 'focus', 'read', 'trade'].includes(x.id))) returns.splice(i, 1)
+  }
   // the seam for a registry without plays: the levers' own curves say when each first pays
   if (!Array.isArray(opts.plays) && !AREAS.some(a => Array.isArray(a.plays) && a.plays.length)) {
     for (const l of levers) {
