@@ -5,7 +5,7 @@
 import { Fragment, useState } from 'react'
 import Icon from '../../Icon.jsx'
 import { Button, Switch } from '../../ui.jsx'
-import { openSheet } from '../../../store/useUI.js'
+import { useUI } from '../../../store/useUI.js'
 import { usePeak } from '../../../peak/store.js'
 import { arrangeModel, actLayoutMove, actLayoutHide, actLayoutReset } from '../../../peak/mentor/layout.js'
 import '../../../styles/mentor.css'
@@ -75,6 +75,7 @@ function ArrangeSheet({ lists, close }) {
 
 /** lists: which lists the sheet arranges, e.g. ['today'] or ['system', 'nav']. */
 export default function Arrange({ lists }) {
+  const openSheet = useUI(s => s.openSheet)
   return (
     <div className="mn-arr">
       <Button variant="plain" size="sm" icon="list" onClick={() => openSheet(close => <ArrangeSheet lists={lists} close={close} />)}>Arrange this page</Button>

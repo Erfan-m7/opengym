@@ -5,7 +5,7 @@ import {
   clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel,
 } from './core.js'
 import { dayPlan, held, cfill } from './char.js'
-import { PROG, sessionFor, sessionTargets } from './gym.js'
+import { sessionOf, sessionFor, logPlanned, unlogPlanned } from './gym.js'
 import { capacity, MODES } from './cap.js'
 import { pplPick } from './people.js'
 import { linkStats, linkTxt, LEVERS, OUTCOMES } from './links.js'
@@ -92,14 +92,10 @@ export function doStep(k, id, how) {
   if (id === 'train') {
     if (how === 'd' && !state.lifts[k]) {
       // "Done, as planned" logs today's targets as the session
-      const t = sessionTargets(k)
-      state.lifts[k] = {}
-      for (const x of t) {
-        state.lifts[k][x.id] = Object.assign({ex: x.ex, kg: x.kg || 0, reps: x.reps, sets: x.sets}, x.adj && /lighter/.test(x.adj) ? {dl: 1} : {})
-      }
+      logPlanned(k)
       D.trainAuto = 1
     } else if (how !== 'd' && D.trainAuto) {
-      delete state.lifts[k]
+      unlogPlanned(k)
       delete D.trainAuto
     }
   }
@@ -246,7 +242,7 @@ export function curStepModel(R, k, n) {
       aria: 'Missed: training',
       eyebrow: `Missed · ${tclock(x.m)}`,
       title: 'Training',
-      do: `Still time for a short one: the first two lifts of ${PROG[sessionFor(k)].t}, 2 sets each. Or move it to tomorrow.`,
+      do: `Still time for a short one: the first two lifts of ${sessionOf(sessionFor(k)).t}, 2 sets each. Or move it to tomorrow.`,
       done: {label: 'Doing it now', act: {act: 'tick', id: 'train', k, how: 'd'}},
       move: {label: 'Move to tomorrow', act: {act: 'movetrain', k}},
       why: 'Three sessions a week is the target. A short session keeps the habit; moving it keeps the week.',
