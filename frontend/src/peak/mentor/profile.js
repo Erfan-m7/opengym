@@ -163,7 +163,6 @@ function dows(x) {
 /** Free text someone typed: a string, control characters out, whitespace collapsed, capped. */
 export function cleanText(x, max) {
   if (typeof x !== 'string') return ''
-  // eslint-disable-next-line no-control-regex
   return x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3)
