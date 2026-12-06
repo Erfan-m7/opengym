@@ -6,7 +6,7 @@
 import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
+  obj, r1, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
   text, num, dow, time, oneOf, slotAt, dowOf, nthOf, past, logOf, ticksOf, reviewDay,
 } from './kit.js'
 import { isTime } from '../person.js'
@@ -132,5 +132,3 @@ registerArea({
   plays: PLAYS,
   limits: 'None. This area is small on purpose, and optional.',
 })
-
-void plural

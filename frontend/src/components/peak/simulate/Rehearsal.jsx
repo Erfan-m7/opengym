@@ -145,7 +145,7 @@ function Projections({ m }) {
           {m.returns.length > 0 && (
             <div>
               <span className="sm-dl">What adds up</span>
-              <ul>{m.returns.map(r => <li key={r.id}><span>{r.t}{r.wait && <span className="pk-tiny sm-wait">{r.wait}</span>}</span><span className="pk-tiny">{r.txt}</span></li>)}</ul>
+              <ul>{m.returns.map(r => <li className="sm-ret-s" key={r.id}><span>{r.t}</span><span className="pk-tiny">{r.txt}</span>{r.wait && <span className="pk-tiny">{r.wait}</span>}</li>)}</ul>
             </div>
           )}
         </div>

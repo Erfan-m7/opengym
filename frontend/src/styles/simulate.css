@@ -212,7 +212,8 @@
 .sm-ret li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:var(--hair) solid var(--sep);font-size:15px;line-height:1.33}
 .sm-ret li>span:first-child{min-width:0}
 .sm-ret li>.pk-tiny{flex:0 1 46%;text-align:right}
-.sm-wait{display:block;margin-top:2px}
+.sm-ret li.sm-ret-s{flex-direction:column;align-items:flex-start;gap:2px}
+.sm-ret li.sm-ret-s>.pk-tiny{flex:none;text-align:left}
 
 /* found, changed, drift */
 .card.sm-flags{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:10px}

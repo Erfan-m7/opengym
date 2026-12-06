@@ -184,13 +184,14 @@ export function simulateChange(change, {now = new Date()} = {}) {
 
 /* ---------- the page ---------- */
 
-const hTxt = h => (h >= 10 ? Math.round(h) + ' h' : hm(h))
+// hours as the page writes them: "56 h", "7 h 20", "6 h"
+const hTxt = h => { const m = Math.round(h * 60); return h >= 10 || m % 60 === 0 ? Math.round(h) + ' h' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
 const CORE_T = {strength: 'Strength', energy: 'Energy', mood: 'Mood', sleep: 'Sleep', weight: 'Body weight'}
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '')
 
 function projection(o, sim) {
   const assumed = (sim.assumed || []).includes(o.id === 'weight' ? 'kg' : o.id)
-  const f = o.id === 'strength' ? v => sgn(v) + Math.abs(v) + '%' : o.id === 'sleep' ? v => hm(v) : o.id === 'weight' ? v => v.toFixed(1) : v => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+  const f = o.id === 'strength' ? v => sgn(v) + Math.abs(v) + '%' : o.id === 'sleep' ? v => hm(v) : o.id === 'weight' || o.id === 'energy' || o.id === 'mood' ? v => v.toFixed(1) : v => (Number.isInteger(v) ? String(v) : v.toFixed(1))
   const unit = o.id === 'strength' || o.id === 'sleep' ? '' : o.unit ? ' ' + o.unit : ''
   return {
     id: o.id, area: o.area || null, label: o.label || CORE_T[o.id] || o.id, now: o.now, lo: o.lo, hi: o.hi,
