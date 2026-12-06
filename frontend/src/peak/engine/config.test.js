@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { PLAN_BOUNDS, CARDIO_KINDS, energy, kcalFloor, buildPlan } from './plan.js'
 import {
   PATHS, PLAN_PATHS, PLAN_GROUPS, CONFIG_GROUPS, getPath, setPath, settle, restorePaths, diffPaths, checkChanges, normPlan, normConfig, buildConfig, registerPaths,
@@ -9,7 +9,8 @@ import { CM } from '../char.js'
 import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION } from '../gymrec.js'
 import { buildProgram, SPLITS as PROGRAM_SPLITS } from './program.js'
 import { AREA_IDS, charDefaults } from '../store.js'
-import { AREAS } from './areas/base.js'
+import { AREAS, area, registerArea } from './areas/index.js'
+import { POLICY_BOUNDS, policyDefaults } from './person.js'
 
 const NOW = new Date(2026, 10, 30, 12, 0, 0)
 const prof = (o = {}) => normProfile({body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}, ...o})
@@ -695,5 +696,278 @@ describe('normPlan', () => {
     expect(normPlan(plan(A), null)).toBeNull()
     expect(normPlan(plan(A), prof({objectives: []}))).toBeNull()
     for (const v of [null, 'x', [], 5]) expect(normPlan(v, A, {now: NOW})).toEqual(plan(A))
+  })
+})
+
+/* ---------- what the engine stage added to the schema ---------- */
+
+describe('buildConfig: the whole definition', () => {
+  it('is the planner’s plan plus the areas, the policy, no trade and no program of its own', () => {
+    const c = plan(A), p = buildPlan(A, {now: NOW})
+    expect(Object.keys(c)).toEqual(['v', 'built', 'food', 'sleep', 'train', 'day', 'identity', 'areas', 'policy', 'layout', 'why'])
+    expect(c.food).toEqual(p.food)
+    expect(c.sleep).toEqual({...p.sleep, trade: null})
+    expect(c.train).toEqual({...p.train, program: null})
+    expect(c.day).toEqual(p.day)
+    expect(c.identity).toEqual(p.identity)
+    expect(c.layout).toEqual(p.layout)
+    expect(c.policy).toEqual({deloadPct: 10, stallSessions: 3, adherence: .8, newPerWeek: 2, sleepFloor: {week: 6, night: 5}})
+    expect(plan(prof({pace: 'gentle'})).policy.newPerWeek).toBe(1)
+    expect(plan(prof({pace: 'hard'})).policy.newPerWeek).toBe(3)
+    expect(buildConfig(prof({objectives: []}), {now: NOW})).toBeNull()
+  })
+  it('every one of the eighteen areas has its switch: the core eight follow identity.areas, the new ten start off', () => {
+    const c = plan(A)
+    expect(Object.keys(c.areas)).toEqual(AREAS.map(a => a.id))
+    expect(c.identity.areas).toEqual(['fuel', 'train', 'sleep'])
+    for (const a of AREAS) expect(c.areas[a.id]).toEqual({on: ['fuel', 'train', 'sleep'].includes(a.id)})
+    expect(AREAS.filter(a => !a.core).every(a => c.areas[a.id].on === false)).toBe(true)
+  })
+})
+
+describe('areas.<id>.on', () => {
+  it('accepts a boolean and nothing else', () => {
+    const c = plan(A)
+    for (const a of AREAS) {
+      expect(chk(`areas.${a.id}.on`, !c.areas[a.id].on, c, A).ok).toBe(true)
+      for (const v of [1, 'yes', null, undefined, {}]) expect(bad(chk(`areas.${a.id}.on`, v, c, A))).toBe('On or off.')
+      expect(PLAN_PATHS[`areas.${a.id}.on`]).toMatchObject({label: a.t, group: 'areas', area: a.id})
+      expect(PLAN_PATHS[`areas.${a.id}.on`].fmt(true)).toBe('On')
+      expect(PLAN_PATHS[`areas.${a.id}.on`].fmt(false)).toBe('Off')
+    }
+  })
+  it('the last core area cannot be switched off; a new area can always be', () => {
+    const c = plan(A)
+    setPath(c, 'identity.areas', ['sleep'])
+    expect(bad(chk('areas.sleep.on', false, c, A))).toBe('At least one area stays on.')
+    expect(chk('areas.money.on', false, c, A)).toEqual(ok(false))
+  })
+  it('a core switch and identity.areas follow each other', () => {
+    const c = plan(A)
+    setPath(c, 'areas.focus.on', true)
+    expect(c.identity.areas).toEqual(['sleep', 'train', 'fuel', 'focus'])       // in the areas' own order, as "Work on this" always sorted them
+    setPath(c, 'areas.train.on', false)
+    expect(c.identity.areas).toEqual(['sleep', 'fuel', 'focus'])
+    setPath(c, 'identity.areas', ['mood', 'looks'])
+    for (const id of AREA_IDS) expect(c.areas[id].on).toBe(['mood', 'looks'].includes(id))
+    setPath(c, 'areas.money.on', true)                                          // not one of the eight: identity.areas does not move
+    expect(c.identity.areas).toEqual(['mood', 'looks'])
+    expect(c.areas.money.on).toBe(true)
+  })
+})
+
+describe('the policy paths', () => {
+  const c = plan(A)
+  it('policy.deloadPct: 5 to 20, whole', () => {
+    expect(chk('policy.deloadPct', 12.4, c, A)).toEqual(ok(12))
+    expect(chk('policy.deloadPct', 5, c, A)).toEqual(ok(5))
+    expect(chk('policy.deloadPct', 20, c, A)).toEqual(ok(20))
+    expect(bad(chk('policy.deloadPct', 4, c, A))).toBe('Between 5 and 20 %.')
+    expect(bad(chk('policy.deloadPct', 25, c, A))).toBe('Between 5 and 20 %.')
+    expect(bad(chk('policy.deloadPct', '10', c, A))).toBe('That is not a number.')
+    expect(PLAN_PATHS['policy.deloadPct'].fmt(10)).toBe('10%')
+  })
+  it('policy.stallSessions: 2 to 5', () => {
+    expect(chk('policy.stallSessions', 2, c, A)).toEqual(ok(2))
+    expect(chk('policy.stallSessions', 4.6, c, A)).toEqual(ok(5))
+    expect(bad(chk('policy.stallSessions', 1, c, A))).toBe('Between 2 and 5 sessions.')
+    expect(bad(chk('policy.stallSessions', 6, c, A))).toBe('Between 2 and 5 sessions.')
+  })
+  it('policy.adherence: 0.5 to 1, to the nearest 0.05', () => {
+    expect(chk('policy.adherence', .8, c, A)).toEqual(ok(.8))
+    expect(chk('policy.adherence', .72, c, A)).toEqual(ok(.7))
+    expect(chk('policy.adherence', 1, c, A)).toEqual(ok(1))
+    expect(bad(chk('policy.adherence', .4, c, A))).toBe('Between 0.5 and 1.')
+    expect(bad(chk('policy.adherence', 1.2, c, A))).toBe('Between 0.5 and 1.')
+    expect(PLAN_PATHS['policy.adherence'].fmt(.8)).toBe('80%')
+  })
+  it('policy.newPerWeek: 1 to 5', () => {
+    expect(chk('policy.newPerWeek', 3, c, A)).toEqual(ok(3))
+    expect(bad(chk('policy.newPerWeek', 0, c, A))).toBe('Between 1 and 5 a week.')
+    expect(bad(chk('policy.newPerWeek', 6, c, A))).toBe('Between 1 and 5 a week.')
+  })
+  it('policy.sleepFloor: two numbers, with a hard lower bound of 5 and 4 hours', () => {
+    expect(chk('policy.sleepFloor', {week: 6, night: 5}, c, A)).toEqual(ok({week: 6, night: 5}))
+    expect(chk('policy.sleepFloor', {week: 5, night: 4}, c, A)).toEqual(ok({week: 5, night: 4}))
+    expect(chk('policy.sleepFloor', {week: 6.6, night: 5.1, x: 1}, c, A)).toEqual(ok({week: 6.5, night: 5}))
+    expect(bad(chk('policy.sleepFloor', {week: 4.75, night: 4}, c, A))).toBe('The weekly floor cannot go under 5 hours a night. That limit is fixed.')
+    expect(bad(chk('policy.sleepFloor', {week: 6, night: 3.5}, c, A))).toBe('No single night is planned under 4 hours. That limit is fixed.')
+    expect(bad(chk('policy.sleepFloor', {week: 6, night: 6.5}, c, A))).toBe('The single-night floor cannot be above the weekly one.')
+    expect(bad(chk('policy.sleepFloor', {week: 9, night: 5}, c, A))).toMatch(/^8 hours at most/)
+    expect(bad(chk('policy.sleepFloor', {week: 6}, c, A))).toBe('That is not a number.')
+    for (const v of [null, 6, [6, 5], 'x']) expect(bad(chk('policy.sleepFloor', v, c, A))).toMatch(/^The floor is two numbers/)
+    expect(POLICY_BOUNDS.sleepFloor.week.hard).toBe(5)
+    expect(PLAN_PATHS['policy.sleepFloor'].fmt({week: 6, night: 5})).toBe('6 hours a night on average, 5 hours on any one night')
+  })
+  it('the policy of a new definition passes its own checks', () => {
+    for (const pace of ['gentle', 'steady', 'hard']) {
+      const cfg = plan(prof({pace}))
+      for (const k of Object.keys(policyDefaults(pace))) expect(chk('policy.' + k, cfg.policy[k], cfg, A)).toEqual(ok(cfg.policy[k]))
+    }
+  })
+})
+
+describe('sleep.trade', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterEach(() => { vi.useRealTimers() })
+  const trade = (o = {}) => ({hours: 6.5, until: '2026-12-14', play: 'Finish the portfolio', why: 'Two weeks to the deadline.', ...o})
+
+  it('accepts a trade above the floor, under the usual hours, with an end date and what it is for', () => {
+    const c = plan(A)                                    // 8 hours: 23:30 to 07:30
+    expect(chk('sleep.trade', trade(), c, A)).toEqual(ok(trade()))
+    expect(chk('sleep.trade', trade({hours: 6.1, why: undefined, junk: 1}), c, A)).toEqual(ok({hours: 6, until: '2026-12-14', play: 'Finish the portfolio', why: ''}))
+    expect(chk('sleep.trade', trade({until: '2026-11-30'}), c, A).ok).toBe(true)        // today
+    expect(chk('sleep.trade', trade({until: '2026-12-28'}), c, A).ok).toBe(true)        // 28 days ahead
+    expect(chk('sleep.trade', null, c, A)).toEqual(ok(null))
+    expect(PLAN_PATHS['sleep.trade'].fmt(trade())).toBe('6 h 30 a night until 2026-12-14, for Finish the portfolio')
+    expect(PLAN_PATHS['sleep.trade'].fmt(null)).toBe('None')
+  })
+  it('enforces the floor from policy.sleepFloor', () => {
+    const c = plan(A)
+    expect(bad(chk('sleep.trade', trade({hours: 5.5}), c, A))).toBe('Under the floor of 6 hours a night. The engine does not plan below it.')
+    setPath(c, 'policy.sleepFloor', {week: 5, night: 4})
+    expect(chk('sleep.trade', trade({hours: 5.5}), c, A).ok).toBe(true)
+    expect(bad(chk('sleep.trade', trade({hours: 4.75}), c, A))).toMatch(/^Under the floor of 5 hours/)
+    c.policy.sleepFloor = {week: 2, night: 1}            // a floor edited by hand under the hard bound is not believed
+    expect(bad(chk('sleep.trade', trade({hours: 5.5}), c, A))).toMatch(/^Under the floor of 6 hours/)
+  })
+  it('must plan less than the usual sleep', () => {
+    const c = plan(A)
+    expect(bad(chk('sleep.trade', trade({hours: 8}), c, A))).toBe('A trade plans less than your usual 8 hours. This does not.')
+    expect(bad(chk('sleep.trade', trade({hours: 9}), c, A))).toMatch(/^A trade plans less/)
+  })
+  it('runs 28 days at most, to a real date that has not passed', () => {
+    const c = plan(A)
+    expect(bad(chk('sleep.trade', trade({until: '2026-12-29'}), c, A))).toBe('A trade runs 28 days at most. Review it then, and renew it if it held up.')
+    expect(bad(chk('sleep.trade', trade({until: '2026-11-29'}), c, A))).toBe('That end date has passed.')
+    for (const until of ['2026-13-40', '14 Dec', '', null, 20261214]) expect(bad(chk('sleep.trade', trade({until}), c, A))).toBe('A trade needs the date it ends, as YYYY-MM-DD.')
+  })
+  it('needs what the bought time is for', () => {
+    const c = plan(A)
+    for (const play of ['', '   ', null, undefined, 5]) expect(bad(chk('sleep.trade', trade({play}), c, A))).toBe('Say what the bought time is for.')
+    expect(bad(chk('sleep.trade', trade({play: 'x'.repeat(81)}), c, A))).toBe('Say what the bought time is for.')
+    expect(bad(chk('sleep.trade', trade({why: '<b>because</b>'}), c, A))).toBe('Plain text only.')
+  })
+  it('is never planned under 18, and never from the wrong kind of value', () => {
+    expect(bad(chk('sleep.trade', trade({hours: 7}), plan(TEEN), TEEN))).toBe('No sleep trades under 18. Sleep comes first while you are still growing.')
+    const c = plan(A)
+    for (const v of ['6h', 6, [], true]) expect(bad(chk('sleep.trade', v, c, A))).toMatch(/^A trade is the hours/)
+    expect(bad(chk('sleep.trade', trade({hours: '6'}), c, A))).toBe('That is not a number.')
+  })
+  it('the ordinary sleep times keep their 6 to 10 hour window, and cannot undercut a running trade', () => {
+    const c = plan(A)
+    expect(bad(chk('sleep.bed', '02:00', c, A))).toBe('That leaves under 6 hours in bed.')          // 5 h 30: only a trade plans that low
+    setPath(c, 'sleep.trade', trade({hours: 7}))
+    expect(c.sleep).toMatchObject({wake: '07:30', bed: '23:30', hours: 8})                           // the usual night is untouched
+    expect(bad(chk('sleep.bed', '00:30', c, A))).toBe('A sleep trade is running at 7 hours. End it before shortening the night.')
+    expect(chk('sleep.bed', '00:00', c, A)).toEqual(ok('00:00'))                                     // 7 h 30 is still more than the trade
+    expect(bad(chk('policy.sleepFloor', {week: 7.5, night: 5}, c, A))).toBe('A sleep trade is running at 7 hours. End it before raising the floor.')
+  })
+  it('a trade that has run out is dropped when the definition is read again', () => {
+    const c = plan(A)
+    setPath(c, 'sleep.trade', trade())
+    expect(normConfig(JSON.parse(JSON.stringify(c)), A, {now: NOW}).sleep.trade).toEqual(trade())
+    vi.setSystemTime(new Date(2026, 11, 15, 12))
+    expect(normConfig(JSON.parse(JSON.stringify(c)), A, {now: NOW}).sleep.trade).toBeNull()
+  })
+})
+
+describe('train.program', () => {
+  it('null for the generated one, or a whole program that can be used', () => {
+    const c = plan(A), prog = buildProgram(c.train)
+    expect(chk('train.program', null, c, A)).toEqual(ok(null))
+    expect(chk('train.program', prog, c, A)).toEqual(ok(prog))
+    expect(bad(chk('train.program', {v: 1, sessions: []}, c, A))).toBe('That program has no session that can be used.')
+    expect(bad(chk('train.program', 'push pull legs', c, A))).toBe('A program is its sessions and their order, or none.')
+    expect(bad(chk('train.program', {...prog, name: 'x'.repeat(30000)}, c, A))).toBe('That program is too large.')
+    expect(PLAN_PATHS['train.program'].fmt(null)).toBe('Built from your choices')
+    expect(PLAN_PATHS['train.program'].fmt(prog)).toBe('Full body, 3 days')
+  })
+})
+
+describe('settle, diffPaths and restorePaths', () => {
+  it('diffPaths lists every path that differs, side effects included', () => {
+    const a = plan(A), b = JSON.parse(JSON.stringify(a))
+    expect(diffPaths(a, b)).toEqual([])
+    setPath(b, 'sleep.bed', '22:30')                     // the reading block (22:10, 20 min) has to move with it
+    expect(diffPaths(a, b)).toEqual([
+      {path: 'sleep.bed', from: '23:30', to: '22:30'},
+      {path: 'day.read', from: {at: '22:10', minutes: 20}, to: {at: '21:40', minutes: 20}},
+    ])
+    setPath(b, 'areas.focus.on', true)
+    expect(diffPaths(a, b).map(d => d.path)).toEqual(['sleep.bed', 'day.read', 'identity.areas', 'areas.focus.on'])
+  })
+  it('restorePaths puts every value back exactly, and the derived numbers with them', () => {
+    const a = plan(A), b = JSON.parse(JSON.stringify(a))
+    setPath(b, 'sleep.bed', '22:30')
+    setPath(b, 'train.steps', 12000)
+    setPath(b, 'food.kcal', 2200)
+    setPath(b, 'areas.focus.on', true)
+    expect(b.food.need).not.toBe(a.food.need)
+    const before = diffPaths(a, b).map(({path, from}) => ({path, from}))
+    expect(restorePaths(b, before)).toBe(b)
+    expect(b).toEqual(a)
+    expect(restorePaths(b, [{path: 'not.a.path', from: 1}, null])).toEqual(a)
+  })
+  it('settle recomputes need, the food numbers, hours and caffeine from what is stored', () => {
+    const c = plan(A)
+    c.food.kcal = 2200
+    c.train.steps = 12000
+    c.sleep.bed = '23:00'
+    settle(c)
+    expect(c.food.need).toBe(energy(A, {days: 3, steps: 12000}).need)
+    expect(c.food.pct).toBe(Math.round((2200 - c.food.need) / c.food.need * 1000) / 10)
+    expect(c.sleep).toMatchObject({hours: 8.5, caffeine: '14:00'})
+    expect(settle(null)).toBeNull()
+  })
+})
+
+describe('registerPaths: an area adds its own values without editing the schema', () => {
+  const amount = {
+    label: 'Saved a month', hint: 'whole amount, 0 to 100,000', fmt: v => `${v} a month`,
+    check: v => (typeof v === 'number' && v >= 0 && v <= 100000 ? {ok: true, value: Math.round(v)} : {ok: false, why: 'Between 0 and 100,000.'}),
+  }
+  afterEach(() => {
+    delete PATHS['areas.money.save']
+    delete PATHS['areas.money.day']
+    registerArea({id: 'money', built: false, paths: {}, defaults: () => ({on: false})})
+  })
+  it('registers areas.<id>.<key> in the group "areas", wrapped like every other check', () => {
+    expect(registerPaths('money', {save: amount, on: amount, 'bad key': amount, nocheck: {label: 'x'}})).toEqual(['areas.money.save'])
+    expect(registerPaths('nowhere', {save: amount})).toEqual([])
+    const d = PATHS['areas.money.save']
+    expect(d).toMatchObject({label: 'Saved a month', group: 'areas', area: 'money', hint: 'whole amount, 0 to 100,000'})
+    expect(d.fmt(250)).toBe('250 a month')
+    const c = plan(A)
+    expect(d.check(250.4, c, A)).toEqual(ok(250))
+    expect(bad(d.check(-5, c, A))).toBe('Between 0 and 100,000.')
+    registerPaths('money', {save: {...amount, check: () => { throw new Error('boom') }}})
+    expect(bad(PATHS['areas.money.save'].check(5, c, A))).toBe('That value cannot be read.')        // a faulty area check never throws
+  })
+  it('the value is set, read, checked in a change-set and kept by normConfig', () => {
+    registerPaths('money', {save: amount})
+    const c = plan(A)
+    const r = checkChanges([{path: 'areas.money.save', to: 300}, {path: 'areas.money.on', to: true}, {path: 'areas.money.rate', to: 5}], c, A)
+    expect(r.changes).toEqual([{path: 'areas.money.save', to: 300}, {path: 'areas.money.on', to: true}])
+    expect(r.dropped).toEqual([{path: 'areas.money.rate', why: 'Not something a proposal can change.'}])
+    expect(r.config.areas.money).toEqual({on: true, save: 300})
+    expect(r.config).toBe(r.plan)
+    expect(r.ops).toBe(r.changes)
+    expect(getPath(r.config, 'areas.money.save')).toBe(300)
+    expect(normConfig(JSON.parse(JSON.stringify(r.config)), A, {now: NOW}).areas.money).toEqual({on: true, save: 300})
+    const stored = JSON.parse(JSON.stringify(r.config))
+    stored.areas.money.save = -1
+    expect(normConfig(stored, A, {now: NOW}).areas.money).toEqual({on: true})                       // a value that fails its check is dropped
+  })
+  it('an area module’s own `paths` and `defaults` reach the schema and a new definition through registerArea', () => {
+    registerArea({id: 'money', paths: {save: amount, day: {label: 'Check day', hint: '0 to 6', fmt: v => String(v), check: v => (Number.isInteger(v) && v >= 0 && v <= 6 ? {ok: true, value: v} : {ok: false, why: 'A weekday.'})}}, defaults: () => ({on: true, save: 200, day: 9, other: 1})})
+    expect(Object.keys(PATHS)).toEqual(expect.arrayContaining(['areas.money.save', 'areas.money.day']))
+    expect(area('money').built).toBe(true)
+    // defaults go through the registered checks: the bad weekday and the unregistered key are left out
+    expect(plan(A).areas.money).toEqual({on: true, save: 200})
+    expect(plan(A).why['areas.money.on']).toBe('On to start.')
   })
 })
