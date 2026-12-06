@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
-  PLAN_BOUNDS, PLAN_PATHS, PLAN_GROUPS, SPLITS, SPLIT_FOR, DAY_PATTERNS, CARDIO_KINDS, IDENTITY_LINES,
+  PLAN_BOUNDS, SPLITS, SPLIT_FOR, DAY_PATTERNS, CARDIO_KINDS, IDENTITY_LINES,
   trainGoal, wantMode, noDeficit, stepsFor, activityFactor, energy, kcalFloor, macros, sleepPlan, trainPlan, dayShape, identityPlan,
-  buildPlan, getPath, setPath, checkChanges, normPlan,
-} from './planner.js'
+  buildPlan,
+} from './plan.js'
+import { PLAN_PATHS, PLAN_GROUPS, getPath, setPath, checkChanges, normPlan } from './config.js'
 import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './person.js'
 import { layoutFor, normLayout, DEFAULT_LAYOUT } from './layout.js'
 import { CM } from '../char.js'
