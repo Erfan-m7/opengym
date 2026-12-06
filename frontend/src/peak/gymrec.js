@@ -625,15 +625,17 @@ const shortT = t => (/^Session \S+$/.test(t) ? t.slice(8) : t)
 
 /**
  * The sessions an exercise can be added to, for the add-to-session buttons:
- *   {sessions: [{id, title, short, on}], n: how many hold it, menu: too many for a row of buttons}
- * `short` is what a small button shows ("A"; "Upper A").
+ *   {sessions: [{id, title, short, on}], n: how many hold it, menu, many}
+ * `short` is what a small button shows ("A"). `menu`: more sessions than fit as small buttons beside
+ * an exercise's name, so one button opens the list instead. `many`: more than fit in one row of
+ * full-size buttons, so they wrap.
  */
 export function pickSessions(id) {
   const sessions = sessionIds().map(s => {
     const t = sessionOf(s).t
     return { id: s, title: t, short: shortT(t), on: picksOf(s).some(x => x.id === id) }
   })
-  return { sessions, n: sessions.filter(x => x.on).length, menu: sessions.length > 3 }
+  return { sessions, n: sessions.filter(x => x.on).length, menu: sessions.length > 2, many: sessions.length > 3 }
 }
 
 /** The sessions that hold this exercise, as a label: '' | 'Session A' | 'Session A and B' | 'Upper A, Legs B'. */

@@ -7,6 +7,7 @@ import {
 import { EQUIPS, LEVELS, GOALS } from '../gymrec.js'
 import { SLOTS, fresh } from '../store.js'
 import { threeWeeks, seed } from '../testing/fixture.js'
+import source from './profile.js?raw'
 
 const NOW = new Date(2026, 10, 30, 12, 0, 0)   // Monday
 
@@ -18,6 +19,14 @@ afterEach(() => { vi.useRealTimers() })
 
 const full = (o = {}) => ({
   body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}, ...o,
+})
+
+describe('the module', () => {
+  it('imports util.js and nothing else, so store.js can import it without a cycle', () => {
+    const from = [...source.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map(m => m[1])
+    expect(from).toEqual(['../util.js'])
+    expect(source).not.toMatch(/\bimport\(/)
+  })
 })
 
 describe('vocabulary', () => {

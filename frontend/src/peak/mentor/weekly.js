@@ -13,7 +13,11 @@
 //   4. leaning out and the weekly average flat for two weeks → 100 to 150 kcal lower, never under the floor
 //      (at the floor already: 1,000 more steps instead); building and flat → 100 to 150 kcal higher
 //   5. the reading block not ticked once in a week of using the app → a block half as long
+//
+// Guardrail (plan section 8): while the app's own safety alert is up (a check-in that mentioned not
+// wanting to be here, or mood low for two weeks: core.js safety()), no rule suggests eating less.
 import { state, wStats, trainDays } from '../store.js'
+import { safety } from '../core.js'
 import { key, addDays, fromKey, days, dMin, clock, toMin, pad, TIME } from '../util.js'
 import { normProfile, profileComplete, isTime } from './profile.js'
 import { PLAN_BOUNDS, SPLITS, SPLIT_FOR, checkChanges, normPlan, energy, kcalFloor } from './planner.js'
@@ -173,11 +177,13 @@ export function weeklyRules({now = new Date()} = {}) {
   const e = key(now), age = Math.round((fromKey(e) - fromKey(plan.built)) / 864e5)
   if (age < 7) return {text: 'Your plan is under a week old. The first re-plan needs a week of logs.', proposals: []}
   const two = age >= WEEKLY_NEEDS.planDays, W = two ? weight(e) : null
+  const hard = safety(e).some(x => x.tone === 'alert')
+  const cut = two && !hard && flatCut(plan, profile, W)
   const found = [
     two && fastLoss(plan, profile, W),
     two && fewerDays(plan, profile, e),
     laterBed(plan, profile, e),
-    two && (flatCut(plan, profile, W) || flatGain(plan, profile, W)),
+    cut || (two && flatGain(plan, profile, W)),
     shorterRead(plan, profile, e),
   ].filter(Boolean)
   const proposals = found.slice(0, WEEKLY_MAX)
@@ -185,6 +191,7 @@ export function weeklyRules({now = new Date()} = {}) {
   if (proposals.length) notes.push(`${proposals.length === 1 ? 'One change' : count(proposals.length, 'change')} to consider, from your own logs. Nothing changes until you accept it.`)
   else notes.push('Nothing to change this week. The plan holds.')
   if (found.length > proposals.length) notes.push('There is more to look at next week; three at a time is enough.')
+  if (hard && plan.food.mode === 'cut') notes.push('Your check-ins show a hard stretch, so nothing here asks you to eat less. Look after that first.')
   if (two && !W && plan.food.mode !== 'maintain') notes.push('Weigh in 4 mornings a week and the plan can adjust your calories from the weekly average.')
   return {text: notes.join(' '), proposals}
 }

@@ -287,6 +287,20 @@ describe('first load', () => {
     expect(m.ui.day).toBe(TODAY)
   })
 
+  it('loads a saved Mentor profile and targets, whichever module is imported first', async () => {
+    const saved = {...v14(), mentor: {profile: {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean', 'bogus']}}, targets: {kcal: 2030, protein: 140}}
+    vi.stubGlobal('localStorage', fakeStorage({[LS]: JSON.stringify(saved)}))
+    for (const first of ['./store.js', './mentor/profile.js', './mentor/planner.js', './mentor/weekly.js']) {
+      vi.resetModules()
+      await import(first)
+      const m = await import('./store.js')
+      expect(m.state.setup).toBe(true)                       // not a fresh state: normalize() did not throw on load
+      expect(m.state.mentor.profile.body).toEqual({age: 22, sex: 'm', cm: 180, kg: 70, bf: null})
+      expect(m.state.mentor.profile.objectives).toEqual(['lean'])
+      expect(m.state.targets).toEqual({kcal: 2030, protein: 140})
+    }
+  })
+
   it('starts fresh on corrupt data, or with no localStorage', async () => {
     vi.stubGlobal('localStorage', fakeStorage({[LS]: '{not json'}))
     vi.resetModules()

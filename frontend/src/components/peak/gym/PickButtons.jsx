@@ -1,8 +1,8 @@
 // "Add to session" for one exercise: one button per session of the program. A pressed button means
 // the exercise is in that session; pressing it again takes it out. The workout's session builder
 // reads state.gym.picks. `compact` shows just the short name ("A"); the full wording stays in the
-// accessible name. A program with more sessions than fit in a row (the model says so: `menu`) gets
-// one button that opens the list of sessions instead.
+// accessible name. With more sessions than fit as small buttons (the model says so: `menu`) the
+// compact form is one button that opens the list of sessions; the full form wraps (`many`).
 import Icon from '../../Icon.jsx'
 import { usePeak } from '../../../peak/store.js'
 import { useUI } from '../../../store/useUI.js'
@@ -47,7 +47,7 @@ export default function PickButtons({ pick, name, compact }) {
     )
   }
   return (
-    <div className={'gy-picks' + (compact ? ' sm' : '') + (m.menu ? ' many' : '')} role="group" aria-label={`Add ${name} to a session`}>
+    <div className={'gy-picks' + (compact ? ' sm' : '') + (m.many ? ' many' : '')} role="group" aria-label={`Add ${name} to a session`}>
       {m.sessions.map(s => (
         <button
           key={s.id} type="button" className={'btn sm ' + (s.on ? 'primary' : 'tinted')} aria-pressed={s.on}

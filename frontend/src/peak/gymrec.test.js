@@ -567,7 +567,7 @@ describe('picks on a program with more sessions', () => {
   it('describes the A/B buttons as before', () => {
     expect(pickSessions('0043')).toEqual({
       sessions: [{ id: 'A', title: 'Session A', short: 'A', on: false }, { id: 'B', title: 'Session B', short: 'B', on: false }],
-      n: 0, menu: false,
+      n: 0, menu: false, many: false,
     })
     actPick('B', curl)
     expect(pickSessions('0294')).toMatchObject({ n: 1, sessions: [{ on: false }, { on: true }] })
@@ -589,7 +589,7 @@ describe('picks on a program with more sessions', () => {
       ['pushA', 'Push A', 'Push A'], ['pullA', 'Pull A', 'Pull A'], ['legsA', 'Legs A', 'Legs A'],
       ['pushB', 'Push B', 'Push B'], ['pullB', 'Pull B', 'Pull B'], ['legsB', 'Legs B', 'Legs B'],
     ])
-    expect(m.menu).toBe(true)
+    expect([m.menu, m.many]).toEqual([true, true])
     expect(pickHow()).toBe('The plus button adds it to a session of your program.')
     expect(actPick('A', curl)).toEqual({ error: 'Pick a session.' })
     expect(actPick('pullB', curl)).toEqual({ ok: true })
@@ -600,10 +600,10 @@ describe('picks on a program with more sessions', () => {
     expect(pickSessions('0294').n).toBe(2)
     expect(actUnpick('pullA', '0294')).toEqual({ ok: true })
     expect(toasts.map(t => t[0])).toEqual(['Added to Pull B', 'Added to Pull A', 'Removed from Pull A'])
-    // three sessions still fit in a row
+    // three sessions fit in a row of full-size buttons, but not as small ones beside a name
     actProgram(buildProgram({ split: 'full3' }))
-    expect(pickSessions('0294')).toMatchObject({ menu: false, n: 0 })
+    expect(pickSessions('0294')).toMatchObject({ menu: true, many: false, n: 0 })
     expect(pickSessions('0294').sessions.map(s => s.short)).toEqual(['A', 'B', 'C'])
-    expect(pickHow()).toBe('A, B and C add it to that session of your program.')
+    expect(pickHow()).toBe('The plus button adds it to a session of your program.')
   })
 })

@@ -106,6 +106,19 @@ describe('weeklyRules: calories', () => {
       changes: [{path: 'train.steps', to: 11000}],
     }])
   })
+  it('does not suggest eating less while the safety alert is up', () => {
+    setup(prof())
+    for (const k of days(TODAY, 4).slice(1)) state.log[k].mood = 1          // three very low days: core.js safety() alerts
+    expect(run()).toEqual({text: 'Nothing to change this week. The plan holds. Your check-ins show a hard stretch, so nothing here asks you to eat less. Look after that first.', proposals: []})
+    setup(prof())
+    state.log['2026-11-29'].risk = 1
+    expect(run().proposals).toEqual([])
+    // eating more is still offered
+    setup(prof())
+    weights(i => 70 + i * .13)
+    state.log['2026-11-29'].risk = 1
+    expect(titles(run())).toEqual(['Eat 120 kcal more'])
+  })
   it('leaning out and still losing: no change', () => {
     setup(prof())
     weights(i => 70 + i * .04)            // 0.28 kg a week
