@@ -3,7 +3,6 @@ import { area } from './index.js'
 import { SURVIVORSHIP, kpiRegistry, DIRECTION_BOUNDS } from './direction.js'
 import { buildConfig, checkChanges, PATHS } from '../config.js'
 import { normProfile } from '../person.js'
-import { weekBudget } from '../schedule.js'
 import { state } from '../../store.js'
 import { startEngine, PERSON } from '../../testing/fixture.js'
 
@@ -22,8 +21,6 @@ const PLAIN = person()
 const check = (k, v) => PATHS[`areas.${ID}.${k}`].check(v, cfg(PLAIN), PLAIN)
 const rows = (c, d, p, day) => A.blocks(c, d, p, {day}).map(b => [b.id, b.kind, b.at, b.minutes])
 const at = (c, day, p) => A.steps(c, day, {person: p}).map(s => [s.id, s.at])
-// the engine live for the fixture's person with three weeks of logs; → their definition with the area on
-const live = (answers, set) => { startEngine(answers ? {areas: {[ID]: answers}} : {}); return on(state.engine.person, set) }
 
 beforeEach(() => {
   vi.useFakeTimers()
