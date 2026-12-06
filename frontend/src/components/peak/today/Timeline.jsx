@@ -7,7 +7,7 @@ import { DrinkChain } from '../Links.jsx'
 import { LiftQuick } from '../LogForms.jsx'
 import { ui } from '../../../peak/core.js'
 import { actTick, actMovetrain, actTrainadj, actLiftfix, actEnergy } from '../../../peak/run.js'
-import { nav } from '../../../lib/nav.js'
+import { go } from '../../../lib/nav.js'
 
 const later = fn => requestAnimationFrame(fn)
 const focusSel = sel => later(() => {
@@ -140,7 +140,7 @@ function CurStep({ cur, k }) {
       {cur.targets && (
         <div className="td-tgts">
           <TargetList k={k} fold />
-          <Button variant="tinted" size="sm" icon="play" className="td-guided" onClick={() => nav('/gym/workout')}>Start guided workout</Button>
+          <Button variant="tinted" size="sm" icon="play" className="td-guided" onClick={() => go('workout')}>Start guided workout</Button>
         </div>
       )}
       <div className="td-nowl">

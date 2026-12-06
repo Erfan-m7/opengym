@@ -5,7 +5,7 @@ import { usePeak, toast } from '../../../peak/store.js'
 import { useUI, confirmSheet } from '../../../store/useUI.js'
 import { EXDB, BODYPARTS } from '../../../lib/exercises.js'
 import { fmtDur } from '../../../lib/format.js'
-import { nav } from '../../../lib/nav.js'
+import { go } from '../../../lib/nav.js'
 import { beep } from '../../../lib/sound.js'
 import { plural } from '../../../peak/util.js'
 import {
@@ -140,7 +140,7 @@ export function askDiscard({ title = 'Discard workout?', message = 'The sets you
     onConfirm: () => {
       discardWorkout()
       stopTimers()
-      nav('/gym')
+      go('gym')
       toast('Workout discarded')
     },
   })
@@ -157,7 +157,7 @@ function FinishSheet({ close }) {
     stopTimers()
     finishWorkout()
     beep(snd, 880, 0.15); beep(snd, 1100, 0.15, 0.18); beep(snd, 1320, 0.3, 0.36)
-    nav('/gym')
+    go('gym')
     toast('Session saved')
   }
   return (
