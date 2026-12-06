@@ -25,7 +25,8 @@
                 rest is the prescription's own: 90 s, or 2 to 3 minutes on the strength goal). When
                 it does not, it is cut in this order: accessories down to 2 sets, accessories dropped
                 from the last, second lifts down to 2 sets and then dropped, first lifts down to 2
-                sets, and last the first lifts themselves while more than two are left.
+                sets (a set at a time, evenly), and last the first lifts themselves while more than
+                two are left.
    Avoid        A slot id removes every lift of that movement and puts one isolation exercise for
                 its main muscle in its place; an exercise id is skipped for the next one in its list;
                 an ISOLATION key (or 'core') removes that accessory.
@@ -177,8 +178,13 @@ const minutesOf = s => rawMinutes(asEntries(s), 90)
 function fit(s, minutes) {
   // two minutes of slack: the estimate is shown to the nearest five
   const over = () => minutesOf(s) > minutes + 2
+  // one set at a time off whichever has the most (the later one on a tie), never below two
   const lessSets = list => {
-    for (let i = list.length - 1; i >= 0 && over(); i--) if (list[i].sets > 2) list[i].sets = 2
+    for (;;) {
+      const max = Math.max(0, ...list.map(x => x.sets))
+      if (!over() || max <= 2) return
+      list[list.map(x => x.sets).lastIndexOf(max)].sets--
+    }
   }
   const second = () => s.main.filter(m => !m.first)
   lessSets(s.acc.filter(a => !a.sec))
