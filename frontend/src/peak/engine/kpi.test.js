@@ -231,7 +231,7 @@ describe('kpiWeekModel', () => {
     expect(w.rows.map(r => [r.id, r.hits, r.logged, r.countTxt, r.streak, r.streakTxt])).toEqual([
       ['train-session', 2, 2, '2 of 2 days', 9, '9 in a row'],
       ['fuel-protein', 2, 6, '2 of 6 days', 0, ''],
-      ['sleep-bed', 3, 6, '3 of 6 days', 0, ''],
+      ['sleep-bed', 4, 6, '4 of 6 days', 0, ''],   // the two weekend nights were late
     ])
     expect(w.rows[0].cells).toHaveLength(7)
     expect(w.longest).toEqual({id: 'train-session', t: 'Session done', days: 9})
