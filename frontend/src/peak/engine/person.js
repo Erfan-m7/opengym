@@ -479,7 +479,7 @@ function normRun(r) {
 /** Any stored value → the state.engine shape. The person goes through normProfile; the change
     history and the runs are bounded in count and length and lose entries that are not well formed;
     a definition (live or draft) is kept when it is a version-1 object of sane size. A status the
-    rest does not support falls back: 'live' needs a person and a definition, 'rehearsal' a draft.
+    rest does not support falls back: 'live' needs a complete person and a definition, 'rehearsal' a draft.
     Never throws. */
 export function normEngine(raw) {
   const d = engineDefaults()
@@ -488,7 +488,7 @@ export function normEngine(raw) {
     const person = isObj(r.person) ? normProfile(r.person) : null
     const draft = normDraft(r.draft)
     let status = ENGINE_STATUS.includes(r.status) ? r.status : 'default'
-    if (status === 'live' && !(person && configOk(r.config))) status = draft ? 'rehearsal' : 'default'
+    if (status === 'live' && !(person && profileComplete(person) && configOk(r.config))) status = draft ? 'rehearsal' : 'default'
     if (status === 'rehearsal' && !draft) status = 'default'
     const changes = (Array.isArray(r.changes) ? r.changes : [])
       .filter(p => p && typeof p === 'object' && idOf(p.id) && (Array.isArray(p.ops) || Array.isArray(p.changes)))
