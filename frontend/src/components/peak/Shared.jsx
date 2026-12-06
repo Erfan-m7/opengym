@@ -9,6 +9,7 @@ import {
   AREA, TONE, barsModel, sparkModel, ciOn, ciSet, ciStep
 } from '../../peak/core.js'
 import { splitBody } from '../../peak/vis.js'
+import { actProfile } from '../../peak/char.js'
 import { go, takeArrive, areaPath } from '../../lib/nav.js'
 import { BedChart, Days14 } from './Vis.jsx'
 import '../../styles/peak.css'

@@ -15,7 +15,8 @@
  * The same tables feed the Mentor's program generator (peak/engine/program.js): GROUPS for the five
  * movements, ISOLATION for the smaller work around them, PLAIN for what to call each exercise.
  */
-import { state, save, toast, days, SLOTS, liftHist, liftStalled, liftTxt } from './core.js'
+import { state, save, toast, days, SLOTS, liftHist, liftStalled, liftTxt, engineLive } from './core.js'
+import { editAll } from './engine/commands.js'
 import { capacity } from './cap.js'
 import { exIdOf, nameOfEx } from './gymmap.js'
 import { sessionIds, sessionOf } from './gym.js'

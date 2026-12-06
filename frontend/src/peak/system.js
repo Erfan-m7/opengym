@@ -2,7 +2,7 @@
    Scores are simple, stated rules (shown under "How scores work"), never wearable estimates. */
 import {
   state, ui, save, touch, toast, L, TIME, SLOTS, FIELDS, AREA, key, addDays, fromKey, monday, nice, sum, avg, plural, esc,
-  days, slept, hm, nums, fill, fmtTime, liftHist, score
+  days, slept, hm, nums, fill, fmtTime, liftHist, score, engineLive
 } from './core.js'
 import { dMin, toMin } from './char.js'
 import { runKey } from './run.js'
