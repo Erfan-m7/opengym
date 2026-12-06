@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:25-alpine
 WORKDIR /app
 
 # su-exec lets the entrypoint drop from root to the unprivileged "node" user.
