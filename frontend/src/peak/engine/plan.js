@@ -1,11 +1,14 @@
-// The planner: one profile in, one complete plan out. Deterministic, bounded, no Claude.
+// The planner: one person in, one draft definition out. Deterministic, bounded, no Claude.
 //
-//   buildPlan(profile, {now}) → plan (contract 11.2), or null while the profile is incomplete
+//   buildPlan(person, {now}) → the planner's part of the definition (food, sleep, train, day,
+//                              identity, layout, why), or null while the person is incomplete
 //
 // Every number that touches health comes from a published formula or from the app's own guide
 // (peak/data.js), inside the fixed bounds in PLAN_BOUNDS. The same bounds are enforced again by
-// PLAN_PATHS[path].check, the single gate for manual edits, planner diffs and everything the
-// Mentor returns. Nothing here reads or writes the state: apply.js does that.
+// the schema in engine/config.js (PATHS[path].check), the single gate for manual edits, planner
+// diffs and everything the Mentor returns. config.js imports this module, never the reverse;
+// buildConfig() there adds the areas, the policy and the sleep trade to make the whole definition.
+// Nothing here reads or writes the state: engine/commands.js does that.
 //
 // Sources, in one place:
 //   resting need      Mifflin-St Jeor (1990): 10·kg + 6.25·cm − 5·age + 5 (men) or − 161 (women)
@@ -24,12 +27,10 @@
 //   calorie floors    1,500 kcal for men and 1,200 for women, the usual lowest intakes advised
 //                     without medical supervision; and never below resting need
 import { clock, toMin, pad, key } from '../util.js'
-import { AREA_IDS, CMKEYS_, SLOTS } from '../store.js'
-import { AREA } from '../core.js'
-import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION, plainName } from '../gymrec.js'
+import { GOALS } from '../gymrec.js'
 import { WATER_ML } from '../water.js'
-import { layoutFor, normLayout, TODAY_MODULES, SYSTEM_MODULES, SYSTEM_PAGES } from './layout.js'
-import { normProfile, profileComplete, bmiOf, isTime, cleanText } from './profile.js'
+import { layoutFor, normLayout } from './layout.js'
+import { normProfile, profileComplete, bmiOf, isTime } from './person.js'
 
 /* ---------- bounds: every limit the planner and the checks use ---------- */
 
@@ -93,7 +94,6 @@ export const PLAN_GROUPS = [
 
 /* ---------- small helpers ---------- */
 
-const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const mod = m => ((m % 1440) + 1440) % 1440
 const hhmm = m => pad(Math.floor(mod(m) / 60)) + ':' + pad(mod(m) % 60)
@@ -102,13 +102,10 @@ const upTo = (v, s) => Math.ceil(v / s - 1e-9) * s
 const downTo = (v, s) => Math.floor(v / s + 1e-9) * s
 // whole grams either side of a g/kg bound, safe from float noise (70 × 2.2 = 154.00000000000003)
 const gUp = v => Math.ceil(v - 1e-6)
-const gDown = v => Math.floor(v + 1e-6)
 const fin = v => typeof v === 'number' && Number.isFinite(v)
 const n3 = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const at12 = t => clock(t, 0).txt
-const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six']
-const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
 const labelOf = (list, id) => (list.find(x => x[0] === id) || [])[1] || String(id)
 
 // the normalized profile when a plan can be built from it, else null
@@ -122,8 +119,8 @@ function workOf(p) {
   if (w.kind === 'none' || !w.days.length) return null
   return {kind: w.kind, days: w.days, start: w.start, end: w.end, commute: w.commute, len: mod(toMin(w.end) - toMin(w.start))}
 }
-// the waking day as minutes after wake-up: rel(clock minutes) → 0 … awake
-function geo(sleep) {
+/** The waking day as minutes after wake-up: rel(clock minutes) → 0 … awake. (Shared with config.js.) */
+export function geo(sleep) {
   const wake = toMin(sleep.wake), bed = toMin(sleep.bed)
   return {wake, bed, awake: mod(bed - wake), rel: m => mod(m - wake)}
 }
@@ -190,8 +187,8 @@ export function kcalFloor(profile, en = energy(profile)) {
   return Math.min(upTo(Math.max(en.bmr, PB.kcalFloor[p.body.sex]), PB.kcalStep), rTo(en.need, PB.kcalStep))
 }
 
-// pct, rate, mode and carbohydrate follow from need, kcal, protein and fat
-function foodDerived(f) {
+/** pct, rate, mode and carbohydrate follow from need, kcal, protein and fat. Mutates and returns f. */
+export function foodDerived(f) {
   const pct = Math.round((f.kcal - f.need) / f.need * 1000) / 10 + 0   // + 0: never −0
   f.pct = pct
   f.mode = pct <= -PB.modeBand ? 'cut' : pct >= PB.modeBand ? 'gain' : 'maintain'
@@ -289,7 +286,7 @@ export function trainPlan(profile) {
 // '' when a session of `minutes` at `at` fits the day, else 'bed' (ends inside the last 2 hours
 // before bed, or during sleep) or 'work' (overlaps fixed or shift work hours on a training day).
 // The checks use the work hours as they are; the planner also keeps the commute clear (commute: true).
-function trainClash(at, minutes, days, sleep, p, {commute = false} = {}) {
+export function trainClash(at, minutes, days, sleep, p, {commute = false} = {}) {
   const g = geo(sleep), a = g.rel(toMin(at))
   if (a + minutes > g.awake - PB.bedGap) return 'bed'
   const W = workOf(p)
@@ -540,7 +537,7 @@ function whyFor(plan, p, ctx) {
 
 /* ---------- the plan ---------- */
 
-/** The complete plan for a profile (contract 11.2), or null while required answers are missing.
+/** The planner's part of the definition for a person, or null while required answers are missing.
     Deterministic: the same profile and date give the same plan. */
 export function buildPlan(profile, {now = new Date()} = {}) {
   const p = ready(profile)
@@ -572,398 +569,4 @@ export function buildPlan(profile, {now = new Date()} = {}) {
   }
   plan.why = whyFor(plan, p, {floor: kcalFloor(p, en), wake: wakeBasis(p, forced), forced, slot: day.slot})
   return plan
-}
-
-/* ---------- paths: every value a proposal may change ---------- */
-
-const yes = value => ({ok: true, value})
-const no = why => ({ok: false, why})
-const NOT_NUM = 'That is not a number.'
-const NOT_LIST = 'That is not a list.'
-
-// 'H:MM' or 'HH:MM' → 'HH:MM', or '' when it is not a clock time
-function asTime(v) {
-  if (typeof v !== 'string') return ''
-  const m = /^(\d{1,2}):(\d\d)$/.exec(v.trim()), t = m ? pad(+m[1]) + ':' + m[2] : ''
-  return isTime(t) ? t : ''
-}
-// the plan's own need, recomputed from the profile and the plan's training (stored numbers are not trusted)
-function needOf(plan, p) {
-  const t = obj(obj(plan).train)
-  return energy(p, {days: Array.isArray(t.days) && t.days.length ? t.days.length : undefined, steps: fin(t.steps) ? t.steps : undefined})
-}
-const clashWhy = c => (c === 'bed' ? 'That ends within 2 hours of bed, or during sleep.' : 'That falls inside your work hours on a work day.')
-function idCheck(list, what) {
-  return v => (typeof v === 'string' && list().includes(v) ? yes(v) : no(`Not a known ${what}.`))
-}
-// free text that will be shown: a string, cleaned, inside its length, no markup
-function text(v, max, {empty = false} = {}) {
-  if (typeof v !== 'string') return no('That is not text.')
-  const t = cleanText(v, max + 1)
-  if (/[<>]/.test(t)) return no('Plain text only.')
-  if (t.length > max) return no(`Too long: ${max} characters at most.`)
-  if (!t && !empty) return no('Empty.')
-  return yes(t)
-}
-function lines(v) {
-  if (!Array.isArray(v)) return no(NOT_LIST)
-  if (v.length > PB.text.lines) return no(`Too many lines: ${PB.text.lines} at most.`)
-  const out = []
-  for (const r of v) {
-    if (!r || typeof r !== 'object') return no('Each line needs its text.')
-    const t = text(r.t, PB.text.line)
-    if (!t.ok) return t
-    const m = r.m === undefined ? 'none' : r.m
-    if (!CMKEYS_().includes(m)) return no('Not a known measure.')
-    out.push(r.own ? {t: t.value, m, own: 1} : {t: t.value, m})
-  }
-  return yes(out)
-}
-function layoutList(list, reg) {
-  return v => {
-    if (!Array.isArray(v)) return no(NOT_LIST)
-    if (v.some(id => typeof id !== 'string' || !Object.hasOwn(reg(), id))) return no('Not a known card or page.')
-    return yes(normLayout({[list]: v})[list])
-  }
-}
-// What train.avoid may hold, as program.js buildProgram() reads it: a lift slot (every lift of that
-// movement), an accessory key (that accessory), or a curated exercise id (skipped for the next in its list).
-function avoidKinds() {
-  const ex = new Set()
-  for (const g of Object.values(GROUPS).concat(Object.values(ISOLATION))) {
-    for (const list of Object.values(obj(g.ex))) for (const x of Array.isArray(list) ? list : []) if (x && typeof x.id === 'string') ex.add(x.id)
-  }
-  return {slots: SLOTS.map(s => s[0]), acc: Object.keys(ISOLATION).concat('core'), ex}
-}
-const avoidName = id => (SLOTS.some(s => s[0] === id) ? labelOf(SLOTS, id) : id === 'core' ? 'Core' : Object.hasOwn(ISOLATION, id) ? ISOLATION[id].t : plainName(id) || String(id))
-const regs = () => [TODAY_MODULES, SYSTEM_MODULES, SYSTEM_PAGES]
-const regOf = id => regs().find(r => Object.hasOwn(r, id))
-const names = (v, reg) => (Array.isArray(v) ? v.map(id => (reg(id) || {})[id]?.t || id).join(', ') : '')
-const fmtLines = v => (Array.isArray(v) && v.length ? v.map(r => r.t).join(' · ') : 'None')
-
-function kcalCheck(value, plan, p) {
-  if (!fin(value)) return no(NOT_NUM)
-  const v = rTo(value, PB.kcalStep), en = needOf(plan, p), need = en.need, floor = kcalFloor(p, en), kg = p.body.kg, f = obj(plan.food)
-  const block = noDeficit(p)
-  if (block && v < rTo(need, PB.kcalStep)) {
-    return no(block === 'minor'
-      ? 'No deficit is planned under 18. A doctor is the right person to ask about losing weight.'
-      : 'Weight is already low for height, so no deficit is planned. It is worth seeing a doctor first.')
-  }
-  if (v < floor) return no(`Under the floor of ${n3(floor)} kcal: the plan never goes below resting need.`)
-  if (v < need * (1 - PB.maxDeficitPct / 100)) return no(`More than ${PB.maxDeficitPct}% under your estimated need of ${n3(need)} kcal.`)
-  if ((need - v) * 7 / PB.kcalPerKg > kg * PB.maxLossPctWeek / 100 + 1e-9) return no(`That would mean losing more than about ${PB.maxLossPctWeek}% of body weight a week.`)
-  if (v > need * (1 + PB.maxSurplusPct / 100)) return no(`More than ${PB.maxSurplusPct}% over your estimated need of ${n3(need)} kcal.`)
-  if (fin(f.protein) && fin(f.fat) && 4 * f.protein + 9 * f.fat > v) return no('Protein and fat alone come to more than that.')
-  return yes(v)
-}
-function sleepCheck(side) {
-  return (value, plan, p) => {
-    const t = asTime(value)
-    if (!t) return no('That is not a clock time.')
-    const s = Object.assign({}, obj(plan.sleep), {[side]: t})
-    if (!isTime(s.wake) || !isTime(s.bed)) return no('The plan has no sleep times to check against.')
-    const h = mod(toMin(s.wake) - toMin(s.bed)) / 60
-    if (h < PB.sleep.lo) return no(`That leaves under ${PB.sleep.lo} hours in bed.`)
-    if (h > PB.sleep.hi) return no(`That is over ${PB.sleep.hi} hours in bed.`)
-    const tr = obj(plan.train)
-    if (isTime(tr.at) && fin(tr.minutes) && trainClash(tr.at, tr.minutes, [], s, p) === 'bed') return no('Training would then end within 2 hours of bed. Move training first.')
-    return yes(t)
-  }
-}
-// a change to the training time, length or days against the rest of the plan
-function trainFit(plan, p, patch) {
-  const t = Object.assign({}, obj(plan.train), patch), s = obj(plan.sleep)
-  if (!isTime(t.at) || !fin(t.minutes) || !Array.isArray(t.days) || !isTime(s.wake) || !isTime(s.bed)) return ''
-  return trainClash(t.at, t.minutes, t.days, s, p)
-}
-function blockCheck(v, b) {
-  if (!v || typeof v !== 'object') return no('A block needs a time and a length.')
-  const t = asTime(v.at)
-  if (!t) return no('That is not a clock time.')
-  if (!fin(v.minutes)) return no(NOT_NUM)
-  const m = rTo(v.minutes, b.step)
-  if (m < b.lo || m > b.hi) return no(`Between ${b.lo} and ${b.hi} minutes.`)
-  return yes({at: t, minutes: m})
-}
-
-const P = (label, group, hint, fmt, check, options) => {
-  const safe = (value, plan, profile) => {
-    try {
-      const r = check(clone(value), obj(plan), normProfile(profile))
-      return r && r.ok ? {ok: true, value: r.value} : {ok: false, why: (r && r.why) || 'Not allowed.'}
-    } catch {
-      return {ok: false, why: 'That value cannot be read.'}
-    }
-  }
-  const show = v => { try { return String(fmt(v)) } catch { return '' } }
-  return options ? {label, group, hint, fmt: show, check: safe, options} : {label, group, hint, fmt: show, check: safe}
-}
-const opts = list => () => list().map(([id, t]) => ({id, t}))
-
-/** Every value a proposal may change: path → {label, group, hint, fmt(value) → text,
-    check(value, plan, profile) → {ok: true, value} | {ok: false, why}, options?() → [{id, t}]}.
-    check never throws, never mutates, and returns the value normalised (rounded, sorted, trimmed);
-    anything outside PLAN_BOUNDS, of the wrong type, or that would break a guardrail for this
-    profile is refused with a reason. A proposal's changes are checked in order against a working
-    copy of the plan: see checkChanges(). */
-export const PLAN_PATHS = {
-  'food.kcal': P('Calories', 'food', 'kcal a day, to the nearest 10; from the floor (resting need, or 1,500 men / 1,200 women) to 15% over need; at most 25% under need and 1% of body weight a week; no deficit under 18 or under BMI 18.5',
-    v => `${n3(v)} kcal`, kcalCheck),
-  'food.protein': P('Protein', 'food', 'g a day; 1.2 to 2.2 g per kg of body weight; must fit inside the calories with fat',
-    v => `${v} g`, (value, plan, p) => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value), kg = p.body.kg, lo = gDown(kg * PB.protein.lo), hi = gUp(kg * PB.protein.hi), f = obj(plan.food)
-      if (v < lo || v > hi) return no(`Between ${lo} and ${hi} g for your weight (${PB.protein.lo} to ${PB.protein.hi} g per kg).`)
-      if (fin(f.kcal) && fin(f.fat) && 4 * v + 9 * f.fat > f.kcal) return no('That does not fit inside your calories.')
-      return yes(v)
-    }),
-  'food.fat': P('Fat', 'food', 'g a day; at least 0.6 g per kg; at most 1.5 g per kg or 35% of calories; must fit inside the calories with protein',
-    v => `${v} g`, (value, plan, p) => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value), kg = p.body.kg, f = obj(plan.food), lo = gUp(kg * PB.fat.lo)
-      const hi = Math.max(gDown(kg * PB.fat.hi), fin(f.kcal) ? gDown(f.kcal * PB.fat.maxShare / 9) : 0)
-      if (v < lo || v > hi) return no(`Between ${lo} and ${hi} g for your weight and calories.`)
-      if (fin(f.kcal) && fin(f.protein) && 4 * f.protein + 9 * v > f.kcal) return no('That does not fit inside your calories.')
-      return yes(v)
-    }),
-  'food.water': P('Water', 'food', 'glasses of 250 ml on a rest day; 6 to 14',
-    v => `${v} glasses`, value => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value)
-      return v < PB.water.lo || v > PB.water.hi ? no(`Between ${PB.water.lo} and ${PB.water.hi} glasses.`) : yes(v)
-    }),
-  'food.meals': P('Meals a day', 'food', '2 to 5',
-    v => `${v} meals`, value => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = Math.round(value)
-      return v < PB.meals.lo || v > PB.meals.hi ? no(`Between ${PB.meals.lo} and ${PB.meals.hi} meals.`) : yes(v)
-    }),
-
-  'sleep.wake': P('Wake', 'sleep', 'HH:MM; 6 to 10 hours after bed', at12, sleepCheck('wake')),
-  'sleep.bed': P('Bed', 'sleep', 'HH:MM; 6 to 10 hours before wake; training must still end 2 hours before it', at12, sleepCheck('bed')),
-
-  'train.split': P('Split', 'train', 'full2 | full3 | ul4 | ulf5 | ppl6; must cover the training days (change the split before adding a day)',
-    v => (SPLITS[v] || {}).t || String(v), (value, plan) => {
-      if (typeof value !== 'string' || !Object.hasOwn(SPLITS, value)) return no('Not a known split.')
-      const n = Array.isArray(obj(plan.train).days) ? plan.train.days.length : 0
-      return n > SPLITS[value].days ? no(`${SPLITS[value].t} covers ${SPLITS[value].days} days and the plan has ${n}. Change the days first.`) : yes(value)
-    }, () => Object.entries(SPLITS).map(([id, s]) => ({id, t: s.t}))),
-  'train.days': P('Training days', 'train', 'days of the week, 0 = Sunday; 2 to 6 of them; no more than the split covers',
-    v => (Array.isArray(v) ? v.map(d => DN[d]).join(', ') : ''), (value, plan, p) => {
-      if (!Array.isArray(value)) return no(NOT_LIST)
-      if (value.some(d => !Number.isInteger(d) || d < 0 || d > 6)) return no('Days are numbered 0 (Sunday) to 6.')
-      const v = [...new Set(value)].sort((a, b) => a - b), split = SPLITS[obj(plan.train).split]
-      if (v.length < PB.trainDays.lo || v.length > PB.trainDays.hi) return no(`Between ${PB.trainDays.lo} and ${PB.trainDays.hi} training days.`)
-      if (split && v.length > split.days) return no(`${split.t} covers ${split.days} days. Change the split first.`)
-      const c = trainFit(plan, p, {days: v})
-      return c ? no(clashWhy(c)) : yes(v)
-    }),
-  'train.at': P('Training time', 'train', 'HH:MM; not inside fixed or shift work hours on a work day; must end 2 hours before bed',
-    at12, (value, plan, p) => {
-      const t = asTime(value)
-      if (!t) return no('That is not a clock time.')
-      const c = trainFit(plan, p, {at: t})
-      return c ? no(clashWhy(c)) : yes(t)
-    }),
-  'train.minutes': P('Session length', 'train', 'minutes, to the nearest 5; 30 to 120; must still end 2 hours before bed',
-    v => `${v} min`, (value, plan, p) => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = rTo(value, PB.minutes.step)
-      if (v < PB.minutes.lo || v > PB.minutes.hi) return no(`Between ${PB.minutes.lo} and ${PB.minutes.hi} minutes.`)
-      const c = trainFit(plan, p, {minutes: v})
-      return c ? no(clashWhy(c)) : yes(v)
-    }),
-  'train.goal': P('Training goal', 'train', 'muscle | strength | lean | fitness | mobility', v => labelOf(GOALS, v), idCheck(() => GOALS.map(x => x[0]), 'goal'), opts(() => GOALS)),
-  'train.equip': P('Equipment', 'train', 'gym | dumbbells | home', v => labelOf(EQUIPS, v), idCheck(() => EQUIPS.map(x => x[0]), 'equipment choice'), opts(() => EQUIPS)),
-  'train.level': P('Experience', 'train', 'new | regular', v => labelOf(LEVELS, v), idCheck(() => LEVELS.map(x => x[0]), 'level'), opts(() => LEVELS)),
-  'train.steps': P('Steps', 'train', 'steps a day, to the nearest 500; 4,000 to 15,000',
-    v => `${n3(v)} steps`, value => {
-      if (!fin(value)) return no(NOT_NUM)
-      const v = rTo(value, PB.steps.step)
-      return v < PB.steps.lo || v > PB.steps.hi ? no(`Between ${n3(PB.steps.lo)} and ${n3(PB.steps.hi)} steps.`) : yes(v)
-    }),
-  'train.cardio': P('Cardio', 'train', 'null, or {perWeek 1 to 5, minutes 10 to 60, kind steady | interval}',
-    v => (v ? `${v.perWeek} × ${v.minutes} min ${v.kind === 'interval' ? 'intervals' : 'steady'}` : 'None'), value => {
-      if (value === null) return yes(null)
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return no('Cardio is sessions a week, minutes and a kind, or none.')
-      if (!fin(value.perWeek) || !fin(value.minutes)) return no(NOT_NUM)
-      const n = Math.round(value.perWeek), m = rTo(value.minutes, PB.cardio.minutes.step), C = PB.cardio
-      if (n === 0) return yes(null)
-      if (n < C.perWeek.lo || n > C.perWeek.hi) return no(`Between ${C.perWeek.lo} and ${C.perWeek.hi} sessions a week.`)
-      if (m < C.minutes.lo || m > C.minutes.hi) return no(`Between ${C.minutes.lo} and ${C.minutes.hi} minutes.`)
-      if (!CARDIO_KINDS.some(k => k.id === value.kind)) return no('Not a known kind of cardio.')
-      return yes({perWeek: n, minutes: m, kind: value.kind})
-    }),
-  'train.avoid': P('Movements left out', 'train', 'up to 20 of: a movement (squat | hinge | push | pull | press), an accessory (quads, hams, calves, …, core), or the library id of a curated exercise',
-    v => (Array.isArray(v) && v.length ? v.map(avoidName).join(', ') : 'None'), value => {
-      if (!Array.isArray(value)) return no(NOT_LIST)
-      const K = avoidKinds(), kind = id => (K.slots.includes(id) ? 0 : K.acc.includes(id) ? 1 : K.ex.has(id) ? 2 : -1)
-      if (value.some(id => typeof id !== 'string' || kind(id) < 0)) return no('Not a known movement or exercise.')
-      const v = [...new Set(value)]
-      if (v.length > PB.avoidMax) return no(`${PB.avoidMax} at most.`)
-      // movements first, in slot order; then accessories; then single exercises, as given
-      return yes(K.slots.filter(id => v.includes(id)).concat(K.acc.filter(id => v.includes(id)), v.filter(id => kind(id) === 2)))
-    }, () => SLOTS.map(([id, t]) => ({id, t})).concat(Object.keys(ISOLATION).map(id => ({id, t: ISOLATION[id].t})), {id: 'core', t: 'Core'})),
-
-  'day.focus': P('Focus blocks', 'day', 'up to 2 blocks of {at HH:MM, minutes 25 to 120}; inside the waking day; not overlapping',
-    v => (Array.isArray(v) && v.length ? v.map(b => `${at12(b.at)} (${b.minutes} min)`).join(', ') : 'None'), (value, plan) => {
-      if (!Array.isArray(value)) return no(NOT_LIST)
-      if (value.length > PB.focus.max) return no(`${PB.focus.max} blocks at most.`)
-      const s = obj(plan.sleep), g = isTime(s.wake) && isTime(s.bed) ? geo(s) : null, out = []
-      for (const b of value) {
-        const r = blockCheck(b, PB.focus)
-        if (!r.ok) return r
-        if (g && g.rel(toMin(r.value.at)) + r.value.minutes > g.awake) return no('That block runs into your sleep.')
-        out.push(r.value)
-      }
-      const rel = b => (g ? g.rel(toMin(b.at)) : toMin(b.at))
-      out.sort((a, b) => rel(a) - rel(b))
-      if (out.length === 2 && rel(out[0]) + out[0].minutes > rel(out[1])) return no('The two blocks overlap.')
-      return yes(out)
-    }),
-  'day.read': P('Reading', 'day', 'null, or {at HH:MM, minutes 5 to 120}; ends before the phone goes down, 30 minutes before bed',
-    v => (v ? `${at12(v.at)}, ${v.minutes} min` : 'None'), (value, plan) => {
-      if (value === null) return yes(null)
-      const r = blockCheck(value, PB.read)
-      if (!r.ok) return r
-      const s = obj(plan.sleep)
-      if (isTime(s.wake) && isTime(s.bed)) {
-        const g = geo(s)
-        if (g.rel(toMin(r.value.at)) + r.value.minutes > g.awake - PB.sleep.phone) return no('Reading ends before the phone goes down, 30 minutes before bed.')
-      }
-      return r
-    }),
-
-  'identity.who': P('Who you are becoming', 'identity', 'plain text, up to 160 characters', v => String(v || ''), v => text(v, PB.text.who, {empty: true})),
-  'identity.rules': P('Rules', 'identity', 'up to 12 lines of {t: text up to 120 characters, m: a measure id or "none"}', fmtLines, lines,
-    () => CMKEYS_().map(id => ({id, t: id}))),
-  'identity.wont': P('Won’ts', 'identity', 'up to 12 lines of {t: text up to 120 characters, m: a measure id or "none"}', fmtLines, lines,
-    () => CMKEYS_().map(id => ({id, t: id}))),
-  'identity.areas': P('Areas to work on', 'identity', '1 to 8 of sleep | train | fuel | focus | mood | people | limits | looks',
-    v => (Array.isArray(v) ? v.map(id => (AREA[id] || {}).t || id).join(', ') : ''), value => {
-      if (!Array.isArray(value)) return no(NOT_LIST)
-      if (value.some(id => typeof id !== 'string' || !AREA_IDS.includes(id))) return no('Not a known area.')
-      const v = [...new Set(value)]
-      return v.length ? yes(v) : no('At least one area.')
-    }, () => AREA_IDS.map(id => ({id, t: (AREA[id] || {}).t || id}))),
-  'identity.season': P('Season', 'identity', '{name: up to 40 characters, prio: up to 3 lines of up to 60 characters}',
-    v => (v ? [v.name].concat((v.prio || []).filter(Boolean)).join(' · ') : ''), value => {
-      if (!value || typeof value !== 'object' || Array.isArray(value)) return no('A season is a name and three priorities.')
-      const name = text(value.name, PB.text.seasonName)
-      if (!name.ok) return name
-      if (!Array.isArray(value.prio) || value.prio.length > 3) return no('Three priorities at most.')
-      const prio = []
-      for (const x of value.prio) {
-        const t = text(x, PB.text.prio, {empty: true})
-        if (!t.ok) return t
-        prio.push(t.value)
-      }
-      while (prio.length < 3) prio.push('')
-      return yes({name: name.value, prio})
-    }),
-
-  'layout.today': P('Today’s cards', 'layout', 'the Today card ids in order; "timeline" stays first', v => names(v, () => TODAY_MODULES), layoutList('today', () => TODAY_MODULES)),
-  'layout.system': P('System sections', 'layout', 'the System section ids in order; "score" stays first', v => names(v, () => SYSTEM_MODULES), layoutList('system', () => SYSTEM_MODULES)),
-  'layout.nav': P('System pages', 'layout', 'the System page ids in order; "overview" stays first', v => names(v, () => SYSTEM_PAGES), layoutList('nav', () => SYSTEM_PAGES)),
-  'layout.hidden': P('Hidden cards and pages', 'layout', 'ids of cards, sections or pages to hide; locked ones cannot be hidden',
-    v => (Array.isArray(v) && v.length ? names(v, regOf) : 'None'), value => {
-      if (!Array.isArray(value)) return no(NOT_LIST)
-      if (value.some(id => typeof id !== 'string' || !regOf(id))) return no('Not a known card or page.')
-      const locked = value.find(id => regOf(id)[id].locked)
-      if (locked) return no(`${regOf(locked)[locked].t} is always shown.`)
-      return yes([...new Set(value)])
-    }),
-}
-
-/** The value at a path ('food.kcal'), or undefined. */
-export function getPath(plan, path) {
-  let v = plan
-  for (const k of String(path).split('.')) {
-    if (!v || typeof v !== 'object' || !Object.hasOwn(v, k)) return undefined
-    v = v[k]
-  }
-  return v
-}
-
-/** Set one PLAN_PATHS value on the plan, in place, and return the plan. Values that follow from it
-    are kept in step: food.need (from the training days and steps), pct, rate, mode and carbs;
-    sleep.hours and caffeine; a reading block left inside the last 30 minutes before a new bedtime
-    moves to end as the phone goes down. Unknown paths are ignored. It does not check the value:
-    pass what PLAN_PATHS[path].check returned. */
-export function setPath(plan, path, value) {
-  if (!plan || typeof plan !== 'object' || !Object.hasOwn(PLAN_PATHS, path)) return plan
-  const [a, b] = path.split('.')
-  if (!plan[a] || typeof plan[a] !== 'object' || Array.isArray(plan[a])) plan[a] = {}
-  plan[a][b] = clone(value)
-  const f = plan.food, t = plan.train, s = plan.sleep, d = plan.day
-  if (f && typeof f === 'object' && (a === 'food' || path === 'train.days' || path === 'train.steps')) {
-    if (fin(f.bmr) && t && Array.isArray(t.days) && fin(t.steps)) f.need = Math.round(f.bmr * activityFactor(t.days.length, t.steps))
-    if (fin(f.need) && f.need > 0 && fin(f.kcal) && fin(f.protein) && fin(f.fat)) foodDerived(f)
-  }
-  if (a === 'sleep' && s && isTime(s.wake) && isTime(s.bed)) {
-    const g = geo(s)
-    s.hours = Math.round(mod(g.wake - g.bed) / 60 * 100) / 100
-    s.caffeine = hhmm(g.bed - PB.sleep.caffeine)
-    const r = d && d.read
-    if (r && isTime(r.at) && fin(r.minutes) && g.rel(toMin(r.at)) + r.minutes > g.awake - PB.sleep.phone) {
-      r.minutes = Math.min(r.minutes, Math.max(PB.read.lo, g.awake - PB.sleep.phone))
-      r.at = hhmm(g.bed - PB.sleep.phone - r.minutes)
-    }
-  }
-  return plan
-}
-
-/** Check a proposal's changes against a working copy of the plan, in order, so that each change is
-    judged with the earlier ones applied (a split and its days, calories and protein). A change
-    that fails gets one more try after the others, so the order of a dependent pair does not matter.
-    → {ok: every change passed, plan: the copy with the passing changes applied,
-       changes: [{path, to}] normalised and in the order they must be applied,
-       dropped: [{path, why}]}. The plan given is not touched. */
-export function checkChanges(changes, plan, profile) {
-  const work = clone(plan) || {}, out = [], dropped = []
-  let todo = []
-  for (const c of Array.isArray(changes) ? changes : []) {
-    const path = c && typeof c === 'object' ? c.path : undefined
-    if (typeof path === 'string' && Object.hasOwn(PLAN_PATHS, path)) todo.push({path, to: c.to})
-    else dropped.push({path: String(path), why: 'Not something a proposal can change.'})
-  }
-  for (let pass = 0; pass < 2; pass++) {
-    const failed = []
-    for (const c of todo) {
-      const r = PLAN_PATHS[c.path].check(c.to, work, profile)
-      if (!r.ok) {
-        failed.push(pass ? {path: c.path, why: r.why} : c)
-        continue
-      }
-      setPath(work, c.path, r.value)
-      out.push({path: c.path, to: r.value})
-    }
-    if (pass) dropped.push(...failed)
-    todo = failed
-  }
-  return {ok: !dropped.length && out.length > 0, plan: work, changes: out, dropped}
-}
-
-/** A stored plan made safe to use: the planner's draft for this profile, with every stored value
-    that still passes its check laid over it. Stored numbers that no longer pass (the profile
-    changed, the data was edited by hand or came from another device) fall back to the draft's.
-    null while the profile is incomplete. */
-export function normPlan(raw, profile, {now = new Date()} = {}) {
-  const draft = buildPlan(profile, {now})
-  if (!draft) return null
-  const r = obj(raw), paths = Object.keys(PLAN_PATHS)
-  // two passes: a value can depend on one that comes later in the list (the days and their split)
-  for (let pass = 0; pass < 2; pass++) {
-    for (const path of paths) {
-      const v = getPath(r, path)
-      if (v === undefined) continue
-      const c = PLAN_PATHS[path].check(v, draft, profile)
-      if (c.ok) setPath(draft, path, c.value)
-    }
-  }
-  if (typeof r.built === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.built)) draft.built = r.built
-  const why = obj(r.why)
-  for (const path of paths) if (typeof why[path] === 'string' && why[path]) draft.why[path] = cleanText(why[path], PB.text.why)
-  return draft
 }
