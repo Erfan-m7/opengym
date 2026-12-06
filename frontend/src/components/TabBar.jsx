@@ -1,19 +1,24 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import { usePeak } from '../peak/store.js'
+import { ROUTES, tabOf, onWorkout } from '../lib/nav.js'
 import Icon from './Icon.jsx'
 
-/** Which tab a path belongs to: area pages sit under System, Settings under none. */
-export function tabOf(pathname) {
-  const p = pathname || ''
-  if (p === '/today') return 'today'
-  if (p === '/week') return 'week'
-  if (p === '/gym' || p.startsWith('/gym/')) return 'gym'
-  if (p === '/system' || p.startsWith('/system/') || p.startsWith('/area/')) return 'system'
-  if (p === '/know' || p.startsWith('/know/')) return 'know'
-  return null
-}
+// visually hidden, still read out
+const SR = { position: 'absolute', width: 1, height: 1, margin: -1, padding: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0 }
 
+const TABS = [
+  { k: 'today', icon: 'checkCircle', label: 'Today' },
+  { k: 'mentor', icon: 'sparkles', label: 'Mentor' },
+  { k: 'system', icon: 'network', label: 'System' },
+]
+
+// Three equal tabs: Today · Mentor · System (which tab a path belongs to: tabOf in lib/nav.js).
+//
+// A guided workout in progress (state.gym.active) adds an orange "Resume" pill at the end of the
+// bar on every page but the workout itself. It lives inside the bar, so it never covers the page.
+// A polite live region, mounted from the start so it exists before its text changes, says so
+// when the pill appears.
 export default function TabBar() {
   const navigate = useNavigate()
   const loc = useLocation()
@@ -22,24 +27,23 @@ export default function TabBar() {
   const state = usePeak()
   if (!user && !isGuest) return null
   const cur = tabOf(loc.pathname)
-  // A guided workout in progress (state.gym.active) turns the Gym tab into "Resume".
-  const running = !!(state.gym && state.gym.active)
-
-  const Tab = ({ k, icon, label, to = '/' + k, className = '' }) => (
-    <button className={(cur === k ? 'on ' : '') + className} aria-current={cur === k ? 'page' : undefined} onClick={() => navigate(to)}>
-      <Icon name={icon} /><span>{label}</span>
-    </button>
-  )
+  const resume = !!(state.gym && state.gym.active) && !onWorkout(loc.pathname)
 
   return (
-    <nav id="tabbar" aria-label="Sections">
-      <Tab k="today" icon="checkCircle" label="Today" />
-      <Tab k="week" icon="calendar" label="Week" />
-      <Tab k="system" icon="network" label="System" />
-      {running
-        ? <Tab k="gym" icon="play" label="Resume" to="/gym/workout" className="rec" />
-        : <Tab k="gym" icon="dumbbell" label="Gym" />}
-      <Tab k="know" icon="book" label="Know" />
-    </nav>
+    <>
+      <nav id="tabbar" aria-label="Sections">
+        {TABS.map(t => (
+          <button key={t.k} type="button" className={cur === t.k ? 'on' : ''} aria-current={cur === t.k ? 'page' : undefined} onClick={() => navigate(ROUTES[t.k])}>
+            <Icon name={t.icon} /><span>{t.label}</span>
+          </button>
+        ))}
+        {resume && (
+          <button type="button" className="resume" aria-label="Resume workout" onClick={() => navigate(ROUTES.workout)}>
+            <Icon name="play" /><span>Resume</span>
+          </button>
+        )}
+      </nav>
+      <div role="status" aria-live="polite" style={SR}>{resume ? 'Workout in progress. Resume workout is in the tab bar.' : ''}</div>
+    </>
   )
 }
