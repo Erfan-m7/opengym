@@ -3,8 +3,9 @@ import * as store from './store.js'
 import {
   LS, ui, fresh, normalize, save, touch, subscribe, getRev, replaceState, exportState, resetState, onSave, toast, setToast,
   L, setL, prevL, series, cnt, wStats, slept, sleepStats, trainDays, liftHist, nums, fill, weightTrend, weekNo, creaRecent, compare,
-  FIELDS, SLOTS, AREA_IDS, charDefaults, normChar, CMKEYS_
+  FIELDS, SLOTS, AREA_IDS, charDefaults, normChar, CMKEYS_, normTargets
 } from './store.js'
+import { mentorDefaults, normProfile } from './mentor/profile.js'
 import { liftStalled } from './util.js'
 import { threeWeeks, v14, seed } from './testing/fixture.js'
 
@@ -415,5 +416,153 @@ describe('data helpers on the three-week fixture', () => {
     const c = compare(TODAY, k => (L(k).caf === undefined ? null : L(k).caf !== 2), k => L(k).energy, 3)
     expect(c.n).toBe(21)
     expect(c.a).toBeGreaterThan(c.b)
+  })
+})
+
+/* ---------- the Mentor's keys (docs/MENTOR_PLAN.md 11.1) ---------- */
+
+describe('mentor, targets, layout and gym.program in the state', () => {
+  const profile = {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}}
+  const program = {v: 1, split: 'full2', name: 'Full body', sessions: [{id: 'A', t: 'Session A', sub: '', main: [], acc: []}, {id: 'B', t: 'Session B', sub: '', main: [], acc: []}], order: ['A', 'B']}
+
+  it('fresh() starts with an empty mentor, no targets and the default layout', () => {
+    const s = fresh()
+    expect(s.mentor).toEqual({profile: null, plan: null, proposals: [], chat: [], weekly: ''})
+    expect(s.mentor).toEqual(mentorDefaults())
+    expect(s.targets).toBeNull()
+    expect(s.layout).toBeNull()
+    expect(s.gym).toEqual({})
+    s.mentor.proposals.push(1)
+    expect(fresh().mentor.proposals).toEqual([])
+  })
+
+  it('a state saved before the Mentor existed gets the empty shape', () => {
+    for (const raw of [threeWeeks(), v14()]) {
+      const n = normalize(raw)
+      expect(n.mentor).toEqual(mentorDefaults())
+      expect(n.targets).toBeNull()
+      expect(n.layout).toBeNull()
+      expect(n.gym).not.toHaveProperty('program')
+    }
+  })
+
+  it('all four survive normalize() and a JSON round trip', () => {
+    const plan = {v: 1, built: '2026-11-30', food: {kcal: 2030}, why: {'food.kcal': 'About 18% under.'}}
+    const raw = {
+      ...threeWeeks(),
+      mentor: {
+        profile, plan,
+        proposals: [{id: 'p1', at: 5, source: 'weekly', title: 'Eat 120 kcal less', why: 'Flat.', changes: [{path: 'food.kcal', to: 1910}], status: 'open'}],
+        chat: [{role: 'you', text: 'Why 2,030 kcal?', at: 6}, {role: 'mentor', text: 'It is 18% under your need.', at: 7, proposals: ['p1']}],
+        weekly: '2026-11-23',
+      },
+      targets: {kcal: 2030, protein: 140, fat: 56, carbs: 242, water: 8, steps: 9000},
+      layout: {today: ['timeline', 'targets', 'water'], system: ['score'], nav: ['overview', 'gym'], hidden: ['radar']},
+      gym: {goal: 'lean', program},
+    }
+    const n = normalize(JSON.parse(JSON.stringify(raw)))
+    expect(n.mentor.profile).toEqual(normProfile(profile))
+    expect(n.mentor.plan).toEqual(plan)
+    expect(n.mentor.proposals).toEqual(raw.mentor.proposals)
+    expect(n.mentor.chat).toEqual(raw.mentor.chat)
+    expect(n.mentor.weekly).toBe('2026-11-23')
+    expect(n.targets).toEqual(raw.targets)
+    expect(n.layout).toEqual(raw.layout)
+    expect(n.gym).toEqual({goal: 'lean', program})
+    // (char aside: the first pass over a state adds own: 0 to its default lines, as tested above)
+    expect({...normalize(JSON.parse(JSON.stringify(n))), char: null}).toEqual({...n, char: null})
+    // and through the live state: replaceState, exportState
+    seed(raw)
+    expect(exportState().mentor).toEqual(n.mentor)
+    expect(exportState().targets).toEqual(raw.targets)
+  })
+
+  it('bounds what it is given: garbage in, the empty shape out', () => {
+    const n = normalize({
+      ...threeWeeks(),
+      mentor: {profile: {body: {age: 400, sex: 'x', kg: '70'}, objectives: ['lean', 'bogus'], pace: 'brutal'}, plan: {v: 7}, proposals: [{id: 'x'}, 5], chat: 'hello', weekly: 12},
+      targets: {kcal: 'lots', protein: 140.4, fat: -5, carbs: 0, water: 99, steps: 9000, meals: 3, other: 1},
+      layout: {today: ['timeline', 'timeline', 5, 'NOT AN ID', '<b>', 'x'.repeat(40)], system: 'score', hidden: [null]},
+      gym: {goal: 'lean', program: {v: 1, sessions: [], order: []}},
+    })
+    expect(n.mentor.profile.body).toEqual({age: null, sex: '', cm: null, kg: 70, bf: null})
+    expect(n.mentor.profile.objectives).toEqual(['lean'])
+    expect(n.mentor.profile.pace).toBe('steady')
+    expect(n.mentor).toMatchObject({plan: null, proposals: [], chat: [], weekly: ''})
+    expect(n.targets).toEqual({protein: 140, carbs: 0, steps: 9000, meals: 3})
+    expect(n.layout).toEqual({today: ['timeline'], system: [], nav: [], hidden: []})
+    expect(n.gym).toEqual({goal: 'lean'})
+    for (const v of [null, 'x', 5, [], [1]]) {
+      const m = normalize({...threeWeeks(), mentor: v, targets: v, layout: v, gym: {program: v}})
+      expect(m.mentor).toEqual(mentorDefaults())
+      expect(m.targets).toBeNull()
+      expect(m.layout).toBeNull()
+      expect(m.gym).toEqual({})
+    }
+  })
+
+  it('normTargets keeps numbers in range, whole, and nothing else', () => {
+    expect(normTargets({kcal: 2030, protein: 140, fat: 56, carbs: 242, water: 8, steps: 9000})).toEqual({kcal: 2030, protein: 140, fat: 56, carbs: 242, water: 8, steps: 9000})
+    expect(normTargets({kcal: 2030.4, protein: NaN, fat: Infinity, steps: '9000'})).toEqual({kcal: 2030})
+    expect(normTargets({kcal: 799, protein: 29, water: 3, steps: 999, meals: 6})).toBeNull()
+    expect(normTargets({kcal: 6001, protein: 451})).toBeNull()
+    for (const v of [null, undefined, 'x', [], 7]) expect(normTargets(v)).toBeNull()
+  })
+
+  it('gym.program passes through only in the version-1 shape, and the input is not changed', () => {
+    const ok = p => normalize({...threeWeeks(), gym: {program: p}}).gym
+    expect(ok(program)).toEqual({program})
+    expect(ok({...program, extra: {anything: 1}}).program.extra).toEqual({anything: 1})
+    for (const bad of [{...program, v: 2}, {...program, sessions: []}, {...program, order: ['A', 'C']}, {...program, order: []}, {...program, sessions: [{t: 'no id'}]}, {...program, sessions: 'x'}, 'A/B']) {
+      expect(ok(bad)).toEqual({})
+    }
+    const raw = {...threeWeeks(), gym: {goal: 'lean', program: 'x'}}
+    normalize(raw)
+    expect(raw.gym).toEqual({goal: 'lean', program: 'x'})
+  })
+})
+
+describe('nums with the Mentor’s targets', () => {
+  const targets = {kcal: 2030, protein: 140, fat: 56, carbs: 242, water: 8, steps: 9000}
+  beforeEach(() => { seed(threeWeeks()) })
+
+  it('with no targets it returns exactly what it always did', () => {
+    const n = nums()
+    expect(Object.keys(n)).toEqual(['kg', 'cm', 'bed', 'bedTxt', 'protein', 'proteinMax', 'meal', 'gainLo', 'gainHi', 'coffee', 'pre', 'phone', 'train'])
+    expect(n).toMatchObject({protein: 113, proteinMax: 156, meal: 28, gainLo: 177, gainHi: 354})
+    store.state.targets = {}
+    expect(nums()).toEqual(n)
+    store.state.targets = {kcal: 'x', protein: -1}
+    expect(nums()).toEqual(n)
+    delete store.state.targets
+    expect(nums()).toEqual(n)
+  })
+
+  it('the targets win, and the new fields are there for the views', () => {
+    const before = nums()
+    store.state.targets = {...targets}
+    const n = nums()
+    expect(n).toMatchObject({protein: 140, meal: 35, meals: 4, kcal: 2030, fat: 56, carbs: 242, steps: 9000, waterGlasses: 8})
+    // what does not come from the plan is as it was: body weight, the guide's ceiling, the clock cut-offs
+    for (const k of ['kg', 'cm', 'bed', 'bedTxt', 'proteinMax', 'gainLo', 'gainHi', 'coffee', 'pre', 'phone', 'train']) expect(n[k]).toEqual(before[k])
+    expect(fill('Protein, about {p} g', n)).toBe('Protein, about 140 g')
+  })
+
+  it('protein a meal follows the meals in the plan, or in the targets', () => {
+    store.state.targets = {...targets}
+    store.state.mentor.plan = {v: 1, food: {meals: 3}}
+    expect(nums()).toMatchObject({meals: 3, meal: 47})
+    store.state.targets.meals = 5
+    expect(nums()).toMatchObject({meals: 5, meal: 28})
+    store.state.mentor.plan = {v: 1, food: {meals: 40}}
+    delete store.state.targets.meals
+    expect(nums()).toMatchObject({meals: 4, meal: 35})
+  })
+
+  it('a missing or bad field falls back on its own', () => {
+    store.state.targets = {kcal: 2030, protein: 'x', carbs: 0}
+    const n = nums()
+    expect(n).toMatchObject({kcal: 2030, protein: 113, meal: 28, carbs: 0})
+    for (const k of ['fat', 'steps', 'waterGlasses']) expect(n).not.toHaveProperty(k)
   })
 })
