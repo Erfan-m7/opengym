@@ -12,6 +12,7 @@
                 five movements, ISOLATION for the smaller work, GROUPS.core / cond / hips / upper for
                 the rest. Order within a list: a beginner gets the easier options first, the strength
                 goal the ones that can be loaded heavy first; otherwise the table's own order.
+                Moves flagged small in the tables (leg curl, lateral raise) are never a movement's lift.
    Roles        The first lift of a movement in a session is logged under that movement's slot
                 (squat, hinge, push, pull, press), so the lift log, the charts and the insights follow
                 it. A second lift of the same movement ("+pull") has no slot and keeps its history in
@@ -20,7 +21,8 @@
                 cannot be loaded heavy, so under the strength goal only the first lifts go low-rep.
    Load         LOAD below: the kg step and the first-session estimate as a fraction of body weight.
    Time         A session has to fit `train.minutes` in the workout's own time model (rawMinutes in
-                peak/workout.js: 8 min warm-up, 2 min per exercise, 45 s per set plus its rest). When
+                peak/workout.js: 8 min warm-up, 2 min per exercise, 45 s per set plus its rest; the
+                rest is the prescription's own: 90 s, or 2 to 3 minutes on the strength goal). When
                 it does not, it is cut in this order: accessories down to 2 sets, accessories dropped
                 from the last, second lifts down to 2 sets and then dropped, first lifts down to 2
                 sets, and last the first lifts themselves while more than two are left.
@@ -42,12 +44,12 @@ import { rawMinutes } from '../workout.js'
      main  'squat'    the 1st lift in the list for that movement: logged under its slot
            'squat:2'  the 2nd lift in the list (a B day's variation): logged under its slot too
            '+pull'    one more lift of that movement, one that is nobody's first lift: no slot
-     acc   an ISOLATION key, 'core' ('core:2' for the second in the list). */
+     acc   an ISOLATION key or 'core'; ':2' takes the second in the list (a B day's variation). */
 const S = (id, t, main, acc) => ({id, t, main, acc})
 const UPPER_A = S('upperA', 'Upper A', ['push', 'pull', 'press', '+pull'], ['biceps', 'triceps'])
 const LOWER_A = S('lowerA', 'Lower A', ['squat', 'hinge'], ['quads', 'hams', 'calves', 'core'])
-const UPPER_B = S('upperB', 'Upper B', ['press:2', 'pull:2', 'push:2', '+push'], ['triceps', 'biceps'])
-const LOWER_B = S('lowerB', 'Lower B', ['hinge:2', 'squat:2'], ['hams', 'quads', 'calves', 'core:2'])
+const UPPER_B = S('upperB', 'Upper B', ['press:2', 'pull:2', 'push:2', '+push'], ['triceps:2', 'biceps:2'])
+const LOWER_B = S('lowerB', 'Lower B', ['hinge:2', 'squat:2'], ['hams:2', 'quads', 'calves', 'core:2'])
 
 export const SPLITS = {
   // the default A/B, with exercises, sets and reps chosen for the person
@@ -79,9 +81,9 @@ export const SPLITS = {
       S('pushA', 'Push A', ['push', 'press', '+push'], ['side', 'triceps']),
       S('pullA', 'Pull A', ['pull', '+pull'], ['rear', 'biceps', 'core']),
       S('legsA', 'Legs A', ['squat', 'hinge'], ['quads', 'hams', 'calves']),
-      S('pushB', 'Push B', ['press:2', 'push:2', '+push:2'], ['chest', 'side', 'triceps']),
-      S('pullB', 'Pull B', ['pull:2', '+pull:2'], ['rear', 'biceps', 'core:2']),
-      S('legsB', 'Legs B', ['hinge:2', 'squat:2'], ['hams', 'quads', 'calves']),
+      S('pushB', 'Push B', ['press:2', 'push:2', '+push:2'], ['chest', 'side', 'triceps:2']),
+      S('pullB', 'Pull B', ['pull:2', '+pull:2'], ['rear:2', 'biceps:2', 'core:2']),
+      S('legsB', 'Legs B', ['hinge:2', 'squat:2'], ['hams:2', 'quads', 'calves']),
     ],
   },
 }
@@ -133,11 +135,14 @@ const has = (list, v) => list.some(x => x[0] === v)
 const SEC = {'60 s': 60, '90 s': 90, '2 min': 120, '2–3 min': 150}
 const restOf = rx => SEC[rx.rest] || 90
 
-// a list in the order this person should meet it (stable): easier first for a beginner, loadable first for strength
-function ordered(list, {level, goal, avoid}) {
+/* A list in the order this person should meet it (stable): loadable first for strength, easier first
+   for a beginner. For a lift (`main`) "easier" has to be something that can still be loaded, so a
+   beginner with dumbbells starts on the dumbbell press, not on incline push-ups. */
+function ordered(list, {level, goal, avoid}, main) {
   let l = list.filter(x => !avoid.includes(x.id))
   if (goal === 'strength') l = l.filter(x => !x.high).concat(l.filter(x => x.high))
-  if (level === 'new') l = l.filter(x => x.easy).concat(l.filter(x => !x.easy))
+  const easy = x => x.easy && !(main && x.high)
+  if (level === 'new') l = l.filter(easy).concat(l.filter(x => !easy(x)))
   return l
 }
 
@@ -170,7 +175,8 @@ const minutesOf = s => rawMinutes(asEntries(s), 90)
 
 // cut a session until it fits the minutes (the order is in the header)
 function fit(s, minutes) {
-  const over = () => minutesOf(s) > minutes + 2.5
+  // two minutes of slack: the estimate is shown to the nearest five
+  const over = () => minutesOf(s) > minutes + 2
   const lessSets = list => {
     for (let i = list.length - 1; i >= 0 && over(); i--) if (list[i].sets > 2) list[i].sets = 2
   }
@@ -215,7 +221,7 @@ export function buildProgram(train) {
   // the lifts each movement can use, and which of them are somebody's first lift
   const lists = {}, firsts = {}
   for (const p of SLOT) {
-    lists[p] = out(p) ? [] : ordered(GROUPS[p].ex[o.equip].filter(x => !x.small), o)
+    lists[p] = out(p) ? [] : ordered(GROUPS[p].ex[o.equip].filter(x => !x.small), o, true)
     firsts[p] = new Set()
   }
   const parse = w => {

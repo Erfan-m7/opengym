@@ -283,14 +283,15 @@ export function trainPlan(profile) {
 }
 
 // '' when a session of `minutes` at `at` fits the day, else 'bed' (ends inside the last 2 hours
-// before bed, or during sleep) or 'work' (overlaps fixed or shift work hours on a training day)
-function trainClash(at, minutes, days, sleep, p) {
+// before bed, or during sleep) or 'work' (overlaps fixed or shift work hours on a training day).
+// The checks use the work hours as they are; the planner also keeps the commute clear (commute: true).
+function trainClash(at, minutes, days, sleep, p, {commute = false} = {}) {
   const g = geo(sleep), a = g.rel(toMin(at))
   if (a + minutes > g.awake - PB.bedGap) return 'bed'
   const W = workOf(p)
   if (W && (W.kind === 'fixed' || W.kind === 'shift') && days.some(d => W.days.includes(d))) {
-    const s = g.rel(toMin(W.start))
-    if ([s, s - 1440].some(x => a < x + W.len && x < a + minutes)) return 'work'
+    const c = commute ? W.commute : 0, s = g.rel(toMin(W.start)) - c, len = W.len + 2 * c
+    if ([s, s - 1440].some(x => a < x + len && x < a + minutes)) return 'work'
   }
   return ''
 }
@@ -301,17 +302,17 @@ const MINDFUL = ['mind', 'career', 'intellectual', 'builder']
 
 /** {at, slot, fits, work, focus, read}: when to train, the focus blocks and the reading block.
     Training: the preferred time when it fits, then evening (30 minutes after getting home), morning
-    (30 minutes after waking), midday; never inside fixed or shift work hours on a work day and never
-    ending within 2 hours of bed. `fits` is false when no time passes both rules (buildPlan then
-    moves the wake time). Focus: one or two blocks of 60 or 90 minutes from 15 minutes into the work
+    (30 minutes after waking), midday; never inside fixed or shift work hours on a work day (nor
+    inside the commute either side, unless {strict: false}) and never ending within 2 hours of bed.
+    `fits` is false when no time passes both rules (buildPlan then moves the wake time). Focus: one or two blocks of 60 or 90 minutes from 15 minutes into the work
     day, inside its first half; with no work, two hours after waking. Reading: at the time asked;
     'evening' ends as the wind-down starts, 'bed' ends as the phone goes down, 30 minutes before bed. */
-export function dayShape(profile, sleep = sleepPlan(profile), train = trainPlan(profile)) {
+export function dayShape(profile, sleep = sleepPlan(profile), train = trainPlan(profile), {strict = true} = {}) {
   const p = ready(profile)
   if (!p || !sleep || !train) return null
   const g = geo(sleep), W = workOf(p), mins = train.minutes
   const onWorkDay = !!W && train.days.some(d => W.days.includes(d))
-  const ok = t => !trainClash(t, mins, train.days, sleep, p)
+  const ok = t => !trainClash(t, mins, train.days, sleep, p, {commute: strict})
 
   // training
   const slots = {
@@ -482,7 +483,7 @@ function whyFor(plan, p, ctx) {
     evening: W ? '30 minutes after you get home from work.' : 'Late afternoon, when most people lift best.',
     late: 'The latest start that still ends 2 hours before bed.',
   }[ctx.slot] || 'The time you asked for.'
-  const moved = ctx.slot !== p.training.at ? ' Your preferred time would fall inside work hours or within 2 hours of bed.' : ''
+  const moved = ctx.slot !== p.training.at ? ' Your preferred time does not fit around work, the commute and bed.' : ''
   const cardio = t.cardio
     ? `${t.cardio.perWeek} × ${t.cardio.minutes} minutes of ${t.cardio.kind === 'interval' ? 'intervals' : 'steady cardio'} a week. In the studies your guide cites, cardio did not reduce muscle growth or strength.`
     : 'None planned: your objectives do not call for it. Steps still count.'
@@ -538,7 +539,10 @@ export function buildPlan(profile, {now = new Date()} = {}) {
   let forced = false, sleep = sleepPlan(p), day = dayShape(p, sleep, tr)
   if (!day.fits) {
     // nothing fits around work with this wake time: get up early enough to train before work
-    const s2 = sleepPlan(p, {force: true}), d2 = dayShape(p, s2, tr)
+    // (with work hours and a commute that leave no room at all, the commute stops counting)
+    const s2 = sleepPlan(p, {force: true})
+    let d2 = dayShape(p, s2, tr)
+    if (!d2.fits) d2 = dayShape(p, s2, tr, {strict: false})
     if (d2.fits) {
       forced = true
       sleep = s2
