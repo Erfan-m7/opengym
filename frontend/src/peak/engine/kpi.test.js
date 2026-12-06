@@ -181,7 +181,7 @@ describe('kpiModel: a day against its target, and the last 14 days', () => {
     ;[rest, drinks] = kpiModel(K).rows
     expect(rest).toMatchObject({state: 'hit', valueTxt: '35 of 30 minutes'})
     expect(drinks).toMatchObject({state: 'miss', valueTxt: '6 of 4 drinks at most'})
-    expect(drinks.run.map(c => c.st).slice(0, 13)).toEqual(['hit', 'hit', 'hit', 'hit', 'miss', 'hit', 'hit', 'hit', 'hit', 'hit', 'hit', 'miss', 'hit'])   // the Fridays' six
+    expect(drinks.run.map(c => c.st).slice(0, 13)).toEqual(['hit', 'hit', 'hit', 'miss', 'hit', 'hit', 'hit', 'hit', 'hit', 'hit', 'miss', 'hit', 'hit'])   // the Fridays' six
   })
   it('a step: done, skipped, or not asked for that day', () => {
     startEngine()
@@ -194,8 +194,8 @@ describe('kpiModel: a day against its target, and the last 14 days', () => {
     doStep(K, 'leisure-hobby', 's')
     expect(kpiModel(K).rows[0]).toMatchObject({state: 'miss', valueTxt: 'Missed'})
     // training: Monday, Wednesday and Friday ask for it; a rest day is not a miss
-    expect(train.run.map(c => c.st)).toEqual(['none', 'hit', 'none', 'hit', 'none', 'none', 'none', 'none', 'hit', 'none', 'hit', 'none', 'none', 'none'])
-    expect(train).toMatchObject({hits: 4, logged: 4, runTxt: '4/4', streak: 4})
+    expect(train.run.map(c => c.st)).toEqual(['none', 'hit', 'none', 'hit', 'none', 'none', 'hit', 'none', 'hit', 'none', 'hit', 'none', 'none', 'none'])
+    expect(train).toMatchObject({hits: 5, logged: 5, runTxt: '5/5', streak: 9})   // nine sessions in the three weeks logged, none missed
     expect(kpiModel(back(1)).rows[1].state).toBe('none')                 // Sunday
     ;[hobby, train] = kpiModel(K).rows
     doStep(K, 'train', 's')
@@ -229,13 +229,13 @@ describe('kpiWeekModel', () => {
     const w = kpiWeekModel({now: NOW})
     expect(w.days).toEqual([6, 5, 4, 3, 2, 1, 0].map(back))
     expect(w.rows.map(r => [r.id, r.hits, r.logged, r.countTxt, r.streak, r.streakTxt])).toEqual([
-      ['train-session', 2, 2, '2 of 2 days', 4, '4 in a row'],
+      ['train-session', 2, 2, '2 of 2 days', 9, '9 in a row'],
       ['fuel-protein', 2, 6, '2 of 6 days', 0, ''],
       ['sleep-bed', 3, 6, '3 of 6 days', 0, ''],
     ])
     expect(w.rows[0].cells).toHaveLength(7)
-    expect(w.longest).toEqual({id: 'train-session', t: 'Session done', days: 4})
-    expect(w.line).toBe('Longest run going: Session done, 4 in a row.')
+    expect(w.longest).toEqual({id: 'train-session', t: 'Session done', days: 9})
+    expect(w.line).toBe('Longest run going: Session done, 9 in a row.')
     actKpis(['fuel-protein'])
     expect(kpiWeekModel({now: NOW})).toMatchObject({longest: null, line: 'No run going yet. One hit starts one.'})
   })
