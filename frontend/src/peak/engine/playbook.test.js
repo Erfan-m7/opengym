@@ -211,6 +211,12 @@ describe('startPlay', () => {
     expect(changesModel().open.find(x => x.id === r.proposal).ops.map(o => [o.path, o.to])).toEqual([['areas.leisure.on', true], ['areas.leisure.minutes', 60]])
     const g = startPlay('looks-grooming')
     expect(changesModel().open.find(x => x.id === g.proposal).ops.map(o => o.path)).toEqual(['areas.looks.on', 'areas.looks.haircut'])
+    // both wait in Now as proposed, and use the week's two slots; neither is offered again as worth switching on
+    const pb = playbook()
+    expect(pb.now.filter(e => e.pending).map(e => e.id).sort()).toEqual(['leisure-block', 'looks-grooming'])
+    expect(pb.slots).toBe(0)
+    expect(ids(pb.switchOn)).not.toContain('leisure-block')
+    expect(playbookModel().sections[0].cards.find(c => c.id === 'looks-grooming').action).toEqual({kind: 'pending', label: 'Review in Mentor', note: 'Proposed. It starts when you accept it.'})
   })
   it('a play that changes nothing is recorded as started: in place, and its field asked for', () => {
     startEngine()

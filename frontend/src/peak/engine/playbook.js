@@ -104,14 +104,10 @@ function inPlaceNow(p, def, started) {
   return ops.length > 0 && ops.every(o => same(getPath(def, o.path), o.to))
 }
 const isOn = a => (a.core ? state.areas.includes(a.id) : liveAreas().includes(a))
-// an open proposal that would start this play: the playbook's own, or any that files all of its ops
-function pendingFor(p, ops) {
-  const open = (Array.isArray(obj(state.engine).changes) ? state.engine.changes : []).filter(c => c && c.status === 'open' && Array.isArray(c.ops))
-  const mine = open.find(c => c.title === titleFor(p))
-  if (mine) return mine.id
-  if (!ops.length) return null
-  const hit = open.find(c => ops.every(o => c.ops.some(x => x.path === o.path && same(x.to, o.to))))
-  return hit ? hit.id : null
+// the open proposal the playbook filed to start this play (they are told apart by their title), or null
+function pendingFor(p) {
+  const open = (Array.isArray(obj(state.engine).changes) ? state.engine.changes : []).find(c => c && c.status === 'open' && c.source === 'planner' && c.title === titleFor(p))
+  return open ? open.id : null
 }
 const titleFor = p => `Start: ${p.t}`.slice(0, ENGINE_BOUNDS.title)
 
@@ -137,11 +133,14 @@ export function playbook({now = new Date()} = {}) {
       if (!playOk(p) || !W.evidence[p.evidence]) continue
       const {score, parts} = playScore(p), ops = opsOf(p, def, who), areaOn = isOn(a)
       const e = {play: p, id: p.id, area: a.id, score, parts, ops, pending: null, started: started[p.id] || null, areaOn}
-      if (inPlaceNow(p, def, started)) inPlace.push(e)
-      else if (areaOn) {
-        e.pending = live ? pendingFor(p, ops) : null
-        cand.push(e)
-      } else if (a.core || live) off.push(e)     // an area that can be switched on from here
+      if (inPlaceNow(p, def, started)) {
+        inPlace.push(e)
+        continue
+      }
+      e.pending = live ? pendingFor(p) : null
+      // a play already proposed is waiting in Now, whether or not its area is on yet
+      if (areaOn || e.pending) cand.push(e)
+      else if (a.core || live) off.push(e)       // an area that can be switched on from here
     }
   }
   const by = (x, y) => y.score - x.score || order.indexOf(x.area) - order.indexOf(y.area) || x.id.localeCompare(y.id)
@@ -187,7 +186,7 @@ export function startPlay(id, {now = new Date()} = {}) {
     }
   }
   if (live && ops.length) {
-    const open = pendingFor(p, ops)
+    const open = pendingFor(p)
     if (open) return {ok: true, proposal: open}
     const cid = propose({source: 'planner', title: titleFor(p), why: `${p.benefit} ${costLine(p)}.`, ops})
     if (cid) return {ok: true, proposal: cid}
