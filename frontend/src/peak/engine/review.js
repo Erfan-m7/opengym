@@ -1,6 +1,12 @@
-// The weekly review without Claude: a handful of rules over the person's own logs.
+// The weekly review: the engine compares what happened with what it simulated, learns, and files
+// what it would change (docs/ENGINE_PLAN.md sections 2 and 6).
 //
-//   weeklyRules({now}) → {text, proposals: [{title, why, ops: [{path, to}]}]}
+//   review({now})        → the command: learn, simulate, measure the drift, file up to three proposals
+//   reviewModel({now})   → the same picture without filing anything, for the Week page and the Mentor
+//   tradeReview({now})   → is a running sleep trade holding up?
+//   weeklyRules({now})   → {text, proposals: [{title, why, ops: [{path, to}]}]}: the rules below
+//
+// The rules without Claude: a handful over the person's own logs.
 //
 // It reads the state and changes nothing: each proposal is ready for engine/commands.js
 // propose({source: 'review', ...proposal}), and the person accepts or declines it. At most three
@@ -17,12 +23,19 @@
 //
 // Guardrail (plan section 8): while the app's own safety alert is up (a check-in that mentioned not
 // wanting to be here, or mood low for two weeks: core.js safety()), no rule suggests eating less.
-import { state, wStats, trainDays } from '../store.js'
+import { state, wStats, trainDays, sleepStats, nums, toast, FIELDS, L } from '../store.js'
 import { safety } from '../core.js'
-import { key, addDays, fromKey, days, dMin, clock, toMin, pad, TIME } from '../util.js'
+import { key, addDays, fromKey, days, dMin, clock, toMin, pad, TIME, hm, avg, nice } from '../util.js'
+import { dayScore } from '../run.js'
 import { normProfile, profileComplete, isTime } from './person.js'
 import { PLAN_BOUNDS, SPLITS, SPLIT_FOR, energy, kcalFloor } from './plan.js'
 import { checkChanges, normConfig } from './config.js'
+import { AREAS } from './areas/index.js'
+import { tradeOn } from './clock.js'
+import { config as liveConfig, person as livePerson, propose, noteRun, changesModel } from './commands.js'
+import { simulate, SIM_RULES } from './simulate.js'
+import { learn, observed, modelNow, calibrationModel } from './calibrate.js'
+import { simulateChange } from './tune.js'
 
 export const WEEKLY_MAX = 3
 // calories moved per step, by pace (plan section 6: 100 to 150 kcal)
@@ -201,3 +214,229 @@ export function weeklyRules({now = new Date()} = {}) {
 }
 // the engine's name for it
 export const reviewRules = weeklyRules
+
+/* ---------- drift: last week against what was simulated ---------- */
+
+const pct = v => Math.round(v * 100) + '%'
+const kgw = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + ' kg'
+// how far off counts as drift: ten points of the plan kept, half an hour of sleep (the review's own
+// "late" line), a session; weight is off when it lands outside the simulated range
+export const DRIFT = {kept: .1, sleep: WEEKLY_NEEDS.lateBy / 60, sleepNights: 3}
+
+/** Last week's actuals beside what the engine simulated for that week, for the live definition.
+    `model` is what the engine believed before this week's logs were learned (default: the stored one).
+    → null when nothing is live, else
+      {from, to, rows: [{id: 'kept' | 'weight' | 'sleep' | 'sessions', t, sim, actual, simTxt, actualTxt, off, txt}]}
+    actual is null (and the row says what is missing) where the week was not logged enough. */
+export function driftOf({now = new Date(), model} = {}) {
+  const cfg = liveConfig()
+  if (!cfg) return null
+  const e = key(now), to = key(addDays(fromKey(e), -1)), from = key(addDays(fromKey(e), -7)), week = days(to, 7)
+  const sim = simulate(cfg, livePerson(), model === undefined ? modelNow() : model, Object.assign({}, observed({now}), {from, weeks: 1}))
+  const rows = [], n = nums()
+  // the plan kept: the app's own count of each day's steps done
+  let c = 0, of = 0, used = 0
+  for (const k of week) {
+    const s = dayScore(k, n)
+    c += s.c
+    of += s.n
+    if (s.c) used++
+  }
+  const keptSim = sim.series.kept[0] ? sim.series.kept[0].v : null, kept = used && of ? c / of : null
+  rows.push({
+    id: 'kept', t: 'Plan kept', sim: keptSim, actual: kept, simTxt: keptSim === null ? '' : pct(keptSim), actualTxt: kept === null ? '' : pct(kept),
+    off: kept !== null && keptSim !== null && kept < keptSim - DRIFT.kept,
+    txt: kept === null ? 'Nothing was ticked last week, so there is no share of the plan kept to compare.' : `You kept ${pct(kept)} of the plan last week; the engine expected about ${pct(keptSim)}.`,
+  })
+  // weight: this week's average against the week before
+  const w0 = wStats(to), w1 = wStats(key(addDays(fromKey(to), -7))), E = sim.energy
+  const dw = w0.n >= WEEKLY_NEEDS.weighIns && w1.n >= WEEKLY_NEEDS.weighIns ? w0.avg - w1.avg : null
+  rows.push({
+    id: 'weight', t: 'Weight change', sim: E.perWeek, actual: dw === null ? null : Math.round(dw * 100) / 100, simTxt: kgw(E.perWeek), actualTxt: dw === null ? '' : kgw(dw),
+    off: dw !== null && (dw < E.lo || dw > E.hi),
+    txt: dw === null ? `Under ${WEEKLY_NEEDS.weighIns} weigh-ins in one of the last two weeks, so the weekly change cannot be judged.` : `Your weekly average moved ${kgw(dw)}; the engine simulated ${kgw(E.perWeek)} (${kgw(E.lo)} to ${kgw(E.hi)}). One week is noisy: the trend over two or three counts.`,
+  })
+  // sleep
+  const sl = sleepStats(to, 7), slSim = sim.series.sleep[0] ? sim.series.sleep[0].v : null
+  const slept = sl.n >= DRIFT.sleepNights ? sl.avg : null
+  rows.push({
+    id: 'sleep', t: 'Sleep', sim: slSim, actual: slept === null ? null : Math.round(slept * 100) / 100, simTxt: slSim === null ? '' : hm(slSim), actualTxt: slept === null ? '' : hm(slept),
+    off: slept !== null && slSim !== null && slept < slSim - DRIFT.sleep,
+    txt: slept === null ? 'Fewer than three nights were logged last week.' : `You slept ${hm(slept)} a night on ${sl.n} logged nights; the plan was simulated at ${hm(slSim)}.`,
+  })
+  // sessions
+  const planned = cfg.train.days.length, td = trainDays(to, 'lift', 7)
+  rows.push({
+    id: 'sessions', t: 'Sessions', sim: planned, actual: td.n ? td.c : null, simTxt: String(planned), actualTxt: td.n ? String(td.c) : '',
+    off: td.n > 0 && td.c < planned,
+    txt: td.n ? `You logged ${td.c} of ${planned} planned sessions.` : 'No training was logged last week.',
+  })
+  return {from, to, rows}
+}
+
+/* ---------- the sleep trade: is it holding up? ---------- */
+
+export const TRADE_REVIEW = {days: 3, baseline: 5, look: 28, signals: 2, recoverBy: 30, nights: 2}
+// a check-in field for illness, if an area declares one
+const ILL = ['ill', 'sick', 'unwell']
+
+/** How a running sleep trade is going, from the person's own signals against their baseline
+    before it began (high-performer.md section 5). A signal has slipped when its last three logged
+    values since the trade began are all under the person's average over the 28 days before it
+    (training: two planned sessions missed, and a lower share done than before; illness: logged on
+    two days). Two slipped signals → a proposal to end the trade, with two recovery nights.
+    → {state: 'none' | 'early' | 'holding' | 'slipping', text, since, until,
+       signals: [{id, t, slipped, txt}], proposal: {title, why, ops} | null} */
+export function tradeReview({now = new Date()} = {}) {
+  const cfg = liveConfig(), e = key(now), trade = cfg ? tradeOn(cfg, e) : null
+  if (!trade) return {state: 'none', text: '', since: '', until: '', signals: [], proposal: null}
+  const T = TRADE_REVIEW
+  // it began with the last accepted change that set it; failing that, with the plan
+  const set = (Array.isArray(state.engine.changes) ? state.engine.changes : []).filter(c => c.status === 'accepted' && c.ops.some(o => o.path === 'sleep.trade' && o.to)).pop()
+  const since = set && typeof set.at === 'number' ? key(new Date(set.at)) : cfg.built
+  const during = days(key(addDays(fromKey(e), -1)), 60).filter(k => k > since).reverse()        // oldest first, after the first traded night
+  const before = days(since, T.look)
+  const vals = (ks, f) => ks.map(k => L(k)[f]).filter(v => typeof v === 'number')
+  const signals = []
+  const level = (id, t, f) => {
+    const b = vals(before, f), d = vals(during, f)
+    if (b.length < T.baseline || d.length < T.days || !(avg(b) > 0)) return
+    const last = d.slice(-T.days), slipped = last.every(v => v < avg(b))
+    signals.push({id, t, slipped, txt: slipped ? `${t} under your usual ${avg(b).toFixed(1)} on the last ${T.days} logged days` : `${t} at your usual level`})
+  }
+  level('energy', 'Energy', 'energy')
+  level('mood', 'Mood', 'mood')
+  level('focus', 'Focus blocks', 'blocks')
+  const planned = k => cfg.train.days.includes(fromKey(k).getDay())
+  const did = k => !!state.lifts[k] || (L(k).train !== undefined && L(k).train !== 'rest')
+  const answered = k => !!state.lifts[k] || L(k).train !== undefined
+  const share = ks => { const p = ks.filter(k => planned(k) && answered(k)); return p.length ? {p: p.length, d: p.filter(did).length} : null }
+  const tb = share(before), tdur = share(during)
+  if (tb && tdur && tdur.p >= 2) {
+    const slipped = tdur.p - tdur.d >= 2 && tdur.d / tdur.p < tb.d / tb.p
+    signals.push({id: 'train', t: 'Training', slipped, txt: slipped ? `${tdur.p - tdur.d} of ${tdur.p} planned sessions missed` : 'Training on plan'})
+  }
+  const ill = ILL.find(f => FIELDS[f])
+  if (ill) {
+    const d = vals(during, ill)
+    if (d.length) {
+      const n = d.filter(v => v >= 1).length
+      signals.push({id: 'ill', t: 'Illness', slipped: n >= 2, txt: n >= 2 ? `unwell on ${n} days` : 'No illness logged'})
+    }
+  }
+  const until = trade.until, usual = cfg.sleep.hours
+  if (during.length < T.days || !signals.length) {
+    return {state: 'early', since, until, signals, proposal: null, text: `The sleep trade (${hm(trade.hours)} a night for ${trade.play}) is judged after ${T.days} days of check-ins. Keep logging energy and mood.`}
+  }
+  const down = signals.filter(x => x.slipped)
+  if (down.length < T.signals) {
+    return {
+      state: 'holding', since, until, signals, proposal: null,
+      text: down.length
+        ? `The sleep trade is holding up on ${signals.length - down.length} of ${signals.length} signals. ${down[0].txt}: one signal is not enough to end it, and the engine keeps watching. It runs until ${nice(until)}.`
+        : `The sleep trade is holding up: ${signals.map(x => x.t.toLowerCase()).join(', ')} are at your usual levels. It runs until ${nice(until)}.`,
+    }
+  }
+  const early = clock(cfg.sleep.bed, T.recoverBy).txt
+  return {
+    state: 'slipping', since, until, signals,
+    text: `The sleep trade is not holding up: ${down.map(x => x.txt.toLowerCase()).join('; ')}.`,
+    proposal: {
+      title: 'End the sleep trade and take two recovery nights',
+      why: `Since the trade began: ${down.map(x => x.txt.toLowerCase()).join('; ')}. Two signals slipping is the sign it costs more than it buys. This ends it: back to ${hm(usual)} from tonight, and in bed by ${early} for the first ${T.nights} nights.`,
+      ops: [{path: 'sleep.trade', to: null}],
+    },
+  }
+}
+
+/** A week more of a trade that is holding up, as a proposal to file when the person asks for it
+    (the engine never offers it by itself). → {title, why, ops} | {error} */
+export function tradeExtension({days: more = 7, now = new Date()} = {}) {
+  const r = tradeReview({now}), cfg = liveConfig()
+  if (r.state !== 'holding') return {error: r.state === 'none' ? 'No sleep trade is running.' : r.state === 'early' ? 'It is too early to judge the trade. Ask again after three days of check-ins.' : 'The trade is not holding up, so it is not extended.'}
+  const t = cfg.sleep.trade, until = key(addDays(fromKey(t.until), more))
+  const c = checkChanges([{path: 'sleep.trade', to: Object.assign({}, t, {until})}], cfg, livePerson())
+  if (!c.ok) return {error: c.dropped[0] ? c.dropped[0].why : 'That cannot be extended.'}
+  return {title: `Run the sleep trade until ${nice(until)}`, why: `${r.text} You asked for more time.`, ops: c.changes}
+}
+
+/* ---------- the review ---------- */
+
+// every on-area's own proposals, made safe
+function areaProposals(cfg, now) {
+  const out = [], logs = Object.assign({}, state, {now})
+  for (const a of AREAS) {
+    if (!cfg.areas || !cfg.areas[a.id] || !cfg.areas[a.id].on) continue
+    let list = []
+    try { list = a.review(cfg, logs) } catch { /* a faulty area proposes nothing */ }
+    for (const p of Array.isArray(list) ? list : []) {
+      if (p && typeof p.title === 'string' && p.title && Array.isArray(p.ops) && p.ops.length) out.push({title: p.title, why: typeof p.why === 'string' ? p.why : '', ops: p.ops, area: a.id})
+    }
+  }
+  return out
+}
+const sameOps = (a, b) => JSON.stringify(a.map(o => [o.path, o.to])) === JSON.stringify(b.map(o => [o.path, o.to]))
+
+/** The engine's weekly review, as a command. In order: it learns from the logs (calibrate.js
+    learn), simulates the live definition, compares last week with what was simulated (the drift,
+    measured against what the engine believed before this week's logs), gathers proposals (a sleep
+    trade that is not holding up first, then the weekly rules, then every on-area's own review),
+    files at most three of them as changes from 'review', each with its simulated before and
+    after, and records the run. A proposal already open with the same ops is not filed twice.
+    → {ok: true, text, drift: driftOf(), learned: [sentence], trade: tradeReview(), readiness,
+       filed: [change ids], proposals: [{title, why, ops}], more: n left for next week}
+    | {ok: false, text} when nothing is live. */
+export function review({now = new Date()} = {}) {
+  const believed = JSON.parse(JSON.stringify(modelNow()))
+  learn({now})
+  const cfg = liveConfig()
+  if (!cfg) return {ok: false, text: 'No plan is running yet. Start one from the Mentor first.', drift: null, learned: calibrationModel({now}).lines, trade: tradeReview({now}), filed: [], proposals: [], more: 0}
+  const drift = driftOf({now, model: believed})
+  const sim = simulate(cfg, livePerson(), modelNow(), Object.assign({weeks: SIM_RULES.weeks}, observed({now})))
+  const trade = tradeReview({now}), rules = weeklyRules({now})
+  const found = (trade.proposal ? [trade.proposal] : []).concat(rules.proposals, areaProposals(cfg, now))
+  const open = (Array.isArray(state.engine.changes) ? state.engine.changes : []).filter(c => c.status === 'open')
+  const fresh = found.filter(p => !open.some(c => sameOps(c.ops, p.ops)))
+  const proposals = fresh.slice(0, WEEKLY_MAX), filed = []
+  for (const p of proposals) {
+    const id = propose({source: 'review', title: p.title, why: p.why, ops: p.ops})
+    if (!id) continue
+    filed.push(id)
+    simulateChange(id, {now})
+  }
+  noteRun('review', {weeks: sim.weeks, readiness: sim.readiness, flags: sim.flags.length})
+  const off = drift.rows.filter(r => r.off)
+  const notes = [off.length ? `Last week ran off the rehearsal on ${off.map(r => r.t.toLowerCase()).join(', ')}.` : 'Last week ran close to what was rehearsed.']
+  notes.push(filed.length ? `${filed.length === 1 ? 'One change' : filed.length + ' changes'} proposed from your own logs. Nothing changes until you accept it.` : 'Nothing to change this week.')
+  if (fresh.length > proposals.length) notes.push('There is more to look at next week; three at a time is enough.')
+  if (trade.text) notes.push(trade.text)
+  return {ok: true, text: notes.join(' '), drift, learned: calibrationModel({now}).lines, trade, readiness: sim.readiness, filed, proposals, more: fresh.length - proposals.length}
+}
+
+let seen = null
+/** The review as the Week page and the Mentor show it, without filing anything.
+    → {live, drift: [{id, t, simTxt, actualTxt, off, txt}], summary, learned: {n, known, lines},
+       trade: {state, text, signals}, proposals: [open changes filed by the review, as changesModel rows],
+       last: {at, readiness} | null} */
+export function reviewModel({now = new Date()} = {}) {
+  const cfg = liveConfig(), learned = calibrationModel({now})
+  if (!cfg) return {live: false, drift: [], summary: '', learned, trade: {state: 'none', text: '', signals: []}, proposals: [], last: null}
+  const stamp = `${state.updated}|${key(now)}`
+  if (!seen || seen.stamp !== stamp || seen.cfg !== cfg) seen = {stamp, cfg, drift: driftOf({now}), trade: tradeReview({now})}
+  const off = seen.drift.rows.filter(r => r.off)
+  const run = (Array.isArray(state.engine.runs) ? state.engine.runs : []).filter(r => r.kind === 'review').pop()
+  return {
+    live: true, drift: seen.drift.rows,
+    summary: off.length ? `Off the rehearsal on ${off.map(r => r.t.toLowerCase()).join(', ')}` : 'Close to what was rehearsed',
+    learned, trade: {state: seen.trade.state, text: seen.trade.text, signals: seen.trade.signals},
+    proposals: changesModel().open.filter(c => c.source === 'review'),
+    last: run ? {at: run.at, readiness: run.readiness} : null,
+  }
+}
+
+/** The button: run the review and say what it found. Returns what review() returned. */
+export function actEngineReview() {
+  const r = review()
+  toast(!r.ok ? r.text : r.filed.length ? `${r.filed.length === 1 ? 'One change' : r.filed.length + ' changes'} proposed. See them in your Mentor` : 'Reviewed. Nothing to change this week')
+  return r
+}

@@ -60,6 +60,10 @@
  *           New check-in fields this area brings, by field id (see FieldDef below). They join the
  *           field table (FIELDS[id]) when the area registers; list them in `fields` too. They are asked in the
  *           check-in while the area is on, and stored in state.log[day][<field id>].
+ * @property {Object<string, 'day' | 'week' | 'month'>} [fieldEvery]
+ *           How often each of its fields is asked: every day (the default), or once a week or a
+ *           month. A weekly field leaves the check-in for six days after it is answered, a monthly
+ *           one for twenty-nine; on the area's page it can always be answered.
  * @property {Object<string, {field: string, value: *, skip?: *}>} [done]
  *           Step id → the check-in field ticking it sets: Done writes `value` to `field` for that
  *           day, Skip writes `skip` when given, clearing the tick removes the answer. The log then
@@ -72,6 +76,9 @@
  *           Its proposals from the person's own data.
  * @property {Play[]} plays
  *           Plays: what can be done here, each with its cost and return (see Play below).
+ * @property {(def: object, person?: object) => Play[]} [playsFor]
+ *           The plays for one definition, when some depend on it (a course being weighed): the
+ *           playbook asks this instead of reading `plays`. Each needs the same facts as any play.
  * @property {string} limits   Limits: where the engine stops, as text shown to the person.
  *
  * The eight core areas also carry what already exists for them, by delegation:
@@ -434,10 +441,22 @@ export function registerArea(def) {
 
 /* ---------- plays ---------- */
 
-/** Every play of every area, in area order. */
-export function allPlays() { return AREAS.flatMap(a => a.plays) }
+/** An area's plays for a definition: its playsFor(def, person) when it has one, else `plays`.
+    Each carries its `area`. A faulty playsFor falls back to the fixed list. */
+export function playsOf(a, def, person) {
+  let list = a.plays
+  if (typeof a.playsFor === 'function') {
+    try {
+      const got = a.playsFor(def || {}, person)
+      if (Array.isArray(got)) list = got.filter(p => isObj(p) && typeof p.id === 'string' && PLAY_ID.test(p.id)).map(p => (p.area === a.id ? p : Object.assign({}, p, {area: a.id})))
+    } catch { /* the fixed list */ }
+  }
+  return list
+}
+/** Every play of every area, in area order (for a definition, when given). */
+export function allPlays(def, person) { return AREAS.flatMap(a => playsOf(a, def, person)) }
 /** One play by id (the first area that has it), or null. */
-export function playById(id) { return allPlays().find(p => p.id === id) || null }
+export function playById(id, def, person) { return allPlays(def, person).find(p => p.id === id) || null }
 
 /* ---------- presentation: what is shown under another area than the one that stores it ---------- */
 

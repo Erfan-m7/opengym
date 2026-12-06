@@ -332,11 +332,19 @@ const LEVEL_T = {block: 'Has to be fixed', warn: 'Worth a look', note: 'Note'}
 function cleanFlag(f) {
   return f && typeof f === 'object' && typeof f.text === 'string' && f.text ? {level: Object.hasOwn(LEVEL_T, f.level) ? f.level : 'note', levelT: LEVEL_T[f.level] || LEVEL_T.note, text: f.text.slice(0, 300)} : null
 }
+// an outcome as the simulation gives it ({label, now, lo, hi, unit}) or as an area's own face does
+// ({label, value, unit, text?}); a `returns` row ({t, unit, atYear, ifStartedAYearLater}) reads the same way
 function cleanOutcome(o) {
-  if (!o || typeof o !== 'object' || typeof o.label !== 'string' || !o.label) return null
-  const u = typeof o.unit === 'string' && o.unit ? ' ' + o.unit : ''
-  const range = fin(o.lo) && fin(o.hi) ? (o.lo === o.hi ? `${n3(o.lo)}${u}` : `${n3(o.lo)} to ${n3(o.hi)}${u}`) : fin(o.now) ? `${n3(o.now)}${u}` : typeof o.txt === 'string' ? o.txt.slice(0, 80) : ''
-  return range ? {label: o.label.slice(0, 60), txt: range} : null
+  if (!o || typeof o !== 'object') return null
+  const label = typeof o.label === 'string' && o.label ? o.label : typeof o.t === 'string' ? o.t : ''
+  if (!label) return null
+  const u = typeof o.unit === 'string' && o.unit && o.unit !== 'money' ? ' ' + o.unit : ''
+  const txt = fin(o.lo) && fin(o.hi) ? (o.lo === o.hi ? `${n3(o.lo)}${u}` : `${n3(o.lo)} to ${n3(o.hi)}${u}`)
+    : fin(o.now) ? `${n3(o.now)}${u}` : fin(o.value) ? `${n3(o.value)}${u}`
+      : fin(o.atYear) ? `${n3(o.atYear)}${u} in a year` : ''
+  if (!txt) return null
+  const sub = typeof o.text === 'string' && o.text ? o.text.slice(0, 240) : fin(o.atYear) && fin(o.ifStartedAYearLater) && fin(o.atHorizon) ? `Over the simulated weeks: ${n3(o.atHorizon)}${u}. Started a year later, the first year adds ${n3(o.ifStartedAYearLater)}${u}.` : ''
+  return {label: label.slice(0, 80), txt, sub}
 }
 
 // what simulation says about one area: the rehearsal's stored result where there is one (its flags
@@ -347,7 +355,7 @@ function simModel(a, cfg, which) {
   let flags = [], outcomes = [], source = ''
   if (sim && typeof sim === 'object') {
     flags = (Array.isArray(sim.flags) ? sim.flags : []).filter(mine)
-    outcomes = (Array.isArray(sim.outcomes) ? sim.outcomes : []).filter(mine)
+    outcomes = (Array.isArray(sim.outcomes) ? sim.outcomes : []).filter(mine).concat((Array.isArray(sim.returns) ? sim.returns : []).filter(mine))
     const own = obj(obj(sim.areas)[a.id])
     if (Array.isArray(own.flags)) flags = flags.concat(own.flags)
     if (Array.isArray(own.outcomes)) outcomes = outcomes.concat(own.outcomes)

@@ -2,7 +2,7 @@
 import {
   state, ui, save, touch, toast, L, setL,
   TIME, pad, key, addDays, fromKey, nice,
-  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel, engineLive,
+  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel, engineLive, liveAreas,
 } from './core.js'
 import { dayPlan, held, cfill } from './char.js'
 import { sessionOf, sessionFor, logPlanned, unlogPlanned } from './gym.js'
@@ -40,7 +40,11 @@ export const DONEF = {
 
 // A step of one of the newer areas: the field its area mapped it to (the area's `done` face,
 // collected in STEP_DONE), unless it is one of the steps above. → {field, value, skip?} | null
-function areaDone(id) { return !Object.hasOwn(DONEF, id) && Object.hasOwn(STEP_DONE, id) ? STEP_DONE[id] : null }
+// Only while that area is on: a step another area shares (the reading block) writes nothing for an area that is off.
+function areaDone(id) {
+  const g = !Object.hasOwn(DONEF, id) && Object.hasOwn(STEP_DONE, id) ? STEP_DONE[id] : null
+  return g && liveAreas().some(a => a.id === g.area) ? g : null
+}
 // how a logged value reads for such a step: a number at or above the done value (or the same
 // string) is done; a lower number, or the skip value, is skipped
 function areaDoneState(g, v) {

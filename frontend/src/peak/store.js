@@ -371,13 +371,20 @@ export function startedPlays() {
 }
 /** Check-in fields asked for beyond the ones the core areas' LIFE entries list: with a live
     definition the registry's fields for every area that is on (which adds the fields of the ten
-    newer areas, and the phone rule under Limits), and at any time the field of each play started
-    from the playbook. Known fields only, once each. */
+    newer areas), and at any time the field of each play started from the playbook. Known fields
+    only, once each. */
 export function extraFields() {
   const out = [], add = f => { if (typeof f === 'string' && FIELDS[f] && !out.includes(f)) out.push(f) }
   if (engineLive()) {
-    const on = liveAreas()
-    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) a.fields.forEach(add)
+    const on = liveAreas(), today = key(new Date())
+    // a field its area asks for weekly or monthly (`fieldEvery`) comes back once the last answer
+    // is that old: it stays out while one of the days before today in that span holds an answer
+    const due = (a, f) => {
+      const every = a.fieldEvery && typeof a.fieldEvery === 'object' ? a.fieldEvery[f] : '', span = every === 'week' ? 6 : every === 'month' ? 29 : 0
+      for (let i = 1; i <= span; i++) if ((state.log[key(addDays(fromKey(today), -i))] || {})[f] !== undefined) return false
+      return true
+    }
+    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) a.fields.filter(f => due(a, f)).forEach(add)
   }
   const started = startedPlays()
   for (const a of REGISTRY) for (const p of a.plays) if (p && started[p.id] && p.field) add(p.field)

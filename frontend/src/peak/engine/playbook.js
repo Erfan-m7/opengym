@@ -37,7 +37,7 @@
 import { state, save, toast, engineLive, liveAreas, startedPlays } from '../store.js'
 import { key, addDays, fromKey, nice } from '../util.js'
 import { AREA, LIFE, VLABEL } from '../core.js'
-import { AREAS, area, playById } from './areas/index.js'
+import { AREAS, area, playById, playsOf } from './areas/index.js'
 import { policyOf, normProfile, ENGINE_BOUNDS } from './person.js'
 import { config, person, propose } from './commands.js'
 import { getPath, PATHS } from './config.js'
@@ -132,7 +132,7 @@ export function playbook({now = new Date()} = {}) {
   const cand = [], inPlace = [], off = []
   for (const a of AREAS) {
     if (!a.built) continue
-    for (const p of a.plays) {
+    for (const p of playsOf(a, def, who)) {
       if (!playOk(p) || !W.evidence[p.evidence]) continue
       const {score, parts} = playScore(p), ops = opsOf(p, def, who), areaOn = isOn(a)
       const e = {play: p, id: p.id, area: a.id, score, parts, ops, pending: null, started: started[p.id] || null, areaOn}
@@ -171,9 +171,9 @@ export function playbook({now = new Date()} = {}) {
     on directly, as the Areas page does, and the play recorded; the newer areas need a running plan.
     → {ok: true, proposal: change id} | {ok: true, started: true} | {error} */
 export function startPlay(id, {now = new Date()} = {}) {
-  const p = playById(id), a = p ? area(p.area) : null
-  if (!p || !a || !playOk(p) || !W.evidence[p.evidence]) return {error: 'That play is not in the playbook.'}
   const live = engineLive(), def = live ? config() : null
+  const p = playById(id, def, person()), a = p ? area(p.area) : null
+  if (!p || !a || !playOk(p) || !W.evidence[p.evidence]) return {error: 'That play is not in the playbook.'}
   if (!a.core && !live) return {error: NOT_LIVE}
   if (!a.built) return {error: 'That area is not built yet.'}
   let ops = opsOf(p, def, person())
@@ -212,7 +212,7 @@ export function stopPlay(id) {
 
 /** The Start button: startPlay() with the message for each outcome. Returns what startPlay returned. */
 export function actStartPlay(id) {
-  const r = startPlay(id), p = playById(id)
+  const r = startPlay(id), p = playById(id, engineLive() ? config() : null, person())
   if (r.error) toast(r.error)
   else if (r.proposal) toast('Filed as a proposal. Accept it in the Mentor to start.')
   else toast(`Started: ${p.t}. It counts from today.`, {undo: () => stopPlay(id)})
@@ -351,14 +351,15 @@ export function areaPlaysModel(id, {now = new Date()} = {}) {
   if (!a) return []
   const out = []
   const all = []
-  for (const p of a.plays) if (playOk(p) && W.evidence[p.evidence]) all.push(p.id)
+  const mine = playsOf(a, def, who)
+  for (const p of mine) if (playOk(p) && W.evidence[p.evidence]) all.push(p.id)
   for (const bucket of ['now', 'next', 'later', 'inPlace']) {
     for (const e of pb[bucket]) if (e.area === id) out.push(Object.assign(card(e, bucket, live, def, who), {bucket}))
   }
   // an area that is off: its plays that are not in place are in none of the lists above
   if (out.length < all.length) {
     const started = startedPlays()
-    for (const p of a.plays) {
+    for (const p of mine) {
       if (!all.includes(p.id) || out.some(c => c.id === p.id)) continue
       const {score, parts} = playScore(p)
       const e = {play: p, id: p.id, area: id, score, parts, ops: opsOf(p, def, who), pending: null, started: started[p.id] || null, areaOn: false}

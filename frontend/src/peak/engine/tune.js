@@ -25,7 +25,7 @@
 //                  policy's newPerWeek stays as it is)
 //   and any other fix a flag carries (an area's own, the end of a sleep trade the schema refuses).
 import { state } from '../store.js'
-import { hm, clock, toMin, fromKey, MONTHS } from '../util.js'
+import { hm, clock, toMin, nice } from '../util.js'
 import { simChartModel } from '../sim.js'
 import { area } from './areas/index.js'
 import { PATHS, checkChanges, getPath } from './config.js'
@@ -242,9 +242,8 @@ export function rehearsalModel(which = 'draft', {now = new Date()} = {}) {
   if (!sim || !Array.isArray(sim.week1)) return {which, simulated: false, stale: !!(d && d.stale), week: [], budget: null, projections: [], kept: null, chart: null, energy: '', returns: [], firstBenefits: [], flags: {block: [], warn: [], note: [], n: 0}, tuning: [], readiness: null, trade: null, canStart: which === 'draft' && !blocked, blocked, note: NOTE}
   const wake = toMin(cfg.sleep.wake)
   const week = sim.week1.map(x => {
-    const dt = fromKey(x.day)
     return {
-      dow: x.dow, name: DS[x.dow], date: `${dt.getDate()} ${MONTHS[dt.getMonth()]}`, free: x.free, freeTxt: hTxt(Math.max(0, x.free)),
+      dow: x.dow, name: DS[x.dow], date: nice(x.day, {day: 'numeric', month: 'short'}), free: x.free, freeTxt: hTxt(Math.max(0, x.free)),
       blocks: x.blocks.filter(b => b.start).map(b => {
         const rel = (toMin(b.start) - wake + 1440) % 1440
         return {id: b.id, t: b.t, area: b.area, kind: b.kind, startTxt: at12(b.start), minutes: b.minutes, left: +(rel / 14.4).toFixed(2), width: +Math.max(.7, Math.min(1440 - rel, b.minutes) / 14.4).toFixed(2)}

@@ -266,7 +266,7 @@ function Sim({ m }) {
   return (
     <Sec title="Simulation" note={s.sourceT}>
       <div className="sect-b">
-        {s.outcomes.map((o, i) => <Row key={'o' + i} title={o.label} value={o.txt} />)}
+        {s.outcomes.map((o, i) => <Row key={'o' + i} title={o.label} subtitle={o.sub || null} value={o.txt} />)}
         {s.flags.map((f, i) => <Row key={'f' + i} title={f.text} subtitle={f.levelT} className={'ar-flag ' + f.level} />)}
       </div>
       <p className="sect-f">{s.note} <Link to={ROUTES.simulate}>Open the rehearsal</Link></p>
