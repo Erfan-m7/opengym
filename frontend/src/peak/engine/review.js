@@ -1,10 +1,11 @@
-// The weekly re-plan without Claude: a handful of rules over the person's own logs.
+// The weekly review without Claude: a handful of rules over the person's own logs.
 //
-//   weeklyRules({now}) → {text, proposals: [{title, why, changes: [{path, to}]}]}     (contract 11.6)
+//   weeklyRules({now}) → {text, proposals: [{title, why, ops: [{path, to}]}]}
 //
-// It reads the state and changes nothing: apply.js files the proposals (source 'weekly') and the
-// person accepts or declines each one. At most three proposals, every change already passed
-// through PLAN_PATHS[path].check, every reason names the data it used.
+// It reads the state and changes nothing: each proposal is ready for engine/commands.js
+// propose({source: 'review', ...proposal}), and the person accepts or declines it. At most three
+// proposals, every op already passed through PATHS[path].check, every reason names the data it used.
+// Nothing is proposed until a definition is live.
 //
 // Rules, in the order they are offered:
 //   1. leaning out and losing faster than 1% of body weight a week over two weeks → more calories
@@ -20,7 +21,8 @@ import { state, wStats, trainDays } from '../store.js'
 import { safety } from '../core.js'
 import { key, addDays, fromKey, days, dMin, clock, toMin, pad, TIME } from '../util.js'
 import { normProfile, profileComplete, isTime } from './person.js'
-import { PLAN_BOUNDS, SPLITS, SPLIT_FOR, checkChanges, normPlan, energy, kcalFloor } from './planner.js'
+import { PLAN_BOUNDS, SPLITS, SPLIT_FOR, energy, kcalFloor } from './plan.js'
+import { checkChanges, normConfig } from './config.js'
 
 export const WEEKLY_MAX = 3
 // calories moved per step, by pace (plan section 6: 100 to 150 kcal)
@@ -68,7 +70,7 @@ function fastLoss(plan, profile, W) {
   return {
     title: `Eat ${c.to - k} kcal more`,
     why: `${trendTxt(W)}: about ${(-W.perWeek).toFixed(2)} kg a week, faster than the ${cap.toFixed(2)} kg (${PLAN_BOUNDS.maxLossPctWeek}% of body weight) the plan allows. Losing faster than that tends to cost muscle and is hard to keep up. ${n3(c.to)} kcal should slow it.`,
-    changes: [c],
+    ops: [c],
   }
 }
 
@@ -83,7 +85,7 @@ function flatCut(plan, profile, W) {
     return {
       title: `Eat ${k - c.to} kcal less`,
       why: `${trendTxt(W)} with the target at ${n3(k)} kcal, so the estimate of what you use was probably a little high. ${n3(c.to)} kcal is a small step and stays at or above your floor of ${n3(floor)} kcal.`,
-      changes: [c],
+      ops: [c],
     }
   }
   const s = firstOk('train.steps', [plan.train.steps + 1000], plan, profile)
@@ -91,7 +93,7 @@ function flatCut(plan, profile, W) {
   return {
     title: `Walk ${n3(s.to)} steps a day`,
     why: `${trendTxt(W)}. Your calories are already at the floor of ${n3(floor)} kcal, and the plan never goes below it, so it adds 1,000 steps a day instead of taking food away.`,
-    changes: [s],
+    ops: [s],
   }
 }
 
@@ -104,7 +106,7 @@ function flatGain(plan, profile, W) {
   return {
     title: `Eat ${c.to - k} kcal more`,
     why: `${trendTxt(W)} with the target at ${n3(k)} kcal. For someone trying to build, under-eating is the likeliest reason. ${n3(c.to)} kcal is a small step; judge it by the next two weekly averages.`,
-    changes: [c],
+    ops: [c],
   }
 }
 
@@ -124,7 +126,7 @@ function fewerDays(plan, profile, e) {
   return {
     title: `Train ${n - 1} days a week, not ${n}`,
     why: `You logged ${t.c} of ${planned} planned sessions in the last 2 weeks. A plan you keep does more than one you miss, so this drops ${DAY_NAMES[drop]} and uses ${SPLITS[split].t.toLowerCase()}. Add the day back once these hold.`,
-    changes: r.changes,
+    ops: r.changes,
   }
 }
 
@@ -142,7 +144,7 @@ function laterBed(plan, profile, e) {
   return {
     title: `Bed at ${at12(c.to)}, not ${at12(bed)}`,
     why: `You were in bed more than 30 minutes after ${at12(bed)} on ${missed.length} of the last ${count(late.length, 'night')}, by about ${Math.round(by)} minutes. ${at12(c.to)} is closer to what you do now and still earlier than most of those nights. Once it holds, move it back 15 minutes at a time.`,
-    changes: [c],
+    ops: [c],
   }
 }
 
@@ -160,19 +162,19 @@ function shorterRead(plan, profile, e) {
   return {
     title: `Read for ${m} minutes, not ${r.minutes}`,
     why: `The reading block was not ticked once in the last 7 days, on ${count(active, 'day')} you used the app. ${count(m, 'minute')} is easier to start. Lengthen it again once it is a habit.`,
-    changes: [c],
+    ops: [c],
   }
 }
 
 /* ---------- the re-plan ---------- */
 
-/** The weekly re-plan from rules. Reads state.mentor (plan and profile) and the logs up to `now`.
-    → {text, proposals: [{title, why, changes: [{path, to}]}]}; at most WEEKLY_MAX proposals.
+/** The weekly review from rules. Reads state.engine (the live definition and the person) and the
+    logs up to `now`. → {text, proposals: [{title, why, ops: [{path, to}]}]}; at most WEEKLY_MAX proposals.
     Rules that compare the logs with the plan wait until the plan has been in force long enough
     (two weeks for calories and training days, one for bedtime and reading). */
 export function weeklyRules({now = new Date()} = {}) {
-  const M = state.mentor || {}, profile = normProfile(M.profile)
-  const plan = M.plan && profileComplete(profile) ? normPlan(M.plan, profile, {now}) : null
+  const E = state.engine || {}, profile = normProfile(E.person)
+  const plan = E.status === 'live' && E.config && profileComplete(profile) ? normConfig(E.config, profile, {now}) : null
   if (!plan) return {text: 'No plan yet. Build one first; the weekly re-plan starts after a week of logs.', proposals: []}
   const e = key(now), age = Math.round((fromKey(e) - fromKey(plan.built)) / 864e5)
   if (age < 7) return {text: 'Your plan is under a week old. The first re-plan needs a week of logs.', proposals: []}
@@ -195,3 +197,5 @@ export function weeklyRules({now = new Date()} = {}) {
   if (two && !W && plan.food.mode !== 'maintain') notes.push('Weigh in 4 mornings a week and the plan can adjust your calories from the weekly average.')
   return {text: notes.join(' '), proposals}
 }
+// the engine's name for it
+export const reviewRules = weeklyRules
