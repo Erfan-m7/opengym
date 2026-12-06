@@ -34,8 +34,8 @@
 .mn-row.off .mn-rowt>span{color:var(--label-3)}
 .mn-row .iconbtn{flex:none;width:44px;height:44px;background:var(--surface-2)}
 .mn-row .iconbtn:disabled{opacity:.3;pointer-events:none}
-.mn-row .mn-eye{width:auto;min-width:64px;padding:0 12px;font-size:14px;font-weight:500;color:var(--acc-text);background:var(--acc-soft)}
-.mn-row.off .mn-eye{color:var(--label);background:var(--surface-2)}
+.mn-sw{display:inline-flex;align-items:center;min-height:44px;margin-left:6px;flex:none;cursor:pointer}
+.mn-list{list-style:none;margin:0;padding:0}
 .mn-arrf{display:flex;gap:8px;margin-top:16px}
 
 @media (min-width:1000px){

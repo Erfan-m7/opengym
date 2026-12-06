@@ -5,7 +5,7 @@ import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
 import { ACCENTS } from './lib/format.js'
-import { setNav, routeId } from './lib/nav.js'
+import { setNav, routeId, ROUTES, REDIRECTS } from './lib/nav.js'
 import { resetAI } from './lib/ai.js'
 import { useWakeLock } from './lib/wakelock.js'
 import { twinInit } from './peak/twin.js'
@@ -18,6 +18,8 @@ import Toast from './components/Toast.jsx'
 import RestTimer from './components/RestTimer.jsx'
 import Login from './views/Login.jsx'
 import Today from './views/Today.jsx'
+import Mentor from './views/Mentor.jsx'
+import MentorProfile from './views/MentorProfile.jsx'
 import Week from './views/Week.jsx'
 import System from './views/System.jsx'
 import Simulate from './views/Simulate.jsx'
@@ -92,19 +94,27 @@ function Shell() {
           {!authed ? <Login /> : (
             <Suspense fallback={<Splash />}>
               <Routes>
-                <Route path="/today" element={<Today />} />
-                <Route path="/week" element={<Week />} />
-                <Route path="/gym" element={<Gym />} />
-                <Route path="/gym/workout" element={<Workout />} />
-                <Route path="/system" element={<System />} />
-                <Route path="/system/simulate" element={<Simulate />} />
-                <Route path="/system/character" element={<Character />} />
-                <Route path="/system/areas" element={<Areas />} />
+                {/* three tabs: Today, Mentor (plan, profile, week) and System (overview, gym, areas,
+                    simulate, him, know); the paths are in lib/nav.js */}
+                <Route path={ROUTES.today} element={<Today />} />
+                <Route path={ROUTES.mentor} element={<Mentor />} />
+                <Route path={ROUTES.profile} element={<MentorProfile />} />
+                <Route path={ROUTES.week} element={<Week />} />
+                <Route path={ROUTES.system} element={<System />} />
+                <Route path={ROUTES.gym} element={<Gym />} />
+                <Route path={ROUTES.workout} element={<Workout />} />
+                <Route path={ROUTES.areas} element={<Areas />} />
+                <Route path={ROUTES.simulate} element={<Simulate />} />
+                <Route path={ROUTES.character} element={<Character />} />
                 <Route path="/area/:id" element={<Area />} />
-                <Route path="/know" element={<Protocol />} />
-                <Route path="/know/claims" element={<Claims />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="*" element={<Navigate to="/today" replace />} />
+                <Route path={ROUTES.protocol} element={<Protocol />} />
+                <Route path={ROUTES.verdicts} element={<Claims />} />
+                <Route path={ROUTES.settings} element={<Settings />} />
+                {/* where these pages lived before the three tabs */}
+                {Object.entries(REDIRECTS).map(([from, to]) => (
+                  <Route key={from} path={from} element={<Navigate to={to} replace />} />
+                ))}
+                <Route path="*" element={<Navigate to={ROUTES.today} replace />} />
               </Routes>
             </Suspense>
           )}
