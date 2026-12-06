@@ -480,11 +480,9 @@ function whyFor(plan, p, ctx) {
     morning: '30 minutes after waking, done before the day starts.',
     lunch: 'In the middle of the day, which your hours allow.',
     evening: W ? '30 minutes after you get home from work.' : 'Late afternoon, when most people lift best.',
-    late: `The latest start that still ends 2 hours before bed.`,
+    late: 'The latest start that still ends 2 hours before bed.',
   }[ctx.slot] || 'The time you asked for.'
-  const moved = ctx.slot !== p.training.at && !(isTime(p.training.at) && ctx.slot === p.training.at)
-    ? (isTime(p.training.at) || p.training.at !== ctx.slot ? ' Your preferred time would fall inside work hours or within 2 hours of bed.' : '')
-    : ''
+  const moved = ctx.slot !== p.training.at ? ' Your preferred time would fall inside work hours or within 2 hours of bed.' : ''
   const cardio = t.cardio
     ? `${t.cardio.perWeek} × ${t.cardio.minutes} minutes of ${t.cardio.kind === 'interval' ? 'intervals' : 'steady cardio'} a week. In the studies your guide cites, cardio did not reduce muscle growth or strength.`
     : 'None planned: your objectives do not call for it. Steps still count.'

@@ -4,8 +4,11 @@
 // This module and util.js sit below every other engine module (they import nothing from them), so
 // the names here are always initialised before any other module's top-level code runs. That is why
 // the state-shape tables (FIELDS, SLOTS, character defaults) and the raw data readers live here.
+// The one exception is mentor/profile.js (the bounds of state.mentor): it imports util.js only and
+// must stay that way, or normalize() would run before its tables exist.
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
+import { mentorDefaults, normMentor } from './mentor/profile.js'
 
 export const LS = 'peak-system-v1'
 
@@ -120,8 +123,38 @@ export function fresh() {
     profile: {kg: 70, cm: 180, bed: '23:00', wake: '07:00'}, char: charDefaults(),
     areas: ['sleep'], goals: {}, plans: {}, log: {}, once: [], w: {}, waist: {}, sleep: {}, lifts: {}, ex: {},
     done: {}, moved: {}, dismiss: {}, week: {}, goal: '', reviewed: '',
-    prefs: {...PREFS}, gym: {}
+    prefs: {...PREFS}, gym: {},
+    // the Mentor (docs/MENTOR_PLAN.md 11.1): intake and plan; the targets and layout the plan applies.
+    // null targets = derive from body weight (nums()); null layout = the default (mentor/layout.js).
+    mentor: mentorDefaults(), targets: null, layout: null
   }
+}
+
+/* ---------- the Mentor's write-through keys: bounded here, read through their own modules ---------- */
+// [field, lowest, highest]. Wide sanity limits only: the planner's real bounds are PLAN_BOUNDS in mentor/planner.js.
+const TARGET_FIELDS = [['kcal', 800, 6000], ['protein', 30, 450], ['fat', 15, 350], ['carbs', 0, 1000], ['water', 4, 20], ['steps', 1000, 30000], ['meals', 2, 5]]
+// state.targets: the numbers apply.js writes from the plan. A field that is not a number in range
+// is dropped (nums() then falls back for it); nothing usable gives null.
+export function normTargets(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return null
+  const out = {}
+  for (const [f, lo, hi] of TARGET_FIELDS) {
+    if (typeof t[f] === 'number' && Number.isFinite(t[f]) && t[f] >= lo && t[f] <= hi) out[f] = Math.round(t[f])
+  }
+  return Object.keys(out).length ? out : null
+}
+// state.layout: four lists of short ids. Which ids exist is layout.js's business (normLayout drops
+// unknown ones on every read); this module cannot import it, so only the shape is bounded here.
+function normLayoutShape(l) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return null
+  const list = x => [...new Set((Array.isArray(x) ? x : []).filter(id => typeof id === 'string' && /^[a-z][a-z0-9_-]{0,23}$/.test(id)))].slice(0, 40)
+  return {today: list(l.today), system: list(l.system), nav: list(l.nav), hidden: list(l.hidden)}
+}
+// state.gym.program passes through when it has the version-1 shape (gym.js reads it); anything else is removed
+function programOk(p) {
+  return !!p && typeof p === 'object' && p.v === 1 && Array.isArray(p.sessions) && p.sessions.length > 0 && p.sessions.length <= 14
+    && p.sessions.every(x => x && typeof x === 'object' && typeof x.id === 'string' && Array.isArray(x.main))
+    && Array.isArray(p.order) && p.order.length > 0 && p.order.length <= 28 && p.order.every(id => p.sessions.some(x => x.id === id))
 }
 
 export function normalize(s) {
@@ -132,6 +165,13 @@ export function normalize(s) {
   for (const k of ['goals', 'plans', 'log', 'w', 'waist', 'sleep', 'lifts', 'ex', 'done', 'moved', 'dismiss', 'week']) o[k] = obj(s[k])
   o.prefs = Object.assign({...PREFS}, obj(s.prefs))
   o.gym = obj(s.gym)
+  if (o.gym.program !== undefined && !programOk(o.gym.program)) {
+    o.gym = {...o.gym}
+    delete o.gym.program
+  }
+  o.mentor = normMentor(s.mentor)
+  o.targets = normTargets(s.targets)
+  o.layout = normLayoutShape(s.layout)
   o.xf = Array.isArray(s.xf) ? s.xf.filter(x => FIELDS[x]) : []
   o.once = Array.isArray(s.once) ? s.once : []
   o.exps = Array.isArray(s.exps) ? s.exps.filter(x => x && EXP_IDS.includes(x.id) && typeof x.start === 'string') : []
@@ -290,12 +330,22 @@ export function liftHist(id) {
 // the numbers every view derives from the profile: targets and clock cut-offs
 export function nums() {
   const p = state.profile, kg = wStats(key(new Date())).avg || +p.kg || 70, cm = +p.cm || 180, bed = TIME.test(p.bed) ? p.bed : '23:00'
-  return {
+  const n = {
     kg, cm, bed, bedTxt: clock(bed, 0).txt,
     protein: Math.round(kg * 1.6), proteinMax: Math.round(kg * 2.2), meal: Math.round(kg * 1.6 / 4),
     gainLo: Math.round(kg * 2.5), gainHi: Math.round(kg * 5),
     coffee: clock(bed, 540), pre: clock(bed, 780), phone: clock(bed, 30), train: clock(bed, 60)
   }
+  // The Mentor's targets win over the body-weight rule. With none, the object above is returned as it always was.
+  const t = normTargets(state.targets)
+  if (!t) return n
+  const plan = state.mentor && state.mentor.plan, pm = plan && plan.food && plan.food.meals
+  n.meals = t.meals || (Number.isInteger(pm) && pm >= 2 && pm <= 5 ? pm : 4)
+  if (t.protein) n.protein = t.protein
+  n.meal = Math.round(n.protein / n.meals)
+  for (const f of ['kcal', 'fat', 'carbs', 'steps']) if (t[f] !== undefined) n[f] = t[f]
+  if (t.water) n.waterGlasses = t.water
+  return n
 }
 export function fill(s, n) {
   return s.replace(/\{train\}/g, state.char ? clock(state.char.trainAt, 0).txt : '')
