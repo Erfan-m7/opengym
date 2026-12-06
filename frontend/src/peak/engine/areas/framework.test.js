@@ -295,6 +295,13 @@ describe('time, on and off, presentation', () => {
     const x = dayPlan(nums(), K).items.find(y => y.id === 'phone')
     expect([x.area, x.show]).toEqual(['sleep', 'limits'])
     expect(dayPlan(nums(), K).items.filter(y => y.show)).toHaveLength(1)
+    // with Limits on and Sleep off, the check-in still asks for it
+    edit('areas.limits.on', true)
+    edit('areas.sleep.on', false)
+    expect(state.areas).not.toContain('sleep')
+    expect(ciFields()).toContain('phone')
+    edit('areas.limits.on', false)
+    expect(ciFields()).not.toContain('phone')
   })
   it('plays carry their area, and playsFor gives the plays for one definition', () => {
     expect(playById('leisure-block').area).toBe('leisure')

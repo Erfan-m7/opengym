@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
 import { engineDefaults, normEngine, engineFromMentor, mentorDefaults, normMentor, policyOf } from './engine/person.js'
-import { AREA_FIELDS, AREAS as REGISTRY, areasOnIn } from './engine/areas/base.js'
+import { AREA_FIELDS, AREAS as REGISTRY, areasOnIn, shownFields } from './engine/areas/base.js'
 
 export const LS = 'peak-system-v1'
 
@@ -384,7 +384,8 @@ export function extraFields() {
       for (let i = 1; i <= span; i++) if ((state.log[key(addDays(fromKey(today), -i))] || {})[f] !== undefined) return false
       return true
     }
-    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) a.fields.filter(f => due(a, f)).forEach(add)
+    // (a core area by the fields shown under it, so the phone rule is asked while Limits is on even with Sleep off)
+    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) (a.core ? shownFields(a.id) : a.fields).filter(f => due(a, f)).forEach(add)
   }
   const started = startedPlays()
   for (const a of REGISTRY) for (const p of a.plays) if (p && started[p.id] && p.field) add(p.field)

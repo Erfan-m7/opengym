@@ -159,6 +159,7 @@ describe('rehearse: the command', () => {
     expect(d.readiness).toBe(d.sim.readiness)
     expect(r.readiness).toBe(d.readiness)
     expect(d.sim.assumed).toEqual([])                                      // the baselines are the person's own last 14 days
+    expect(d.sim.adherence.calibrated).toBe(true)                          // and their own rates: rehearsal learns first
     expect(state.engine.runs[state.engine.runs.length - 1]).toMatchObject({kind: 'rehearsal', weeks: 12, readiness: d.readiness, flags: d.sim.flags.length})
     expect(engineStatus()).toBe('rehearsal')
     expect(goLive()).toEqual({ok: true})
@@ -251,7 +252,9 @@ describe('rehearsalModel', () => {
     expect(m.projections.slice(0, 5).map(p => p.label)).toEqual(['Strength', 'Energy', 'Mood', 'Sleep', 'Body weight'])
     expect(m.projections[4].txt).toMatch(/^\d+\.\d to \d+\.\d kg$/)
     expect(m.projections[0].txt).toMatch(/^\+\d+% to \+\d+%$/)
-    expect(m.kept).toEqual({v: .8, txt: 'About 80% of the plan kept'})
+    // the fixture's 21 days were learned first: the person's own rates, not the 80% assumed
+    expect(state.engine.model).toMatchObject({n: 21, at: MON})
+    expect(m.kept).toEqual({v: .77, txt: 'About 77% of the plan kept'})
     expect(m.chart).toMatchObject({T: 84, metric: 'kg'})
     expect(m.chart.rows).toHaveLength(25)
     expect(m.energy).toMatch(/^2030 kcal against an estimated need of 2460 kcal: about −0\.39 kg a week \(−0\.66 to −0\.12\)\. The range is the need estimate being off by up to 300 kcal a day\.$/)
