@@ -353,7 +353,7 @@ test('web: search blocks and citations come back bounded, with a plain list of s
   assert.deepEqual(shaped.content[3], CITED);
   // What a person is shown: https pages only, once each, cited ones first, short titles.
   assert.deepEqual(shaped.sources.map(x => x.url), ['https://example.org/course', 'https://example.org/b']);
-  assert.deepEqual(shaped.sources[0], { url: 'https://example.org/course', title: 'The course' });
+  assert.deepEqual(shaped.sources[0], { url: 'https://example.org/course', title: 'The course', age: '3 May 2026' });
   assert.equal(shaped.sources[1].title.length, 200);
   assert.ok(!/[\n\r]/.test(shaped.sources[1].title));
 

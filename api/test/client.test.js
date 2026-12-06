@@ -260,3 +260,38 @@ test('json: opts.schema asks Claude for structured output', async t => {
   assert.deepEqual(await (await getAI()).json('x', { cache: false, schema }), { ok: true });
   assert.deepEqual(stub.calls[0].params.output_config, { effort: 'medium', format: { type: 'json_schema', schema } });
 });
+
+test('json: opts.web asks for the search tool only where the server allows it, and reports the sources', async t => {
+  const search = { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'course price' } };
+  const results = { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [{ type: 'web_search_result', url: 'https://example.org/course', title: 'The course', encrypted_content: 'ENC', page_age: null }] };
+  const cited = { type: 'text', text: 'Checking the guide too.', citations: [{ type: 'web_search_result_location', url: 'https://example.org/course', title: 'The course', encrypted_index: 'IDX', cited_text: 'It costs 300.' }] };
+  const tools = [{ name: 'lookup_guide', description: 'Search the guide.', execute: () => [] }];
+  const replies = () => [message([search, results, cited, toolUse('t1', 'lookup_guide', {})], { stop_reason: 'tool_use' }), message('{"reply": "It costs 300."}')];
+
+  const on = await browser(t, { env: { ...AI_ON, AI_WEB_SEARCH: '1' }, replies: replies() });
+  let ai = await getAI();
+  assert.equal((await ai.limits()).web, true);
+  const seen = [];
+  assert.deepEqual(await ai.json('Is it worth it?', { cache: false, tools, web: true, onSources: s => seen.push(...s) }), { reply: 'It costs 300.' });
+  // The browser sent a switch; the tool definition is the server's.
+  const [first, second] = on.stub.calls.map(c => c.params);
+  assert.deepEqual(first.tools.map(x => x.name), ['lookup_guide', 'web_search']);
+  assert.deepEqual(first.tools[1], { type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] });
+  // The searched turn goes back whole, so Claude can carry on from its own results.
+  assert.deepEqual(second.messages[1].content.map(b => b.type), ['server_tool_use', 'web_search_tool_result', 'text', 'tool_use']);
+  assert.equal(second.messages[1].content[2].citations[0].cited_text, 'It costs 300.');
+  assert.deepEqual(seen, [{ url: 'https://example.org/course', title: 'The course' }]);
+  // Not asked for: an ordinary call, even on a server that allows it.
+  on.stub.replies.push(message('{}'));
+  await ai.json('plain', { cache: false, tools });
+  assert.deepEqual(on.stub.calls[2].params.tools.map(x => x.name), ['lookup_guide']);
+
+  // A server with the switch off: opts.web is dropped in the browser, so the call still works.
+  const off = await browser(t, { replies: [message('{"reply": "Confirm the price yourself."}')] });
+  ai = await getAI();
+  assert.equal((await ai.limits()).web, false);
+  const none = [];
+  assert.deepEqual(await ai.json('Is it worth it?', { cache: false, tools, web: true, onSources: s => none.push(...s) }), { reply: 'Confirm the price yourself.' });
+  assert.deepEqual(off.stub.calls[0].params.tools.map(x => x.name), ['lookup_guide']);
+  assert.deepEqual(none, []);
+});

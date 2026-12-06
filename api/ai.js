@@ -346,9 +346,10 @@ function webSources(content, L) {
   const add = (url, title, age) => {
     let u;
     try { u = new URL(url); } catch { return; }
-    if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 500 || seen.has(u.href) || seen.size >= L.maxSources) return;
-    const entry = { url: u.href, title: clip(title, 200) || u.hostname };
-    if (clip(age, 40)) entry.age = clip(age, 40);
+    if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 500) return;
+    const entry = seen.get(u.href) || (seen.size < L.maxSources ? { url: u.href, title: clip(title, 200) || u.hostname } : null);
+    if (!entry) return;
+    if (!entry.age && clip(age, 40)) entry.age = clip(age, 40);
     seen.set(u.href, entry);
   };
   // What the reply actually quoted comes first, then the rest of what the searches returned.
