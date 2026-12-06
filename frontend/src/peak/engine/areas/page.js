@@ -203,6 +203,8 @@ const EDIT_AT = {
   'identity.who': 'character', 'identity.rules': 'character', 'identity.wont': 'character', 'identity.season': 'system',
 }
 const EDIT_AT_T = {character: 'Him', gym: 'Gym', system: 'Overview'}
+// values the page edits in a section of their own
+const OWN_EDITOR = ['areas.direction.mission', 'areas.direction.kpis']
 
 // how the page edits a value: by what it holds (documented on `paths` in base.js)
 function editKind(row) {
@@ -221,8 +223,10 @@ function decidedRows(id, which) {
   const m = definitionModel(which)
   if (!m) return []
   const own = Object.hasOwn(PLAN_PATHS_OF, id) ? PLAN_PATHS_OF[id] : [], a = area(id), pre = `areas.${id}.`
-  // the area's own values are the ones its `paths` lists now
-  const rows = m.sections.flatMap(s => s.rows).filter(r => (r.area === id && r.path.startsWith(pre) && Object.hasOwn(a.paths, r.path.slice(pre.length))) || own.includes(r.path))
+  // the area's own values are the ones its `paths` lists now; the mission and the KPI list have
+  // their own places on Direction's page
+  const rows = m.sections.flatMap(s => s.rows).filter(r => !OWN_EDITOR.includes(r.path)
+    && ((r.area === id && r.path.startsWith(pre) && Object.hasOwn(a.paths, r.path.slice(pre.length))) || own.includes(r.path)))
   // the planner's values first, in the order above, then the area's own
   rows.sort((x, y) => (own.includes(x.path) ? own.indexOf(x.path) : 99) - (own.includes(y.path) ? own.indexOf(y.path) : 99))
   return rows.map(r => {
