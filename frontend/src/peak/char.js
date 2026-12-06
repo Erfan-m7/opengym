@@ -149,7 +149,8 @@ export function dayPlan(n, k) {
   if (trainDay) at(tm, 'train', 'Train', 'train', 'Your session is below. Stop 1 to 2 reps short of failure.', 'Progressive overload: add a rep or a little weight each session, about 10 hard sets per muscle a week.')
   if (sched) {
     for (const b of blocks('focus')) at(toMin(b.at), b.id, b.id === 'focus' ? 'Focus block' : 'Second focus block', 'focus', `${b.minutes} minutes on one task. Notifications off.`, 'Fewer interruptions means more deep work. Keep breaks under 10 minutes.')
-    for (const b of blocks('read')) at(toMin(b.at), 'read', 'Read', b.area, `${b.minutes} minutes of reading.`, (cfg.why && cfg.why['day.read']) || 'A little every day adds up to a book or two a month.')
+    // the reading block itself; anything else an area lays out as reading time (Learning's weekly review) is that area's own step
+    for (const b of blocks('read').filter(x => x.id === 'read').slice(0, 1)) at(toMin(b.at), 'read', 'Read', b.area, `${b.minutes} minutes of reading.`, (cfg.why && cfg.why['day.read']) || 'A little every day adds up to a book or two a month.')
     if (fed) for (const id of Object.keys(MEAL_STEP)) if (meal[id] !== undefined) at(meal[id], id, MEAL_STEP[id][0], 'fuel', `About ${n.meal} g of protein. ${MEAL_STEP[id][1]}`, MEAL_WHY)
   } else if (on('focus') || weekPri) at(morningTrain ? tm + 120 : wm + 120, 'focus', 'Focus block', 'focus', '90 minutes on one task. Notifications off.', 'Fewer interruptions means more deep work. Keep breaks under 10 minutes.')
   at(meal && meal.lunch !== undefined ? meal.lunch : wm + 330, 'lunch', fed ? 'Lunch, then a walk' : 'Walk after lunch', 'fuel', fed ? `About ${n.meal} g of protein, then walk 10 minutes.` : '10 minutes outside after you eat.', 'A walk after eating lowers the blood-sugar rise.')

@@ -308,3 +308,13 @@ describe('time, on and off, presentation', () => {
     registerArea({id: 'leisure', playsFor: undefined})
   })
 })
+
+describe('the reading block', () => {
+  it('is one step however many blocks of reading time an area lays out', () => {
+    live()
+    registerArea({id: 'leisure', blocks: () => [{id: 'read', kind: 'read', t: 'Read', at: '21:00', minutes: 20}, {id: 'review', kind: 'read', t: 'Weekly review', at: '20:40', minutes: 20}]})
+    const items = dayPlan(nums(), K).items
+    expect(items.filter(x => x.id === 'read')).toHaveLength(1)
+    expect(new Set(items.map(x => x.id)).size).toBe(items.length)        // ids are unique on the timeline
+  })
+})

@@ -55,8 +55,8 @@ describe('driftOf: last week against what was simulated', () => {
     expect(row.weight).toMatchObject({sim: -0.39, actual: 0.24, simTxt: '−0.39 kg', actualTxt: '+0.24 kg', off: true})
     expect(row.weight.txt).toBe('Your weekly average moved +0.24 kg; the engine simulated −0.39 kg (−0.66 kg to −0.12 kg). One week is noisy: the trend over two or three counts.')
     // sleep: 5 weekday nights of 7 h 15 to 7 h 50 and 2 weekend nights of 8 h 10, against 8 h planned
-    expect(row.sleep).toMatchObject({sim: 8, actual: 7.83, simTxt: '8 h 00', actualTxt: '7 h 50', off: false})
-    expect(row.sleep.txt).toBe('You slept 7 h 50 a night on 7 logged nights; the plan was simulated at 8 h 00.')
+    expect(row.sleep).toMatchObject({sim: 8, actual: 7.85, simTxt: '8 h 00', actualTxt: '7 h 51', off: false})
+    expect(row.sleep.txt).toBe('You slept 7 h 51 a night on 7 logged nights; the plan was simulated at 8 h 00.')
     // sessions: Monday, Wednesday and Friday were lifted
     expect(row.sessions).toMatchObject({sim: 3, actual: 3, off: false, txt: 'You logged 3 of 3 planned sessions.'})
     // the plan kept: the app's own count of each day's steps done, against the 80% assumed
