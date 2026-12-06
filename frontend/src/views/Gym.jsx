@@ -43,7 +43,7 @@ function TodayCard({ onForYou }) {
         ? <p className="gy-done">{m.doneNote}</p>
         : <>
           <TargetList k={m.k} fold />
-          {picks.length > 0 && <ul className="gy-tgts gy-mine"><PickRows session={m.session} /></ul>}
+          {picks.length > 0 && <ul className="gy-tgts gy-mine"><PickRows session={m.session} title={m.title} /></ul>}
         </>}
       {m.restNote && <p className="small muted gy-rest">{m.restNote}</p>}
       {m.cap && <p className="small gy-cap"><b>{m.cap.do}</b> <span className="muted">{m.cap.why}</span></p>}

@@ -12,7 +12,7 @@ import '../../../styles/data.css'
 const toast = msg => useUI.getState().toast(msg)
 const changesTxt = c => `${c} ${c === 1 ? 'change' : 'changes'}`
 
-// exercise names for the "Session A extras" rows; the library loads only when a plan has picks
+// exercise names for the "Session A extras" rows (one per session of the plan's program); the library loads only when a plan has picks
 function useNames(need) {
   const [nameOf, setNameOf] = useState(null)
   useEffect(() => {
@@ -26,7 +26,7 @@ function useNames(need) {
 function PlanImport({ bundle, dropped, close }) {
   usePeak()
   const picks = bundle.plan.gym.picks
-  const nameOf = useNames(picks.A.length + picks.B.length > 0)
+  const nameOf = useNames(Object.values(picks).some(l => l.length > 0))
   const pv = previewPlanMerge(bundle, { nameOf })
 
   const merge = () => {
@@ -105,9 +105,9 @@ function ShareSheet({ onPrint, close }) {
       setError('That file could not be read.')
       return
     }
-    // picks name library exercises: ones this build does not have are left out, and said so
+    // picks and a program name library exercises: ones this build does not have are left out, and said so
     let known
-    if (/"picks"/.test(text)) {
+    if (/"picks"|"program"/.test(text)) {
       try { const nameOf = await loadExerciseNames(); known = id => !!nameOf(id) } catch { /* offline: keep them all */ }
     }
     const r = parsePlanBundle(text, { known })

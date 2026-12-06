@@ -178,7 +178,7 @@ function FinishSheet({ close }) {
             <h4>Goes into your lift log, and what comes next</h4>
             <ul>
               {p.next.map(n => (
-                <li key={n.slot}>
+                <li key={n.key}>
                   <div className="ex">{n.ex}</div>
                   <div className="was">Today: {n.logged}</div>
                   <div className="nx"><Icon name="arrowRight" /><span>Next time: <b>{n.txt}</b></span></div>

@@ -643,6 +643,13 @@ export function pickedTxt(id) {
   return t.join(', ')
 }
 
+/** One line on what the add-to-session buttons do, for the list they sit in. */
+export function pickHow() {
+  const m = pickSessions('')
+  return m.menu ? 'The plus button adds it to a session of your program.'
+    : `${andList(m.sessions.map(x => x.short))} add it to that session of your program.`
+}
+
 function setPicks(session, list) {
   const g = state.gym || (state.gym = {})
   if (!g.picks || typeof g.picks !== 'object' || Array.isArray(g.picks)) g.picks = {}

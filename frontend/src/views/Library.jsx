@@ -6,7 +6,7 @@ import Header from '../components/Header.jsx'
 import Icon from '../components/Icon.jsx'
 import { Button, SearchField } from '../components/ui.jsx'
 import { usePeak } from '../peak/store.js'
-import { pickedIn } from '../peak/gymrec.js'
+import { pickedTxt } from '../peak/gymrec.js'
 import '../styles/gym.css'
 
 const PAGE = 40
@@ -44,12 +44,12 @@ export default function Library({ header = true }) {
     <p className="pk-tiny gy-lcount" aria-live="polite">{f.length === 1 ? '1 exercise' : f.length.toLocaleString('en') + ' exercises'}</p>
     <div className="list">
       {f.slice(0, shown).map(e => {
-        const inS = pickedIn(e.id)
+        const inS = pickedTxt(e.id)
         return (
           <button type="button" key={e.id} className="item" onClick={() => openExercise(e)}>
             <Thumb ex={e} />
             <div className="grow"><div className="tt capitalize">{e.n}</div><div className="ss capitalize">{e.tg || e.bp} · {e.eq}</div></div>
-            {inS.length > 0 && <span className="tag acc nocap">Session {inS.join(' and ')}</span>}
+            {inS && <span className="tag acc nocap">{inS}</span>}
             <Icon name="chevronRight" className="chev" />
           </button>
         )

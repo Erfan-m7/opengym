@@ -49,7 +49,7 @@ export default function PlanPrint({ onClose }) {
   const state = usePeak()
   const closeRef = useRef(null)
   const picks = (state.gym && state.gym.picks) || {}
-  const hasPicks = ['A', 'B'].some(s => Array.isArray(picks[s]) && picks[s].length > 0)
+  const hasPicks = Object.values(picks).some(l => Array.isArray(l) && l.length > 0)
   const [nameOf, setNameOf] = useState(null)
 
   // exercise names for the picks come from the library, which is loaded on demand
