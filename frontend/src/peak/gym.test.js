@@ -3,7 +3,7 @@ import { state, ui, setL, setToast, L, nums } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import {
-  PROG, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel, gymTodayModel, gymHistoryModel,
+  DEFAULT_PROGRAM, r25, sessionFor, exTarget, sessionTargets, tgtTxt, tgtListModel, programCardModel, gymTodayModel, gymHistoryModel,
   actLift, actDellift, actGoal
 } from './gym.js'
 
@@ -14,6 +14,7 @@ const D = n => {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 }
 const flush = () => { for (const k of Object.keys(CAP_CACHE)) delete CAP_CACHE[k] }
+const [A, B] = DEFAULT_PROGRAM.sessions
 const START5 = 'Starting estimate. If 3+ reps are left in the tank, add 5 kg next time.'
 const START25 = 'Starting estimate. If 3+ reps are left in the tank, add 2.5 kg next time.'
 
@@ -65,7 +66,7 @@ describe('sessionTargets on the seeded history', () => {
   })
 
   it('moves session A on from its last numbers', () => {
-    const [squat, bench, row] = PROG.A.main.map(m => exTarget(m, K, null))
+    const [squat, bench, row] = A.main.map(m => exTarget(m, K, null))
     // 65 kg × 8 was the top of the range: 5 kg more, back to 5 reps
     expect(squat).toEqual({ id: 'squat', ex: 'Back squat', sets: 3, lo: 5, hi: 8, kg: 70, reps: 5, up: 1 })
     // 45 kg × 8 for every session: stalled
@@ -197,7 +198,7 @@ describe('double progression on a built history', () => {
     }
     state.lifts[D(2)] = { squat: { ex: 'Back squat', kg: 60, reps: 5, sets: 3 } }
     expect(sessionFor(K)).toBe('B')
-    const hinge = PROG.B.main[0]
+    const hinge = B.main[0]
     expect(exTarget(hinge, K, 'recover')).toMatchObject({ sets: 2, kg: 55, reps: 6 })
     expect(exTarget(hinge, K, 'push')).toMatchObject({ sets: 3, kg: 55, reps: 6 })
 
@@ -229,7 +230,7 @@ describe('tgtListModel', () => {
       ['Overhead press', '3 × 6 @ 20 kg', '6–10 reps · start', true, false],
       ['Pull-up', '3 × 9', '5–10 reps', false, false]
     ])
-    expect(m.acc).toEqual([{ name: 'Split squat', sr: '2 × 8–12 each leg' }, { name: 'Curl, then triceps pushdown', sr: '2 × 10–15' }])
+    expect(m.acc).toEqual([{ name: 'Split squat', sr: '2 × 8–12 each leg', ids: ['2368'] }, { name: 'Curl, then triceps pushdown', sr: '2 × 10–15', ids: ['0294', '0201'] }])
     expect(m.adj).toEqual([])
     expect(m.notes).toEqual([{ ex: 'Romanian deadlift', text: START5 }, { ex: 'Overhead press', text: START25 }])
     expect(m.warm).toMatch(/^Warm up: 5 minutes easy/)
@@ -252,7 +253,7 @@ describe('programCardModel', () => {
     expect(m.next.main.map(x => [x.id, x.txt])).toEqual([['hinge', '3 × 6 @ 35 kg'], ['press', '3 × 6 @ 20 kg'], ['pull', '3 × 9']])
     expect(m.then).toMatchObject({ session: 'A', next: false, eyebrow: 'Then', title: 'Session A' })
     expect(m.then.main.map(x => x.txt)).toEqual(['3 × 5 @ 70 kg', '3 × 8 @ 40 kg', '3 × 8 @ 25 kg'])
-    expect(m.then.acc).toEqual([{ name: 'Lateral raise', sr: '2 × 12–15' }, { name: 'Plank', sr: '3 × 30–45 s' }])
+    expect(m.then.acc).toEqual([{ name: 'Lateral raise', sr: '2 × 12–15', ids: ['0334'] }, { name: 'Plank', sr: '3 × 30–45 s', ids: ['2135'] }])
   })
 
   it('looks at tomorrow once today is logged', () => {

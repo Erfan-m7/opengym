@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { state, setL, setToast, L, exportState } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
-import { PROG, exTarget, sessionFor, sessionTargets, tgtTxt, actLift } from './gym.js'
+import { DEFAULT_PROGRAM, accTxt, exTarget, sessionFor, sessionTargets, tgtTxt, actLift } from './gym.js'
 import { stepState } from './run.js'
 import {
   REST_DEFAULT, restSec, setRestSec, isHold, parseRx, liftSpec, lastDone,
@@ -65,7 +65,7 @@ describe('parseRx', () => {
     expect(parseRx('to failure')).toBe(null)
   })
   it('covers every accessory in the program', () => {
-    for (const s of ['A', 'B']) for (const [, sr] of PROG[s].acc) expect(parseRx(sr)).not.toBe(null)
+    for (const S of DEFAULT_PROGRAM.sessions) for (const a of S.acc) expect(parseRx(accTxt(a))).not.toBe(null)
   })
 })
 
@@ -314,7 +314,7 @@ describe('the workout in progress', () => {
     // a dumbbell option starts at half the barbell estimate, a bodyweight one at no weight
     expect(liftSpec('push', 'Dumbbell press', 'A')).toMatchObject({ id: 'push', ex: 'Dumbbell press', lo: 6, hi: 10, inc: 2.5, bw: .2 })
     expect(liftSpec('push', 'Push-up', 'A').bw).toBe(0)
-    expect(liftSpec('pull', 'Barbell row', 'B')).toBe(PROG.A.main[2])
+    expect(liftSpec('pull', 'Barbell row', 'B')).toBe(DEFAULT_PROGRAM.sessions[0].main[2])
     expect(liftSpec('hinge', 'Deadlift', null)).toMatchObject({ lo: 6, hi: 10, inc: 5, bw: .5 })
   })
 
@@ -468,7 +468,7 @@ describe('finishing', () => {
     const r = finishWorkout()
     // 7 on one set: not the top of the range yet, so the weight stays and the target is 8 again
     expect(r.next.map(n => [n.txt, n.why.kind])).toEqual([['3 × 8 @ 60 kg', 'rep'], ['3 × 7 @ 42.5 kg', 'rep'], ['3 × 8 @ 42.5 kg', 'up']])
-    expect(exTarget(PROG.A.main[0], '2026-12-02', null)).toMatchObject({ kg: 60, reps: 8 })
+    expect(exTarget(DEFAULT_PROGRAM.sessions[0].main[0], '2026-12-02', null)).toMatchObject({ kg: 60, reps: 8 })
   })
 
   it('marks a session done at a 10%-lighter target as a deload', () => {
