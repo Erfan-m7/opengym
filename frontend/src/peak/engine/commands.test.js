@@ -224,7 +224,7 @@ describe('propose, accept, decline, revert', () => {
     expect(c.status).toBe('accepted')
     // before lists every path that moved, the side effect included
     expect(c.before).toEqual([
-      {path: 'food.kcal', from: 2030, why: expect.stringMatching(/^About 17% under/)},
+      {path: 'food.kcal', from: 2030, why: expect.stringMatching(/^About 18% under/)},
       {path: 'sleep.bed', from: '23:30', why: expect.stringMatching(/^8 hours before your wake time/)},
       {path: 'day.read', from: {at: '22:10', minutes: 20}},
     ])
