@@ -191,7 +191,7 @@ export const LIFE = [
       const wk = Object.keys(state.waist || {}).sort(), wl = wk.length ? state.waist[wk[wk.length - 1]] : null, wf = wk.length > 1 ? state.waist[wk[0]] : null
       return {
         kind: 'fuel',
-        facts: [['{p}', 'g', 'protein a day'], [String(n.meal), 'g', 'at each of 4 meals'], [n.gainLo + '–' + n.gainHi, 'g', 'gained a week']],
+        facts: [['{p}', 'g', 'protein a day'], [String(n.meal), 'g', `at each of ${n.meals || 4} meals`], [n.gainLo + '–' + n.gainHi, 'g', 'gained a week']],
         waist: {
           last: wl, first: wf,
           // shown beside the "Log waist" button, and under the form once it is open (ui.waist)

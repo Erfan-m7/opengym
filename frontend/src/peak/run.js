@@ -2,7 +2,7 @@
 import {
   state, ui, save, touch, toast, L, setL,
   TIME, pad, key, addDays, fromKey, nice,
-  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel,
+  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel, engineLive,
 } from './core.js'
 import { dayPlan, held, cfill } from './char.js'
 import { sessionOf, sessionFor, logPlanned, unlogPlanned } from './gym.js'
@@ -24,6 +24,8 @@ export function nowHM() {
 export function tclock(m) { return clock(pad(Math.floor(m / 60)) + ':' + pad(m % 60), 0).txt }
 
 export const MEALS = ['breakfast', 'lunch', 'dinner']
+// every meal step a live definition can plan (food.meals of 2 to 5): the three above, a mid-morning and an afternoon one
+export const MEAL_STEPS = ['breakfast', 'snack2', 'lunch', 'snack', 'dinner']
 // step -> [log field, value when done, value when skipped]
 export const DONEF = {
   out: ['out', l => Math.max(1, l.out || 0), () => 0],
@@ -63,7 +65,7 @@ function undoSnap(k, nk) {
    keeps a snapshot for Undo and shows the undo toast. */
 export function doStep(k, id, how) {
   const nk = nextK(k), l = L(k), f = DONEF[id], d0 = new Date()
-  const stp = dayPlan(nums(), k).items.find(x => x.id === id)
+  const plan = dayPlan(nums(), k).items, stp = plan.find(x => x.id === id)
   const gap = stp ? Math.abs(((d0.getHours() * 60 + d0.getMinutes() - stp.m + 2160) % 1440) - 720) : 999
   const live = k === runKey() && gap <= 90   // a late tick records the planned time
   ui.undo = {k, nk, id, snap: undoSnap(k, nk)}
@@ -99,6 +101,12 @@ export function doStep(k, id, how) {
       delete D.trainAuto
     }
   }
+  if (id === 'focus2') {
+    // the second planned block: its own tick, and one more (or one fewer) focus block in the log
+    const was = D.focus2 === 'd', b = l.blocks || 0
+    if (how === 'd' && !was) setL(k, 'blocks', Math.min(2, b + 1))
+    else if (how !== 'd' && was) setL(k, 'blocks', b > 1 ? b - 1 : undefined)
+  }
   if (how) D[id] = how
   else delete D[id]
   if (id === 'social') {
@@ -106,8 +114,11 @@ export function doStep(k, id, how) {
     if (p) D.who = p.id
     else delete D.who
   }
-  if (MEALS.includes(id)) {
-    const c = MEALS.filter(x => D[x] === 'd').length, p = c >= 3 ? 2 : c === 2 ? 1 : undefined
+  // protein from the meals ticked: all of them is a hit, all but one is close. The meals are the
+  // fixed three, or with a live definition the ones it plans for the day (two at least).
+  const meals = engineLive() ? plan.filter(x => MEAL_STEPS.includes(x.id)).map(x => x.id) : MEALS
+  if (meals.includes(id) && meals.length >= 2) {
+    const c = meals.filter(x => D[x] === 'd').length, p = c >= meals.length ? 2 : c === meals.length - 1 ? 1 : undefined
     if (p !== undefined && (l.protein === undefined || l.protein < p)) setL(k, 'protein', p)
     if (id === 'breakfast' && how === 'd' && ciFields().includes('crea')) setL(k, 'crea', 1)
   }
@@ -370,7 +381,7 @@ export function areaToday(id, n) {
     }
     return 'Pick your training days'
   }
-  if (id === 'fuel') return `${n.meal} g protein, 4 meals`
+  if (id === 'fuel') return `${n.meal} g protein, ${n.meals || 4} meals`
   if (id === 'focus') return `Focus block ${at('focus')}`
   if (id === 'mood') return 'One word on how you feel, tonight'
   if (id === 'people') return 'Reach out to one person'

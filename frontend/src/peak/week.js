@@ -7,7 +7,7 @@ import {
 import { dayPlan } from './char.js'
 import { runKey, stepState, dayScore, tclock } from './run.js'
 
-export const AREA_STEPS = {sleep: ['wake', 'phone', 'bed'], train: ['train'], fuel: ['breakfast', 'lunch', 'dinner'], focus: ['focus', 'out', 'caf'], mood: ['out'], people: ['social'], limits: ['drinks'], looks: ['skin']}
+export const AREA_STEPS = {sleep: ['wake', 'phone', 'bed'], train: ['train'], fuel: ['breakfast', 'snack2', 'lunch', 'snack', 'dinner'], focus: ['focus', 'focus2', 'read', 'out', 'caf'], mood: ['out'], people: ['social'], limits: ['drinks'], looks: ['skin']}
 
 // how an area went on one day: null (nothing asked or in the future), else 0..1
 export function areaDay(id, dk, n) {
