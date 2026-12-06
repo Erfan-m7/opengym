@@ -10,18 +10,20 @@
               bw     first-session estimate as a fraction of body weight; 0 = bodyweight, no weight
               min    the lightest first-session estimate in kg (left out: 20, an empty bar)
      acc      {name, exIds: [libraryId], sets, lo, hi, sec?, each?}   sec: lo..hi are seconds
-   DEFAULT_PROGRAM is the fixed A/B the app started with. The Mentor's generator
-   (peak/engine/program.js) builds others in the same shape and stores them with actProgram(). */
+   DEFAULT_PROGRAM is the fixed A/B the app started with. The engine's generator
+   (peak/engine/program.js) builds others in the same shape; engine/project.js puts the live
+   definition's program in force with setProgram(). */
 import {
   state, ui, save, toast, L, setL,
   key, addDays, fromKey, nice,
-  nums, liftHist, liftStalled, liftTxt,
+  nums, liftHist, liftStalled, liftTxt, policy, engineLive,
 } from './core.js'
 // SLOTS is read at module level below, so it comes straight from store.js (see the import-cycle rule)
 import { SLOTS } from './store.js'
 import { capacity, applyCapacity, MODES } from './cap.js'
 import { runKey } from './run.js'
 import { exIdOf, accIds } from './gymmap.js'
+import { edit } from './engine/commands.js'
 
 /* ---------- the program ---------- */
 
@@ -254,9 +256,11 @@ const startNote = m => (m.ex === 'Pull-up'
 
 /* The target for one main lift on day k, from its last logged set of the same exercise:
    no history -> a starting estimate; below the range twice or stalled 3 sessions -> 10% lighter;
-   top of the range -> more weight, back to the bottom; otherwise the same weight, one more rep. */
+   top of the range -> more weight, back to the bottom; otherwise the same weight, one more rep.
+   The 3 sessions and the 10% are the engine's policy (policy.stallSessions, policy.deloadPct):
+   those values unless a live definition sets others. */
 export function exTarget(m, k, mode) {
-  const h = liftRowsOf(m).filter(r => r.k < k), r = h[h.length - 1]
+  const h = liftRowsOf(m).filter(r => r.k < k), r = h[h.length - 1], P = policy()
   const kg0 = state.profile.kg || nums().kg || 70
   let t
   if (!r) {
@@ -264,12 +268,12 @@ export function exTarget(m, k, mode) {
       ? {kg: Math.max(m.min ?? 20, r25(kg0 * m.bw)), reps: m.lo, start: 1, note: m.inc ? `Starting estimate. If 3+ reps are left in the tank, add ${m.inc} kg next time.` : 'Starting estimate.'}
       : {kg: 0, reps: m.lo, start: 1, note: startNote(m)}
   } else {
-    const fails = h.slice(-2).filter(x => +x.reps < m.lo).length, stall = liftStalled(h)
+    const fails = h.slice(-2).filter(x => +x.reps < m.lo).length, stall = liftStalled(h, P.stallSessions)
     if (r.kg && (fails >= 2 || stall)) {
       t = {
-        kg: r25(r.kg * .9),
+        kg: r25(r.kg * (1 - P.deloadPct / 100)),   // 1 - 10 / 100 is exactly the .9 this always was
         reps: fails >= 2 ? m.lo : Math.min(m.hi, +r.reps),
-        adj: fails >= 2 ? `Below ${m.lo} reps twice, so 10% lighter to build back.` : `Stalled 3 sessions at ${liftTxt(r, 1)}, so 10% lighter.`,
+        adj: fails >= 2 ? `Below ${m.lo} reps twice, so ${P.deloadPct}% lighter to build back.` : `Stalled ${P.stallSessions} sessions at ${liftTxt(r, 1)}, so ${P.deloadPct}% lighter.`,
       }
     } else if (+r.reps >= m.hi) {
       t = !m.inc ? {kg: +r.kg || 0, reps: m.hi, note: HARDER}
@@ -481,24 +485,48 @@ function prunePicks(g, P) {
   for (const id of Object.keys(g.picks)) if (!ids.includes(id)) delete g.picks[id]
 }
 
-/* Put a program in force (the Mentor's generator, a shared plan). It is validated first;
-   opts.known(id) drops exercises the library does not have. → {ok} or {error}. */
-export function actProgram(raw, {known} = {}) {
+/* Write a program into the state without saving: validated first (opts.known(id) drops exercises
+   the library does not have), the picks of sessions it does not have removed. null puts the
+   default A/B back. This is what engine/project.js calls; everything else goes through
+   actProgram(). → {ok} or {error}. */
+export function setProgram(raw, {known} = {}) {
+  const g = G()
+  if (raw === null) {
+    delete g.program
+    prunePicks(g, DEFAULT_PROGRAM)
+    return {ok: true}
+  }
   const p = normProgram(raw, {known})
   if (!p) return {error: 'That program has no session that can be used.'}
-  const g = G()
   g.program = p
   checked.set(p, p)
   prunePicks(g, p)
+  return {ok: true}
+}
+
+/* Put a program in force (a shared plan, a program built elsewhere). → {ok} or {error}.
+   While a definition is live the program is the definition's (train.program), so this is an
+   engine edit: checked, recorded as a change by you, and written back by the projection. */
+export function actProgram(raw, {known} = {}) {
+  if (engineLive()) {
+    const p = normProgram(raw, {known})
+    if (!p) return {error: 'That program has no session that can be used.'}
+    const r = edit('train.program', p, {title: `Program: ${p.name}`})
+    return r.error ? {error: r.error} : {ok: true}
+  }
+  const r = setProgram(raw, {known})
+  if (r.error) return r
   save()
   return {ok: true}
 }
 
-/** Back to the default A/B program. */
+/** Back to the default A/B program; with a live definition, back to the one built from its choices. */
 export function actProgramReset() {
-  const g = G()
-  delete g.program
-  prunePicks(g, DEFAULT_PROGRAM)
+  if (engineLive()) {
+    const r = edit('train.program', null, {title: 'Program: built from your choices'})
+    return r.error ? {error: r.error} : {ok: true}
+  }
+  setProgram(null)
   save()
   return {ok: true}
 }
