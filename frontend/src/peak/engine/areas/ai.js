@@ -27,7 +27,7 @@ const B = AI_BOUNDS
 const WORKED = [{id: '', t: 'Not tried'}, {id: 'yes', t: 'Worked'}, {id: 'partly', t: 'Partly'}, {id: 'no', t: 'Did not work'}]
 const WORKED_IDS = WORKED.map(w => w.id)
 const APPROVED = [{id: 'yes', t: 'Yes'}, {id: 'no', t: 'No'}, {id: 'unsure', t: 'Not sure'}]
-const CAUTION = 'Keep confidential and other people’s personal data out of tools that are not approved for it.'
+const CAUTION = 'Keep confidential and other people’s personal data out of tools not approved for it.'
 
 function taskCheck(x) {
   if (!isObj(x)) return no('A task is what it is, whether it worked, and the minutes a week you estimate it saves.')
@@ -178,15 +178,15 @@ registerArea({
     if (task) {
       out.push({
         id: 'ai-task', at: task.at, label: 'One task with AI',
-        do: `${next ? `Try: ${next.t}.` : 'Pick one real task from today.'} State it precisely, do it with AI, and check the result before you use it.${careful}`,
-        why: 'In studies, AI help raised output on some tasks, more for the less experienced; the size depends on the task and the person. What you use is your responsibility.',
+        do: `${next ? `Try: ${next.t.slice(0, 60)}.` : 'Pick one real task from today.'} State it precisely, do it with AI, and check the result before you use it.`,
+        why: `AI help raised output on some tasks in studies; the size depends on the task and the person. What you use is your responsibility.${careful}`,
       })
     }
     if (mine.buildDay === d) {
       out.push({
         id: 'ai-build', at: workOn(def, d) ? beforeBed(def, day, ctx, 165) : afterWake(def, day, ctx, 270), label: 'Build something small',
-        do: `${mTxt(mine.buildMinutes)}: automate or build one small thing you do by hand each week, then note on the AI page whether it worked and what it saves.${careful}`,
-        why: 'Fluency comes from building on your own work. Only your own estimate of the time saved is counted.',
+        do: `${mTxt(mine.buildMinutes)}: automate or build one small thing you do by hand each week. Then note on the AI page whether it worked and what it saves.`,
+        why: `Fluency comes from building on your own work. Only your own estimate of the time saved is counted.${careful}`,
       })
     }
     return out

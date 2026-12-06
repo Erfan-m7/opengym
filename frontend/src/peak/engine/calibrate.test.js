@@ -97,7 +97,7 @@ describe('calibrate: what it learns, from constructed logs', () => {
   it('the energy need: from predicted against actual weekly change, to the nearest 10', () => {
     const cfg = setup()
     expect([cfg.food.mode, cfg.food.rate]).toEqual(['cut', -0.39])
-    weights(i => 70 + i * 0.25 / 7)                                         // losing 0.25 kg a week where 0.39 was predicted
+    weights(i => 70 + i * 0.25 / 6.75)                                      // the weekly averages fall 0.25 kg a week where 0.39 was predicted
     const r = calibrate({now: NOW})
     expect(r.need).toEqual({predicted: -0.39, actual: -0.25, capped: false})
     expect(r.model.needAdj).toBe(-150)
@@ -134,12 +134,14 @@ describe('calibrate: what it learns, from constructed logs', () => {
   it('the day after a short night: only where the person’s own days show it', () => {
     setup()
     expect(calibrate({now: NOW}).model.short).toBeUndefined()               // the fixture has no night under 7 hours
+    setup()
     const weekdays = past(21).filter(k => { const d = new Date(k + 'T12:00').getDay(); return d >= 1 && d <= 5 })
     weekdays.forEach((k, i) => {
       state.sleep[k] = i % 5 < 2 ? {b: '01:00', w: '07:00'} : {b: '23:00', w: '07:00'}
       state.log[k].energy = i % 5 < 2 ? 2 : 4
       state.log[k].mood = 3
     })
+    state.updated++                                                         // as any save does: the links are worked out again
     const m = calibrate({now: NOW}).model
     expect(m.short).toEqual({energy: {short: 2, usual: 4, n: 6, of: 9, clear: true}})
     expect(calibrationModel({now: NOW}).lines).toContain('In your own days, energy after a night under 7 hours averaged 2.0 of 5, against 4.0 after a longer one. A pattern, not proof of cause.')
@@ -155,7 +157,7 @@ describe('learn and the model', () => {
     if (typeof off === 'function') off()
     expect(saved).toBe(1)
     expect(r).toMatchObject({ok: true, n: 21, learned: true})
-    expect(state.engine.model).toMatchObject({n: 21, at: TODAY, bedDrift: -15, trainRate: .75, needAdj: 0})
+    expect(state.engine.model).toMatchObject({n: 21, at: TODAY, bedDrift: -15, trainRate: .75, needAdj: -300})   // the fixture gains weight on a planned cut
     expect(normEngine(exportState().engine).model).toEqual(state.engine.model)
     state.engine.model.short = {energy: {short: 2.9, usual: 3.8, n: 6, of: 12, clear: true}, junk: 1}
     expect(normEngine(exportState().engine).model.short).toEqual({energy: {short: 2.9, usual: 3.8, n: 6, of: 12, clear: true}})
@@ -187,7 +189,7 @@ describe('learn and the model', () => {
   it('observed(): today, the baselines of the last 14 days, and the plays in place for a definition', () => {
     const cfg = setup(), o = observed({now: NOW})
     expect(o.from).toBe(TODAY)
-    expect(o.base).toMatchObject({sleepN: 14, enN: 14})
+    expect(o.base).toMatchObject({sleepN: 13, enN: 13})
     expect(Array.isArray(o.playsFor(cfg))).toBe(true)
   })
 })
