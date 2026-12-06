@@ -7,8 +7,9 @@
 //
 // A "day" is the waking day of a weekday: it starts at wake-up and runs 24 hours, so the night's
 // sleep is its last block (engine/clock.js). Blocks come from two places: this module lays out
-// what no built area owns yet (the reading block, for Learning), and every registered area adds
-// its own through its blocks() face (engine/areas/base.js): work and the commute are Career's.
+// the reading block while Learning is off (it is Focus time then), and every registered area adds
+// its own through its blocks() face (engine/areas/base.js): work and the commute are Career's,
+// and the reading block is Learning's once that area is on.
 //
 // A sleep trade (config.sleep.trade) shortens the night up to and including its `until` date. A
 // pure function cannot know today's date, so pass {day} (scheduleFor) or {from} (the week); when
@@ -27,11 +28,12 @@ const fin = v => typeof v === 'number' && Number.isFinite(v)
 const on = (config, id) => !!obj(obj(config.areas)[id]).on
 const hours = m => Math.round(m / 60 * 100) / 100
 
-// the reading block every day (work and the commute are Career's: areas/career.js)
-function ownBlocks(config, p, dow) {
+// the reading block every day, as Focus time, while Learning is off: once that area is on the
+// block is its own (areas/learning.js), as work and the commute are Career's (areas/career.js)
+function ownBlocks(config) {
   const out = [], r = obj(config.day).read
-  if (r && isTime(r.at) && fin(r.minutes) && r.minutes > 0) {
-    out.push({id: 'read', area: on(config, 'learning') ? 'learning' : 'focus', kind: 'read', t: 'Read', at: r.at, minutes: r.minutes})
+  if (!on(config, 'learning') && r && isTime(r.at) && fin(r.minutes) && r.minutes > 0) {
+    out.push({id: 'read', area: 'focus', kind: 'read', t: 'Read', at: r.at, minutes: r.minutes})
   }
   return out
 }
@@ -59,7 +61,7 @@ function clean(b, areaId) {
 export function scheduleFor(config, person, dow, {day} = {}) {
   const cfg = obj(config), p = normProfile(person), night = nightOf(cfg, day)
   if (!night || !Number.isInteger(dow) || dow < 0 || dow > 6) return []
-  const out = ownBlocks(cfg, p, dow)
+  const out = ownBlocks(cfg)
   for (const a of AREAS) {
     let list = []
     try { list = a.blocks(cfg, dow, p, {day}) } catch { /* a faulty area claims no time rather than breaking the day */ }

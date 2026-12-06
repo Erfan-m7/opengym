@@ -401,7 +401,8 @@ function returnRow(areaId, id, t, unit, perWeek, weeks, extra) {
  *   opts.weeks  the horizon (12); opts.from: the first date, 'YYYY-MM-DD' (today)
  *   opts.base   the person's baselines from their logs (peak/sim.js simBase()); assumed when left out
  *   opts.loadOf lib/muscles.js loadOf, for sets per muscle (left out: sets per session only)
- *   opts.plays  the plays in place, from the playbook (left out: playsInPlace())
+ *   opts.plays  the plays in place, from the playbook; or opts.playsFor(config) → the same, for a
+ *               caller that simulates more than one definition (left out: playsInPlace())
  * → {weeks, from,
  *    week1: [{dow, day, blocks: [{id, area, kind, t, start: 'HH:MM' | null, minutes, fixed?}], free}],
  *    budget,                                   weekBudget(config, person, {from})
@@ -614,7 +615,7 @@ export function simulate(config, person, model, opts = {}) {
   if (days.length) returns.push(returnRow('train', 'sessions', 'Training sessions', 'sessions', days.length * pAvg('train'), weeks))
   // a trade is finite: what it buys is the hours a night × the nights it runs, whenever it starts
   if (trade) returns.push(returnRow('sleep', 'trade', trade.play, 'hours', trade.perNight * 7, weeks, {atHorizon: trade.bought, atYear: trade.bought, ifStartedAYearLater: null, weeksRunning: r1(trade.nights / 7)}))
-  const plays = Array.isArray(opts.plays) ? opts.plays : playsInPlace(cfg, p)
+  const plays = Array.isArray(opts.plays) ? opts.plays : typeof opts.playsFor === 'function' ? opts.playsFor(cfg) || [] : playsInPlace(cfg, p)
   for (const pl of plays) {
     if (!isObj(pl) || typeof pl.id !== 'string') continue
     if (fin(pl.first) && pl.first <= SIM_RULES.earlyDays) firstBenefits.push({id: pl.id, t: String(pl.t || pl.id).slice(0, 80), day: Math.max(1, Math.round(pl.first)), area: pl.area})

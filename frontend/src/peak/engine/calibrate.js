@@ -145,13 +145,16 @@ export function learn(opts) {
 export const modelNow = () => obj(obj(state.engine).model)
 
 /** What a simulation takes from the person's logs (the pure simulate() cannot read them):
-      base   the baselines of the last 14 days (peak/sim.js simBase()), or undefined before setup
-      plays  the plays in place for `config`, judged against the real logs and the playbook's record
-    → the options to spread into simulate(config, person, model, {...observed(config)}). */
-export function observed(config, {now = new Date()} = {}) {
+      from      today's date
+      base      the baselines of the last 14 days (peak/sim.js simBase()), left out before setup
+      playsFor  config → the plays in place, judged against the real logs and the playbook's record
+    → the options to spread into simulate(config, person, model, {...observed()}). */
+export function observed({now = new Date()} = {}) {
   const E = obj(state.engine), out = {from: key(now)}
   try { if (state.setup) out.base = simBase() } catch { /* no baselines: the simulation assumes them */ }
-  try { if (config) out.plays = playsInPlace(config, E.person, {state, started: startedPlays()}) } catch { /* the pure reading will do */ }
+  out.playsFor = cfg => {
+    try { return playsInPlace(cfg, E.person, {state, started: startedPlays()}) } catch { return [] }
+  }
   return out
 }
 

@@ -17,8 +17,8 @@ import { hhmm, nightOf, relTo } from '../clock.js'
 import { checkChanges } from '../config.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, fin, r1, mTxt, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, text, shift, today, past, logOf, reviewDay, personOf,
+  obj, fin, r1, mTxt, DAY_NAMES, part, turnOn, told, pick, isDow, inRange,
+  bool, num, dow, text, shift, dowOf, past, logOf, reviewDay, personOf,
 } from './kit.js'
 
 export const LEARNING_BOUNDS = {
@@ -228,7 +228,7 @@ registerArea({
   steps(def, day, ctx) {
     const mine = read(def), out = []
     if (!mine.block) return out
-    const d = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8)).getDay(), l = lead(def, mine, d, day)
+    const l = lead(def, mine, dowOf(day), day)
     const about = mine.topic ? ` (${mine.topic})` : '', ai = mine.tutor ? ' Or have an AI quiz you on it, without showing you the answers first.' : ''
     if (l && l.review) {
       out.push({id: 'learning-review', at: l.at, label: 'Weekly review', do: `${mTxt(l.minutes)}: from memory, write down the main points of this week’s material${about}. Check them, and mark what to come back to.${ai}`, why: 'Spaced practice is one of the two study techniques rated high utility: coming back after a gap rather than once in one sitting.'})
@@ -257,7 +257,3 @@ registerArea({
   plays: PLAYS,
   limits: 'Nothing is claimed about results beyond what the techniques’ own evidence supports.',
 })
-
-// the date a simulation works from is not needed here: the arithmetic is the same on any day
-void today
-void plural
