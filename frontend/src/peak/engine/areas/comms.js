@@ -140,6 +140,16 @@ const PLAYS = [
     start: def => turnOn(def, 'comms').concat(isDow(part(def, 'comms').feedbackDay) ? [] : [{path: 'areas.comms.feedbackDay', to: 5}]),
     on: def => isOn(def, 'comms') && read(def).feedbackDay !== null,
   },
+  {
+    // high-performer.md section 7.5: shots are kept cheap by drafting them. The count lives in
+    // Career (areas.career.shots); this is only the habit of writing the ask short. No evidence
+    // row, so 'l'; a habit to tick, so start() changes nothing.
+    id: 'comms-shot-draft', t: 'Draft a shot in ten minutes', size: 1,
+    cost: {minutes: 0, money: 0, effort: 2},
+    benefit: 'A short, clear ask is cheap to send, and cheap attempts are the ones that get made. Most get a no or no answer, which is why Career counts the attempts and not the replies.',
+    first: FIRST.week, lasts: 'holds', evidence: 'l',
+    start: () => [],
+  },
 ]
 
 registerArea({
@@ -215,6 +225,10 @@ registerArea({
     'comms-rehearse': {field: 'spoke', value: 1, skip: 0},
     'comms-feedback': {field: 'fbchange', value: 1, skip: 0},
   },
+  kpis: [
+    {id: 'comms-wrote', t: 'Paragraph written', unit: '', per: 'day', from: {field: 'wrote'}, target: () => 1},
+    {id: 'comms-spoke', t: 'Said aloud this week', unit: '', per: 'week', from: {field: 'spoke'}, target: () => 1},
+  ],
   simulate,
   review,
   plays: PLAYS,

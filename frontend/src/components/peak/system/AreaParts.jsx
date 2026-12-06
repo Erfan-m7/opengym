@@ -11,6 +11,7 @@ import { Sec } from './Parts.jsx'
 import { useUI } from '../../../store/useUI.js'
 import { actAreaSwitch, actKnow, actDecide, actWardrobeAdd, actWardrobeDone, actWardrobeDel } from '../../../peak/engine/areas/page.js'
 import { actStartPlay, stopPlay } from '../../../peak/engine/playbook.js'
+import { actKpiToggle } from '../../../peak/engine/kpi.js'
 import { ROUTES, areaPath, go } from '../../../lib/nav.js'
 import '../../../styles/areas.css'
 
@@ -42,7 +43,7 @@ export function AreaSwitch({ m }) {
 
 /* ---------- editing one value in a sheet ---------- */
 
-// kind: 'number' | 'money' | 'text' | 'time' | 'list'. save(value) → {ok} | {error}; the sheet
+// kind: 'number' | 'money' | 'text' | 'long' (several lines of text) | 'time' | 'list'. save(value) → {ok} | {error}; the sheet
 // closes on ok and stays open, with the engine's toast, when the value is refused.
 function EditSheet({ title, hint, kind, value, unit, maxLen, clearable, save, close }) {
   const [v, setV] = useState(kind === 'list' ? (Array.isArray(value) ? value.join('\n') : '') : value ?? (kind === 'number' || kind === 'money' ? null : ''))
@@ -63,6 +64,7 @@ function EditSheet({ title, hint, kind, value, unit, maxLen, clearable, save, cl
         </label>
       )}
       {kind === 'text' && <TextField value={v} maxLength={maxLen || 200} onChange={e => setV(e.target.value)} aria-label={title} autoFocus />}
+      {kind === 'long' && <TextArea value={v} rows={4} maxLength={maxLen || 300} onChange={e => setV(e.target.value)} aria-label={title} autoFocus />}
       {kind === 'time' && <input className="timef" type="time" value={v} onChange={e => setV(e.target.value)} aria-label={title} autoFocus />}
       {kind === 'list' && (
         <>
@@ -319,6 +321,50 @@ function Plays({ m }) {
   )
 }
 
+// The lead measures to track: this area's own, or on Direction's page every area's (up to five in all).
+function Kpis({ m }) {
+  const k = m.kpis
+  if (!k || !k.rows.length) return null
+  return (
+    <Sec title={k.all ? 'KPI tracker' : 'Lead measures'} id="kpis" note={k.off ? null : `${k.count} of ${k.max} tracked`}>
+      <ul className="sect-b ar-ward ar-kpick">
+        {k.rows.map(r => (
+          <li className="lrow" key={r.id}>
+            {k.can && (
+              <label className="ar-tick"><span className="sy-vh">Track {r.t} on Today</span><Check checked={r.chosen} onChange={() => actKpiToggle(r.id)} /></label>
+            )}
+            <span className="lrow-m">
+              <span className="lrow-t">{r.t}</span>
+              <span className="lrow-s">{k.all ? r.areaT + ' · ' : ''}{r.targetTxt}</span>
+            </span>
+            {r.chosen && <span className="tag acc nocap">On Today</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="sect-f">{k.why || k.note} A lead measure is something you do today, not a result you hope for.</p>
+    </Sec>
+  )
+}
+
+/** The person's mission, in their own words (Direction's page). */
+export function Mission({ m }) {
+  const x = m.mission
+  if (!x) return null
+  const open = () => sheet(close => (
+    <EditSheet title="Your mission" hint="What you want, in your own words. The engine holds it; it does not supply one." kind="long"
+      value={x.text} maxLen={x.maxLen} save={v => actDecide(x.path, v)} close={close} />
+  ))
+  return (
+    <section className="card ar-mission" aria-label="Your mission">
+      <span className="pk-tiny">Your mission</span>
+      {x.set ? <p>{x.text}</p> : <p className="ar-mempty">{x.empty}</p>}
+      {x.can
+        ? <Button variant="tinted" size="sm" type="button" onClick={open}>{x.set ? 'Change' : 'Write it'}</Button>
+        : x.why && <span className="pk-tiny">{x.why}</span>}
+    </section>
+  )
+}
+
 function Limits({ m }) {
   if (!m.limits) return null
   return (
@@ -337,6 +383,7 @@ export function AreaGeneric({ m }) {
         <Steps m={m} />
         <Signals m={m} />
         <Phone m={m} />
+        <Kpis m={m} />
         <Knows m={m} />
         <Decided m={m} />
         <Time m={m} />

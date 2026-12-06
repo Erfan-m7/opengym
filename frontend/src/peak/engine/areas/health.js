@@ -200,6 +200,7 @@ registerArea({
   fieldEvery: {care: 'day'},
   // no step writes `care`: with several routines a day, one tick does not answer for the others
   done: {},
+  kpis: [{id: 'health-care', t: 'Health routines done', unit: '', per: 'day', from: {field: 'care'}, target: () => 2}],
   simulate,
   review,
   plays: PLAYS,

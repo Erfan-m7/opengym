@@ -11,7 +11,7 @@ import { SleepForm, WeightForm } from '../components/peak/LogForms.jsx'
 import { PplSection } from '../components/peak/People.jsx'
 import { SkinSection } from '../components/peak/Skin.jsx'
 import { Sec } from '../components/peak/system/Parts.jsx'
-import { AreaGeneric, AreaSwitch } from '../components/peak/system/AreaParts.jsx'
+import { AreaGeneric, AreaSwitch, Mission } from '../components/peak/system/AreaParts.jsx'
 import { usePeak, ui, toast, AREA, fill } from '../peak/core.js'
 import { actAreaOn, actAreaOff } from '../peak/lib.js'
 import { actWaist } from '../peak/log.js'
@@ -286,6 +286,7 @@ export default function Area() {
   const a = pm.core && Object.hasOwn(AREA, id) ? AREA[id] : null
   return <>
     <Header title={pm.t} subtitle={pm.sub} back={ROUTES.areas} backLabel="All areas" />
+    <Mission m={pm} />
     {a && pm.legacy ? <CorePage a={a} pm={pm} /> : <AreaSwitch m={pm} />}
     <AreaGeneric m={pm} />
   </>

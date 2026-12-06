@@ -198,6 +198,7 @@ registerArea({
   },
   fieldEvery: {aitask: 'day', aisaved: 'day'},
   done: {'ai-task': {field: 'aitask', value: 1, skip: 0}},
+  kpis: [{id: 'ai-task', t: 'AI task done and checked', unit: '', per: 'day', from: {field: 'aitask'}, target: () => 2}],
   simulate,
   review,
   plays: PLAYS,

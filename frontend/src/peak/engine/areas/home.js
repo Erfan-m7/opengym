@@ -179,6 +179,7 @@ registerArea({
   fieldDefs: {chores: {t: 'Home task', o: [[1, 'Done'], [0, 'Not today']]}},
   fieldEvery: {chores: 'day'},
   done: {'home-task': {field: 'chores', value: 1, skip: 0}},
+  kpis: [{id: 'home-chores', t: 'Home task done', unit: '', per: 'day', from: {field: 'chores'}, target: () => 1}],
   simulate,
   review,
   plays: PLAYS,

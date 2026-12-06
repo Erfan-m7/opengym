@@ -162,6 +162,7 @@ registerArea({
   },
   fieldEvery: {fun: 'week', restored: 'week'},
   done: {'leisure-hobby': {field: 'fun', value: 1, skip: 0}},
+  kpis: [{id: 'leisure-fun', t: 'Hobby done', unit: '', per: 'week', from: {field: 'fun'}, target: () => 1}],
   simulate,
   review,
   plays: PLAYS,

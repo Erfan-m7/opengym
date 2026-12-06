@@ -227,6 +227,11 @@ registerArea({
   fieldEvery: {budget: 'week'},
   // no step writes `budget`: doing the check does not say which way it came out
   done: {},
+  // lead measures: the check done and the week on budget, never a balance
+  kpis: [
+    {id: 'money-check', t: 'Money check done', unit: '', per: 'week', from: {step: 'money-check'}, target: () => true},
+    {id: 'money-budget', t: 'On budget', unit: '', per: 'week', from: {field: 'budget'}, target: () => 1},
+  ],
   simulate,
   review,
   plays: PLAYS,

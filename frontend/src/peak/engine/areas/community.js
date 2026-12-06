@@ -127,6 +127,7 @@ registerArea({
   fieldDefs: {attended: {t: 'Group or community', o: [[1, 'Went'], [0, 'Missed']]}},
   fieldEvery: {attended: 'week'},
   done: {'community-go': {field: 'attended', value: 1, skip: 0}},
+  kpis: [{id: 'community-went', t: 'Turned up', unit: '', per: 'week', from: {field: 'attended'}, target: () => 1}],
   simulate,
   review,
   plays: PLAYS,

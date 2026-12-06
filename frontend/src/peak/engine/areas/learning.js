@@ -253,6 +253,11 @@ registerArea({
     'learning-recall': {field: 'recall', value: 1, skip: 0},
     'learning-review': {field: 'recall', value: 1, skip: 0},
   },
+  // lead measures: the block done, and recall before it
+  kpis: [
+    {id: 'learning-study', t: 'Study block done', unit: '', per: 'day', from: {field: 'study'}, target: () => 2},
+    {id: 'learning-recall', t: 'Recall before studying', unit: '', per: 'day', from: {field: 'recall'}, target: () => 1},
+  ],
   simulate,
   review,
   plays: PLAYS,

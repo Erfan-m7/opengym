@@ -1,49 +1,162 @@
-// Direction: what you are aiming at and who you are becoming: values, goals, identity
-// (docs/research/life-areas.md section 4).
+// Direction: what you are aiming at and who you are becoming: the mission, values, goals,
+// identity (docs/research/life-areas.md section 4; high-performer.md section 7).
 //
 // The who-statement, the rules and won'ts, and the season with its three priorities already exist
-// in the definition (identity.*). This area adds what the person says matters, up to three goals
-// with dates, a monthly look-back and a short weekly look. The engine holds the person's
-// direction and reflects it back. It does not supply one.
-import { registerArea } from './base.js'
+// in the definition (identity.*). This area holds the rest of the aim:
+//   mission   what the person wants, in their own words
+//   goals     up to five, each with an optional date; any may be a stretch goal, far beyond what
+//             the plan reaches. Nothing here judges the size of a goal, and nothing lowers one.
+//   kpis      up to five lead measures, chosen from the ones the areas offer (their `kpis` face)
+//   paths     what the Mentor laid out when a goal was reverse-engineered from people who reached
+//             it: milestones and a note. Stored here; the conversation is the Mentor's.
+// plus a monthly look-back and a short weekly look. The engine holds the person's direction and
+// reflects it back. It does not supply one.
+import { registerArea, AREAS, AREA_IDS, area } from './base.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, dayOptions, beforeBed, today, dowOf, nthOf, daysBetween, readDate, niceDate,
-  ticksOf, used, reviewDay, lastOn, personOf,
+  obj, isObj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
+  bool, num, dow, dayOptions, text, list, beforeBed, today, dowOf, nthOf, daysBetween, asDate, readDate, niceDate,
+  ticksOf, used, reviewDay, lastOn, WEEKS_PER_MONTH,
 } from './kit.js'
 
-export const DIRECTION_BOUNDS = {lookMinutes: {lo: 15, hi: 90, step: 15}, weekMinutes: 5}
+export const DIRECTION_BOUNDS = {
+  lookMinutes: {lo: 15, hi: 90, step: 15}, weekMinutes: 5,
+  mission: 200,                                   // characters
+  goals: 5, goal: 100, measure: 60,
+  kpis: 5,
+  paths: 3, milestones: 8, milestone: 120, note: 300,
+}
 const B = DIRECTION_BOUNDS
 
+/** What is said every time a path is shown that was reverse-engineered from people who reached a
+    goal (high-performer.md section 7.3). Fixed wording, for the views and the Mentor. */
+export const SURVIVORSHIP = 'A path taken by those who made it does not show the people who took the same path and did not. It is a map of what is possible and a source of plays, not a guarantee.'
+
+/* ---------- checks ---------- */
+
+// one goal. Its size is never judged: a stretch goal may be far beyond what the plan reaches,
+// and a date may be any real date. Only the shape is checked.
+function goalCheck(g) {
+  if (!isObj(g)) return no('A goal is its text, and if you like a date, whether it is a stretch, and the area and measure it belongs to.')
+  const t = text(g.t, B.goal)
+  if (!t.ok) return t
+  const by = g.by === undefined || g.by === '' || g.by === null ? '' : asDate(g.by)
+  if (g.by && !by) return no('A goal’s date is YYYY-MM-DD, or empty.')
+  const out = {t: t.value, by, stretch: g.stretch === true}
+  if (g.area !== undefined && g.area !== '' && g.area !== null) {
+    if (typeof g.area !== 'string' || !AREA_IDS.includes(g.area)) return no('Not a known area.')
+    out.area = g.area
+  }
+  if (g.measure !== undefined && g.measure !== '' && g.measure !== null) {
+    const m = text(g.measure, B.measure)
+    if (!m.ok) return m
+    out.measure = m.value
+  }
+  return yes(out)
+}
+/** Every lead measure the areas offer: [{id, t, unit, area}] (their `kpis` face, read when asked). */
+export function kpiRegistry() {
+  return AREAS.flatMap(a => (Array.isArray(a.kpis) ? a.kpis : []).filter(k => isObj(k) && typeof k.id === 'string' && k.id).map(k => ({id: k.id, t: String(k.t || k.id), unit: String(k.unit || ''), area: a.id})))
+}
+// the chosen KPI ids: known ones only (an unknown id is dropped, not refused), once each, five at most
+function kpisCheck(v) {
+  if (!Array.isArray(v)) return no('That is not a list.')
+  if (v.some(x => typeof x !== 'string')) return no('KPIs are chosen by their ids.')
+  const known = kpiRegistry().map(k => k.id), out = [...new Set(v)].filter(id => known.includes(id))
+  return out.length > B.kpis ? no(`${B.kpis} KPIs at most: the tracker is meant to be read at a glance.`) : yes(out)
+}
+function pathCheck(p) {
+  if (!isObj(p)) return no('A path is the goal it is for, its milestones and a note.')
+  const goal = text(p.goal, B.goal)
+  if (!goal.ok) return goal
+  const milestones = list(p.milestones === undefined ? [] : p.milestones, B.milestones, m => {
+    if (!isObj(m)) return no('A milestone is its text and, if known, a date.')
+    const t = text(m.t, B.milestone)
+    if (!t.ok) return t
+    const by = m.by === undefined || m.by === '' || m.by === null ? '' : asDate(m.by)
+    return m.by && !by ? no('A milestone’s date is YYYY-MM-DD, or empty.') : yes({t: t.value, by})
+  })
+  if (!milestones.ok) return milestones
+  const note = text(p.note === undefined ? '' : p.note, B.note, {empty: true})
+  return note.ok ? yes({goal: goal.value, milestones: milestones.value, note: note.value}) : note
+}
+
+/* ---------- reading ---------- */
+
+const okGoal = g => isObj(g) && typeof g.t === 'string' && g.t
 function read(def) {
   const m = part(def, 'direction')
   return {
     on: m.on === true,
+    mission: typeof m.mission === 'string' ? m.mission : '',
+    goals: (Array.isArray(m.goals) ? m.goals : []).filter(okGoal).slice(0, B.goals).map(g => ({...g, by: asDate(g.by), stretch: g.stretch === true})),
+    kpis: (Array.isArray(m.kpis) ? m.kpis : []).filter(x => typeof x === 'string').slice(0, B.kpis),
+    paths: (Array.isArray(m.paths) ? m.paths : []).filter(p => isObj(p) && typeof p.goal === 'string').slice(0, B.paths),
     lookDay: pick(m.lookDay, isDow, 0),
     lookMinutes: pick(m.lookMinutes, inRange(B.lookMinutes.lo, B.lookMinutes.hi), 60),
     weekly: m.weekly !== false,
   }
 }
-// the person's goals, in their words: [{t, by: 'YYYY-MM-DD' | ''}]
-function goals(person) {
+const clean = (t, max) => String(t || '').replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+// the goals a person gave at the intake, as the definition holds them
+function goalsFrom(person) {
   const K = told(person, 'direction')
-  return [1, 2, 3].map(i => ({t: K['goal' + i], by: readDate(K['goal' + i + 'By'])})).filter(g => g.t)
+  return [1, 2, 3].map(i => ({t: clean(K['goal' + i], B.goal), by: readDate(K['goal' + i + 'By']), stretch: false})).filter(g => g.t)
 }
 // which look falls on a date: 'month' on the first look day of a month, 'week' on the others
 const lookOn = (mine, day) => (dowOf(day) !== mine.lookDay ? '' : nthOf(day) === 1 ? 'month' : mine.weekly ? 'week' : '')
+// is an area being worked on in a definition? The core eight are listed in identity.areas
+function areaOn(def, id) {
+  const a = area(id), idn = obj(obj(def).identity)
+  return !!a && (a.core ? Array.isArray(idn.areas) && idn.areas.includes(id) : isOn(def, id))
+}
 
+/* ---------- simulate ---------- */
+
+// Where the plan's own arithmetic lands for a goal that names an area and one of the outcomes
+// that area simulates as a time to something (a number of weeks or months). Anything else cannot
+// be computed here and is left alone: no gap is invented.
+function landing(def, ctx, g, e) {
+  if (!g.area || !g.measure || g.area === 'direction') return null
+  const a = area(g.area)
+  if (!a) return null
+  let out = null
+  try { out = a.simulate(def, ctx) } catch { /* nothing to report */ }
+  const o = (out && Array.isArray(out.outcomes) ? out.outcomes : []).find(x => x && x.id === g.measure)
+  if (!o || typeof o.value !== 'number' || !Number.isFinite(o.value) || !['weeks', 'months'].includes(o.unit)) return null
+  const weeks = o.unit === 'weeks' ? o.value : o.value * WEEKS_PER_MONTH, left = g.by ? daysBetween(e, g.by) / 7 : null
+  // what the same area already says would change it: its own fixes, passed on untouched
+  const fix = (Array.isArray(out.flags) ? out.flags : []).filter(f => f && Array.isArray(f.fix) && f.fix.length).flatMap(f => f.fix)
+  return {weeks: Math.ceil(weeks), label: o.label, gap: left === null ? null : Math.ceil(weeks - left), fix}
+}
 function simulate(def, ctx) {
-  const mine = read(def), c = obj(ctx), flags = []
+  const mine = read(def), c = obj(ctx), flags = [], outcomes = []
   if (!mine.on) return {flags}
-  const e = today(c), G = goals(c.person), K = told(c.person, 'direction'), outcomes = []
-  if (!G.length && !K.values.length) flags.push({level: 'note', path: 'areas.direction.lookDay', text: 'Direction holds what you give it. Add what matters to you, or a goal with a date, on the Direction page.'})
-  G.forEach((g, i) => {
-    if (!g.by) return
-    const days = daysBetween(e, g.by)
-    outcomes.push({id: `direction.goal${i + 1}`, label: g.t, value: Math.max(0, Math.floor(days / 7)), unit: 'weeks left', by: g.by})
-    if (days < 0) flags.push({level: 'note', path: 'areas.direction.lookDay', text: `“${g.t.slice(0, 80)}” was due on ${niceDate(g.by)}. Give it a new date or close it, on the Direction page.`})
+  const e = today(c)
+  if (!mine.mission) flags.push({level: 'note', path: 'areas.direction.mission', text: 'No mission yet. Say what you want, in your own words: the engine holds it and does not supply one.'})
+  mine.goals.forEach((g, i) => {
+    const days = g.by ? daysBetween(e, g.by) : null, o = {id: `direction.goal${i + 1}`, label: g.t, value: days === null ? null : Math.max(0, Math.floor(days / 7)), unit: 'weeks left', by: g.by, stretch: g.stretch}
+    const L = landing(def, c, g, e)
+    if (L) {
+      o.lands = L.weeks
+      o.gap = L.gap
+      if (L.gap !== null && L.gap > 0) {
+        // arithmetic, never a refusal: the goal stands, the path or the time is what can change
+        const f = {level: 'note', path: 'areas.direction.goals', text: `At this rate “${g.t.slice(0, 80)}” is about ${plural(L.weeks, 'week')} away, ${plural(L.gap, 'week')} past its date. The goal stands: what can change is the path or the time.`}
+        if (L.fix.length) f.fix = L.fix
+        flags.push(f)
+      }
+    }
+    outcomes.push(o)
+    if (days !== null && days < 0) flags.push({level: 'note', path: 'areas.direction.goals', text: `“${g.t.slice(0, 80)}” was due on ${niceDate(g.by)}. Give it a new date or close it. The engine does not lower it.`})
   })
+  // a KPI whose area is off has nothing to count
+  const reg = kpiRegistry(), idle = mine.kpis.filter(id => { const k = reg.find(x => x.id === id); return k && !areaOn(def, k.area) })
+  if (idle.length) {
+    const names = idle.map(id => `“${reg.find(x => x.id === id).t}”`).join(' and ')
+    flags.push({level: 'note', path: 'areas.direction.kpis', text: `${names} ${idle.length === 1 ? 'belongs to an area that is' : 'belong to areas that are'} off, so there is nothing to count. Turn the area on, or pick another KPI.`, fix: [{path: 'areas.direction.kpis', to: mine.kpis.filter(id => !idle.includes(id))}]})
+  }
+  outcomes.push({id: 'direction.kpis', label: 'Daily KPIs chosen', value: mine.kpis.length, unit: 'of 5'})
   outcomes.push({id: 'direction.time', label: 'Looking back, a month', value: mine.lookMinutes + (mine.weekly ? 3 * B.weekMinutes : 0), unit: 'minutes'})
   return {outcomes, flags}
 }
@@ -73,9 +186,44 @@ function review(def, logs, opts) {
   return out.slice(0, 2)
 }
 
-// No evidence rows: nothing in the guide grades reflection or goal-setting. Each is graded 'l'
-// and says what the engine does and does not do. No source for how soon: FIRST.month / fortnight.
+// No evidence rows: nothing in the guide grades a mission, a tracker or reflection. Each play is
+// graded 'l' and says what the engine does and does not do. None changes a value by itself: the
+// mission, the goals and the KPIs are the person's to write. No source for how soon: the
+// framework's table (FIRST), by kind.
 const PLAYS = [
+  {
+    id: 'direction-mission', t: 'Write your mission', size: 1,
+    cost: {minutes: 0, money: 0, effort: 2},
+    benefit: 'What you want, in your own words, held in one place: every goal hangs from it and the playbook is ranked by what serves it. The engine asks for it; it does not supply one.',
+    first: FIRST.same, lasts: 'holds', evidence: 'l',
+    start: def => turnOn(def, 'direction'),
+    on: def => isOn(def, 'direction') && !!read(def).mission,
+  },
+  {
+    id: 'direction-kpis', t: 'Pick your daily KPIs', size: 1,
+    cost: {minutes: 0, money: 0, effort: 1},
+    benefit: 'Up to five numbers you control today (minutes studied, a shot taken, in bed on time), shown as one tracker and answered for at the weekly review. Lead measures only: never an outcome you hope for.',
+    first: FIRST.week, lasts: 'holds', evidence: 'l',
+    start: def => turnOn(def, 'direction'),
+    on: def => isOn(def, 'direction') && read(def).kpis.length > 0,
+  },
+  {
+    // a conversation the Mentor runs; here it is the play and the place its result is stored
+    id: 'direction-reverse', t: 'Reverse-engineer one goal with the Mentor', kind: 'mentor', size: 1,
+    cost: {minutes: 0, money: 0, effort: 2},
+    benefit: `How people who reached a goal like yours got there, turned into milestones and plays. ${SURVIVORSHIP}`,
+    first: FIRST.fortnight, lasts: 'holds', evidence: 'l',
+    start: def => turnOn(def, 'direction'),
+    on: def => isOn(def, 'direction') && read(def).paths.length > 0,
+  },
+  {
+    id: 'direction-goals', t: 'Goals with dates, stretch ones included', size: 1,
+    cost: {minutes: 0, money: 0, effort: 2},
+    benefit: 'A goal with a date can be given hours in the week and checked against them. A goal may be far beyond what the plan reaches: the engine shows the distance as arithmetic and never lowers it.',
+    first: FIRST.fortnight, lasts: 'holds', evidence: 'l',
+    start: def => turnOn(def, 'direction'),
+    on: def => isOn(def, 'direction') && read(def).goals.some(g => g.by),
+  },
   {
     // 15 minutes a week: an hour a month
     id: 'direction-look', t: 'A monthly look-back', size: 1,
@@ -84,29 +232,44 @@ const PLAYS = [
     first: FIRST.month, lasts: 'holds', evidence: 'l',
     start: def => turnOn(def, 'direction'),
   },
-  {
-    id: 'direction-goals', t: 'Up to three goals, each with a date', size: 1,
-    cost: {minutes: 0, money: 0, effort: 2},
-    benefit: 'A goal with a date can be given hours in the week and checked against them. The goals are yours; the engine only does the counting.',
-    first: FIRST.fortnight, lasts: 'holds', evidence: 'l',
-    start: def => turnOn(def, 'direction'),
-    on: (def, state) => isOn(def, 'direction') && goals(personOf(state)).some(g => g.by),
-  },
 ]
 
-const goalDef = n => ({t: `Goal ${n}`, kind: 'text', maxLen: 100, def: '', hint: 'In your own words.'})
-const byDef = n => ({t: `Goal ${n}: by when`, kind: 'text', maxLen: 10, def: '', hint: 'A date: YYYY-MM-DD or YYYY-MM.'})
+const goalDef = n => ({t: `Goal ${n}`, kind: 'text', maxLen: B.goal, def: '', hint: 'In your own words. It may be far beyond what looks reachable now.'})
+const byDef = n => ({t: `Goal ${n}: by when`, kind: 'text', maxLen: 10, def: '', hint: 'A date: YYYY-MM-DD or YYYY-MM. Leave empty if there is none.'})
 
 registerArea({
   id: 'direction',
   modelDefs: {
+    mission: {t: 'Your mission', kind: 'text', maxLen: B.mission, def: '', hint: 'What you want, in your own words. The engine does not supply one.'},
     values: {t: 'What matters to you', kind: 'list', max: 5, maxLen: 80, def: [], hint: 'In your own words, one a line.'},
     goal1: goalDef(1), goal1By: byDef(1),
     goal2: goalDef(2), goal2By: byDef(2),
     goal3: goalDef(3), goal3By: byDef(3),
   },
-  defaults: () => ({on: false, lookDay: 0, lookMinutes: 60, weekly: true}),
+  defaults: person => ({on: false, mission: clean(told(person, 'direction').mission, B.mission), goals: goalsFrom(person), kpis: [], paths: [], lookDay: 0, lookMinutes: 60, weekly: true}),
   paths: {
+    mission: {label: 'Your mission', hint: `plain text in your own words, up to ${B.mission} characters; may be empty`, fmt: v => String(v || 'Not written yet'), check: v => text(v, B.mission, {empty: true}), why: 'Yours to write. Every goal hangs from it, and the engine does not supply one.'},
+    goals: {
+      label: 'Goals',
+      hint: `up to ${B.goals} of {t: the goal, up to ${B.goal} characters; by: YYYY-MM-DD or ""; stretch: true when it is beyond what the plan reaches; area: an area id, optional; measure: the outcome of that area it is counted by, optional}. A goal is never refused for being ambitious`,
+      fmt: v => (Array.isArray(v) && v.length ? v.map(g => `${g.t}${g.by ? ` (by ${niceDate(g.by)})` : ''}${g.stretch ? ', a stretch' : ''}`).join('; ') : 'None'),
+      check: v => list(v, B.goals, goalCheck),
+      why: 'Yours to set. A stretch goal may be far beyond what the plan reaches; nothing lowers it.',
+    },
+    kpis: {
+      label: 'Daily KPIs',
+      hint: `up to ${B.kpis} ids of the lead measures the areas offer (their kpis); an id that is not known is dropped`,
+      fmt: v => (Array.isArray(v) && v.length ? v.map(id => (kpiRegistry().find(k => k.id === id) || {t: id}).t).join(', ') : 'None chosen'),
+      check: kpisCheck,
+      options: () => kpiRegistry().map(({id, t}) => ({id, t})),
+      why: 'None until you pick them: up to five numbers you control today.',
+    },
+    paths: {
+      label: 'Paths others took',
+      hint: `up to ${B.paths} of {goal: the goal it is for; milestones: up to ${B.milestones} of {t, by: YYYY-MM-DD or ""}; note}, as laid out with the Mentor. A map of what is possible, not a guarantee`,
+      fmt: v => (Array.isArray(v) && v.length ? v.map(p => `${p.goal}: ${plural((p.milestones || []).length, 'milestone')}`).join('; ') : 'None'),
+      check: v => list(v, B.paths, pathCheck),
+    },
     lookDay: {label: 'Look-back day', hint: '0 (Sunday) to 6: the monthly look-back is on the first of them in a month, the weekly look on the others', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
     lookMinutes: {label: 'Monthly look-back length', hint: 'minutes, to the nearest 15; 15 to 90', fmt: v => `${v} min`, check: v => num(v, B.lookMinutes, 'minutes')},
     weekly: {label: 'Weekly look', hint: 'true | false: five minutes a week on your rules and goals', fmt: v => (v ? 'On' : 'Off'), check: bool},
@@ -122,11 +285,11 @@ registerArea({
   steps(def, day, ctx) {
     const mine = read(def), which = lookOn(mine, day), at = beforeBed(def, day, ctx, 120)
     if (which === 'month') {
-      const next = goals(obj(ctx).person).filter(g => g.by && g.by >= day).sort((a, b) => (a.by < b.by ? -1 : 1))[0]
-      const due = next ? ` “${next.t.slice(0, 60)}” is due in ${plural(Math.floor(daysBetween(day, next.by) / 7), 'week')}.` : ''
+      const next = mine.goals.filter(g => g.by && g.by >= day).sort((a, b) => (a.by < b.by ? -1 : 1))[0]
+      const due = next ? ` “${next.t.slice(0, 50)}” is due in ${plural(Math.floor(daysBetween(day, next.by) / 7), 'week')}.` : ''
       return [{
         id: 'direction-look', at, label: 'Monthly look-back',
-        do: `${mTxt(mine.lookMinutes)}: read your who-statement, your rules and your goals. Is this still the right direction? Change what is not, and answer in today’s check-in.${due}`,
+        do: `${mTxt(mine.lookMinutes)}: read your mission, your rules and your goals. Is this still the right direction? Change what is not, and answer in today’s check-in.${due}`,
         why: 'The engine holds your direction and reflects it back. It does not supply one.',
       }]
     }
@@ -144,6 +307,7 @@ registerArea({
   fieldEvery: {rightdir: 'month'},
   // no step writes `rightdir`: doing the look-back does not say which way it came out
   done: {},
+  kpis: [{id: 'direction-look', t: 'Monthly look-back done', unit: '', per: 'month', from: {step: 'direction-look'}, target: () => true}],
   simulate,
   review,
   plays: PLAYS,
