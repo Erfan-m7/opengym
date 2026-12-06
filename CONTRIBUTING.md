@@ -72,7 +72,7 @@ Chromium, see the README) and look at the page at phone width in both themes.
 
 ## Reporting bugs and asking questions
 
-Open an [issue](https://github.com/Erfan-m7/opengym/issues) with what you did, what you expected,
+Open an [issue](https://github.com/Erfan-m7/peak-system/issues) with what you did, what you expected,
 what happened, and your browser and OS. For sign-in problems include your `RP_ID` and `ORIGIN`
 (never the contents of `data/`); most of them are an origin mismatch. For anything
 security-related, follow [SECURITY.md](SECURITY.md) instead.

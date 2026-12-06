@@ -91,7 +91,7 @@ and the microphone button is hidden where the browser has none.
 Needs Docker with the Compose plugin.
 
 ```bash
-git clone https://github.com/Erfan-m7/opengym peak-system
+git clone https://github.com/Erfan-m7/peak-system
 cd peak-system
 cp .env.example .env
 docker compose up -d --build

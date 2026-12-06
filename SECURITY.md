@@ -17,10 +17,10 @@ git pull && docker compose up -d --build
 Use GitHub's private vulnerability reporting for this repository: the **Security** tab, then
 **Report a vulnerability**:
 
-<https://github.com/Erfan-m7/opengym/security/advisories/new>
+<https://github.com/Erfan-m7/peak-system/security/advisories/new>
 
 Private reporting has to be enabled in the repository settings for that link to work. If it is
-not, open a normal [issue](https://github.com/Erfan-m7/opengym/issues) that says only that you
+not, open a normal [issue](https://github.com/Erfan-m7/peak-system/issues) that says only that you
 need a private channel for a security report, with no details and no reproduction, and wait for a
 reply there.
 

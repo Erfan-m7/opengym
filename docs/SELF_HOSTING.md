@@ -13,7 +13,7 @@ an issue.
 Requirements: [Docker](https://docs.docker.com/get-docker/) with the Compose plugin.
 
 ```bash
-git clone https://github.com/Erfan-m7/opengym peak-system
+git clone https://github.com/Erfan-m7/peak-system
 cd peak-system
 cp .env.example .env
 docker compose up -d --build

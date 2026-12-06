@@ -195,7 +195,7 @@ export default function Settings() {
     <p className="da-about">
       Peak System is free software (AGPL-3.0), built
       on <a href="https://github.com/DuarteSantos8/openGym" target="_blank" rel="noopener noreferrer">openGym</a>
-      {' · '}<a href="https://github.com/Erfan-m7/opengym" target="_blank" rel="noopener noreferrer">Source</a><br />
+      {' · '}<a href="https://github.com/Erfan-m7/peak-system" target="_blank" rel="noopener noreferrer">Source</a><br />
       exercise data: hasaneyldrm/exercises-dataset
     </p>
 
