@@ -224,9 +224,17 @@ function cleanDefinition(raw) {
   if (typeof d.built === 'string' && /^\d{4}-\d\d-\d\d$/.test(d.built)) out.built = d.built
   for (const k of DEF_PARTS) if (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k])) out[k] = d[k]
   if (out.sleep) delete out.sleep.trade
+  // A shared plan says which areas are on, never what is inside them: an area's own values hold
+  // money amounts, the wardrobe list, courses, the mission and goals, which are the person's own.
+  if (out.areas) {
+    out.areas = Object.fromEntries(Object.entries(out.areas)
+      .filter(([, v]) => v && typeof v === 'object')
+      .slice(0, 40)
+      .map(([id, v]) => [id, {on: !!v.on}]))
+  }
   out.why = {}
   for (const [k, v] of Object.entries(obj(d.why)).slice(0, 200)) {
-    if (typeof v === 'string' && k.length <= ENGINE_BOUNDS.path && !k.startsWith('food.') && k !== 'sleep.trade') out.why[k] = str(v, 300)
+    if (typeof v === 'string' && k.length <= ENGINE_BOUNDS.path && !k.startsWith('food.') && k !== 'sleep.trade' && !/^areas\.[a-z]+\.(?!on$)/.test(k)) out.why[k] = str(v, 300)
   }
   return out
 }
