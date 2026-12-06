@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PLAN_BOUNDS, energy, kcalFloor, buildPlan } from './plan.js'
+import { PLAN_BOUNDS, CARDIO_KINDS, energy, kcalFloor, buildPlan } from './plan.js'
 import {
   PATHS, PLAN_PATHS, PLAN_GROUPS, CONFIG_GROUPS, getPath, setPath, settle, restorePaths, diffPaths, checkChanges, normPlan, normConfig, buildConfig, registerPaths,
 } from './config.js'
@@ -502,7 +502,7 @@ describe('every plan the planner builds passes every check unchanged', () => {
       n++
     }
     expect(n).toBe(12 * 6 * 6 * 5)
-  })
+  }, 30000)   // 2,160 definitions, each through every path's check three times
   it('for every single objective, identity, pace, type, work kind and time preference', () => {
     const all = []
     for (const o of OBJECTIVES) all.push({objectives: [o.id]})
@@ -564,14 +564,14 @@ describe('getPath and setPath', () => {
   it('keeps hours, caffeine and the reading block in step with the sleep times', () => {
     const p = plan(A)
     setPath(p, 'sleep.bed', '00:00')
-    expect(p.sleep).toEqual({wake: '07:30', bed: '00:00', hours: 7.5, caffeine: '15:00'})
+    expect(p.sleep).toEqual({wake: '07:30', bed: '00:00', hours: 7.5, caffeine: '15:00', trade: null})
     expect(p.day.read).toEqual({at: '22:10', minutes: 20})
     setPath(p, 'sleep.bed', '22:30')
-    expect(p.sleep).toEqual({wake: '07:30', bed: '22:30', hours: 9, caffeine: '13:30'})
+    expect(p.sleep).toEqual({wake: '07:30', bed: '22:30', hours: 9, caffeine: '13:30', trade: null})
     expect(p.day.read).toEqual({at: '21:40', minutes: 20})             // ends as the phone goes down, 22:00
     expect(chk('day.read', p.day.read, p, A)).toEqual(ok({at: '21:40', minutes: 20}))
     setPath(p, 'sleep.wake', '06:30')
-    expect(p.sleep).toEqual({wake: '06:30', bed: '22:30', hours: 8, caffeine: '13:30'})
+    expect(p.sleep).toEqual({wake: '06:30', bed: '22:30', hours: 8, caffeine: '13:30', trade: null})
   })
   it('ignores paths that are not in PLAN_PATHS', () => {
     const p = plan(A), before = JSON.stringify(p)
