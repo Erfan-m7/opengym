@@ -181,8 +181,8 @@ function areaCards(p) {
 
 /* ---------- the page ---------- */
 
-// has the app been used (set up, or anything logged) without the engine knowing the person?
-const hasHistory = () => !!state.setup || Object.keys(obj(state.log)).length > 0 || Object.keys(obj(state.w)).length > 0
+/** Has the app been used (set up, or anything logged)? Then it knows things an intake can start from. */
+export const hasHistory = () => !!state.setup || Object.keys(obj(state.log)).length > 0 || Object.keys(obj(state.w)).length > 0
 
 /** Everything the intake page shows.
     → {status, live, known: answers were saved before,

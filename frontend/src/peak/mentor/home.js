@@ -30,6 +30,7 @@ import { weekBudget } from '../engine/schedule.js'
 import { area, known } from '../engine/areas/index.js'
 import { editKind, actDecide } from '../engine/areas/page.js'
 import { worthIt, COURSE_STATUS } from '../engine/areas/courses.js'
+import { hasHistory } from './intake.js'
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -246,7 +247,7 @@ const LONG = ['identity.who', 'areas.direction.mission']
 const isDays = (path, v) => /days$/i.test(path) && Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 0 && d <= 6)
 const pct = v => Math.round(v * 100) + '%'
 
-function planRow(r, live, cfg) {
+function planRow(r, live) {
   const v = r.value
   const out = {path: r.path, label: r.label, value: v, valueTxt: filled(r.valueTxt) || 'Not set', why: r.why, hint: r.hint, explain: POLICY_T[r.path] || ''}
   out.wide = out.valueTxt.length > 22
@@ -278,16 +279,14 @@ function planRow(r, live, cfg) {
   out.link = link ? Object.assign({}, link, {label: out.can ? '' : `Change it on ${link.t}`}) : null
   out.arrange = live ? arrange : null
   if (kind === 'arrange') out.linkLabel = live ? 'Arrange' : ''
-  void cfg
   return out
 }
 
 function planModel(live) {
   const m = definitionModel(live ? 'live' : 'draft')
   if (!m) return null
-  const cfg = config()
   const sections = m.sections.map(s => {
-    const rows = s.rows.map(r => planRow(r, live, cfg))
+    const rows = s.rows.map(r => planRow(r, live))
     if (s.id !== 'areas') return {id: s.id, t: s.t, rows, groups: null, note: SECTION_NOTE[s.id] || ''}
     // the areas' own values, one group per area: the ones that are on first
     const ids = [...new Set(s.rows.map(r => r.area))]
@@ -313,8 +312,6 @@ const SECTION_NOTE = {
 }
 
 /* ---------- the page ---------- */
-
-const hasHistory = () => !!state.setup || Object.keys(obj(state.log)).length > 0 || Object.keys(obj(state.w)).length > 0
 
 /** Everything the Mentor's home shows.
     → {status, statusTxt, live,
