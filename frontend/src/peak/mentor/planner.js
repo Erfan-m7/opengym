@@ -893,25 +893,33 @@ export function setPath(plan, path, value) {
   return plan
 }
 
-/** Check a proposal's changes in order against a working copy of the plan, so that each change is
-    judged with the earlier ones applied (a split and its days, calories and protein).
+/** Check a proposal's changes against a working copy of the plan, in order, so that each change is
+    judged with the earlier ones applied (a split and its days, calories and protein). A change
+    that fails gets one more try after the others, so the order of a dependent pair does not matter.
     → {ok: every change passed, plan: the copy with the passing changes applied,
-       changes: [{path, to}] normalised, dropped: [{path, why}]}. The plan given is not touched. */
+       changes: [{path, to}] normalised and in the order they must be applied,
+       dropped: [{path, why}]}. The plan given is not touched. */
 export function checkChanges(changes, plan, profile) {
   const work = clone(plan) || {}, out = [], dropped = []
+  let todo = []
   for (const c of Array.isArray(changes) ? changes : []) {
-    const path = c && typeof c === 'object' ? c.path : undefined, def = typeof path === 'string' && Object.hasOwn(PLAN_PATHS, path) ? PLAN_PATHS[path] : null
-    if (!def) {
-      dropped.push({path: String(path), why: 'Not something a proposal can change.'})
-      continue
+    const path = c && typeof c === 'object' ? c.path : undefined
+    if (typeof path === 'string' && Object.hasOwn(PLAN_PATHS, path)) todo.push({path, to: c.to})
+    else dropped.push({path: String(path), why: 'Not something a proposal can change.'})
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const failed = []
+    for (const c of todo) {
+      const r = PLAN_PATHS[c.path].check(c.to, work, profile)
+      if (!r.ok) {
+        failed.push(pass ? {path: c.path, why: r.why} : c)
+        continue
+      }
+      setPath(work, c.path, r.value)
+      out.push({path: c.path, to: r.value})
     }
-    const r = def.check(c.to, work, profile)
-    if (!r.ok) {
-      dropped.push({path, why: r.why})
-      continue
-    }
-    setPath(work, path, r.value)
-    out.push({path, to: r.value})
+    if (pass) dropped.push(...failed)
+    todo = failed
   }
   return {ok: !dropped.length && out.length > 0, plan: work, changes: out, dropped}
 }

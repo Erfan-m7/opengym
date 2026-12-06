@@ -1022,17 +1022,41 @@ describe('checkChanges', () => {
   })
   it('drops what does not pass, with the reason, and keeps the rest', () => {
     const p = plan(A)
-    const r = checkChanges([{path: 'train.days', to: [1, 2, 4, 5]}, {path: 'train.split', to: 'ul4'}, {path: 'food.kcal', to: 900}, {path: 'food.bmr', to: 1}, null, {to: 5}], p, A)
+    const r = checkChanges([{path: 'food.kcal', to: 900}, {path: 'food.bmr', to: 1}, {path: 'train.steps', to: 8200}, null, {to: 5}, {path: 'sleep.bed', to: '03:00'}], p, A)
     expect(r.ok).toBe(false)
-    expect(r.changes).toEqual([{path: 'train.split', to: 'ul4'}])
+    expect(r.changes).toEqual([{path: 'train.steps', to: 8000}])
     expect(r.dropped).toEqual([
-      {path: 'train.days', why: 'Full body, 3 days covers 3 days. Change the split first.'},
-      {path: 'food.kcal', why: 'Under the floor of 1,720 kcal: the plan never goes below resting need.'},
       {path: 'food.bmr', why: 'Not something a proposal can change.'},
       {path: 'undefined', why: 'Not something a proposal can change.'},
       {path: 'undefined', why: 'Not something a proposal can change.'},
+      {path: 'food.kcal', why: 'Under the floor of 1,720 kcal: the plan never goes below resting need.'},
+      {path: 'sleep.bed', why: 'That leaves under 6 hours in bed.'},
     ])
-    expect(r.plan.train).toMatchObject({split: 'ul4', days: [1, 3, 5]})
+    expect(r.plan.train.steps).toBe(8000)
+    expect(r.plan.food.kcal).toBe(2030)
+  })
+  it('a dependent pair passes in either order, and comes back in the order to apply it', () => {
+    const p = plan(A)
+    // adding a day: the days fail first (full body covers 3), pass once the split is in
+    const up = checkChanges([{path: 'train.days', to: [1, 2, 4, 5]}, {path: 'train.split', to: 'ul4'}], p, A)
+    expect(up.ok).toBe(true)
+    expect(up.changes).toEqual([{path: 'train.split', to: 'ul4'}, {path: 'train.days', to: [1, 2, 4, 5]}])
+    // dropping a day: the split fails first (it covers 2, the plan has 3)
+    const down = checkChanges([{path: 'train.split', to: 'full2'}, {path: 'train.days', to: [1, 4]}], p, A)
+    expect(down.ok).toBe(true)
+    expect(down.changes).toEqual([{path: 'train.days', to: [1, 4]}, {path: 'train.split', to: 'full2'}])
+    expect(down.plan.train).toMatchObject({days: [1, 4], split: 'full2'})
+    // each change of the result passes when applied one after the other
+    let w = plan(A)
+    for (const c of down.changes) {
+      expect(PLAN_PATHS[c.path].check(c.to, w, A)).toEqual({ok: true, value: c.to})
+      w = setPath(w, c.path, c.to)
+    }
+    // a pair that can never hold is dropped after the second try
+    const never = checkChanges([{path: 'train.days', to: [1, 2, 3, 4, 5]}, {path: 'train.split', to: 'ul4'}], p, A)
+    expect(never.ok).toBe(false)
+    expect(never.changes).toEqual([{path: 'train.split', to: 'ul4'}])
+    expect(never.dropped).toEqual([{path: 'train.days', why: 'Upper / lower, 4 days covers 4 days. Change the split first.'}])
   })
   it('one fewer day, then the split that fits, passes in that order', () => {
     const p4 = prof({training: {daysPerWeek: 4}}), pl = plan(p4)
