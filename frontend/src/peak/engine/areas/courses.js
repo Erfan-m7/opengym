@@ -16,7 +16,7 @@
 //    days: [0–6]}                        the weekdays its hours fall on; [] spreads them over all seven
 //
 // Pure; imports kit.js only.
-import { obj, isObj, fin, r1, r2, n3, hTxt, plural, yes, no, text, num, money, list, dows, oneOf, WEEKS_PER_MONTH } from './kit.js'
+import { obj, isObj, fin, r1, r2, n3, hTxt, plural, yes, no, text, num, money, list, dows, oneOf, shareOn, WEEKS_PER_MONTH } from './kit.js'
 
 export const COURSE_BOUNDS = {
   max: 5,                                   // courses in a definition
@@ -97,12 +97,8 @@ export const acceptedCourses = def => coursesOf(def).filter(c => c.status === 'a
 /** The minutes of a course that fall on a weekday: its weekly hours split evenly over its days
     (all seven when none are given), so the seven days add up to exactly its weekly minutes. */
 export function courseMinutes(course, dow) {
-  const c = obj(course), total = fin(c.hoursPerWeek) ? Math.round(c.hoursPerWeek * 60) : 0
-  const ds = Array.isArray(c.days) && c.days.length ? c.days : [0, 1, 2, 3, 4, 5, 6]
-  const order = [1, 2, 3, 4, 5, 6, 0].filter(d => ds.includes(d)), i = order.indexOf(dow)
-  if (i < 0 || total <= 0) return 0
-  const base = Math.floor(total / order.length)
-  return base + (i < total - base * order.length ? 1 : 0)
+  const c = obj(course)
+  return shareOn(fin(c.hoursPerWeek) ? c.hoursPerWeek * 60 : 0, c.days, dow)
 }
 
 const nonNeg = v => (fin(v) && v > 0 ? v : 0)
@@ -158,7 +154,7 @@ export function coursePlay(course, index = 0) {
   return {
     id: `career-course-${index + 1}`, kind: 'course', t: String(c.name || 'Course').slice(0, CB.name), size: 1,
     cost: {minutes: Math.round(nonNeg(c.hoursPerWeek) * 60), money: r2(nonNeg(c.cost) / months), effort: 3},
-    benefit: `You say it unlocks: ${String(c.unlocks || '').slice(0, CB.unlocks)} That is your aim, not a promise; across many countries more schooling goes with higher earnings on average, which says nothing about any one course.`,
+    benefit: `You say it unlocks: ${String(c.unlocks || '').slice(0, CB.unlocks).replace(/[.\s]+$/, '')}. That is your aim, not a promise: on average more schooling goes with higher earnings, and that says nothing about any one course.`,
     first: Math.round((fin(c.firstBenefit) ? c.firstBenefit : nonNeg(c.weeks)) * 7), lasts: 'holds', evidence: 'l',
     course: c,
     verify: Array.isArray(c.verify) ? c.verify.slice() : [],

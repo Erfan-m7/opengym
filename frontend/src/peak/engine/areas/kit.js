@@ -168,6 +168,17 @@ export function workOn(def, dowN) {
   return {start: w.start, end: w.end, minutes: span(w.start, w.end)}
 }
 
+/** The minutes of a weekly total that fall on one weekday when it is split evenly over `ds`
+    (all seven when the list is empty): whole minutes that add up to exactly the total, the
+    odd ones going to the first days from Monday. */
+export function shareOn(total, ds, dowN) {
+  const list = Array.isArray(ds) && ds.length ? ds : [0, 1, 2, 3, 4, 5, 6]
+  const order = [1, 2, 3, 4, 5, 6, 0].filter(d => list.includes(d)), i = order.indexOf(dowN)
+  if (i < 0 || !fin(total) || total <= 0) return 0
+  const t = Math.round(total), base = Math.floor(t / order.length)
+  return base + (i < t - base * order.length ? 1 : 0)
+}
+
 /* ---------- the calendar ---------- */
 
 /** The date a pure function works from: ctx.today, ctx.day or ctx.now when given, else today's. */
