@@ -24,7 +24,8 @@ export const LIFT_EX = {
   'Dumbbell shoulder press': '0405'   // dumbbell seated shoulder press
 }
 
-/** Program accessories (PROG[*].acc names) → one or more library exercises, in order. */
+/** The default program's accessories, by name → one or more library exercises, in order.
+    (A generated program names its accessories' exercises itself: acc.exIds.) */
 export const ACC_EX = {
   'Lateral raise': ['0334'],                    // dumbbell lateral raise
   'Plank': ['2135'],                            // weighted front plank: same hold, without the plate

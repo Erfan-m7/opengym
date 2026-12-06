@@ -308,9 +308,15 @@ const MINDFUL = ['mind', 'career', 'intellectual', 'builder']
     Training: the preferred time when it fits, then evening (30 minutes after getting home), morning
     (30 minutes after waking), midday; never inside fixed or shift work hours on a work day (nor
     inside the commute either side, unless {strict: false}) and never ending within 2 hours of bed.
-    `fits` is false when no time passes both rules (buildPlan then moves the wake time). Focus: one or two blocks of 60 or 90 minutes from 15 minutes into the work
-    day, inside its first half; with no work, two hours after waking. Reading: at the time asked;
-    'evening' ends as the wind-down starts, 'bed' ends as the phone goes down, 30 minutes before bed. */
+    `fits` is false when no time passes both rules (buildPlan then moves the wake time).
+    With no work on the training days, evening is 10.5 hours after waking and midday 5 hours after.
+    Focus: one block (two on a hard pace, or on a steady pace with a mind, career, Intellectual or
+    Builder choice) of 90 minutes (60 on a gentle pace without such a choice), from 15 minutes into
+    the work day and inside its first half; with no work, two hours after waking, or 45 minutes
+    after a morning session. A block that would overlap training starts 15 minutes after it.
+    Reading: at the time asked: 'morning' 30 minutes after waking, 'lunch' at the midpoint of the
+    work day (5.5 hours after waking with no work), 'evening' ending as the wind-down starts (an
+    hour before bed), 'bed' ending as the phone goes down, 30 minutes before bed. */
 export function dayShape(profile, sleep = sleepPlan(profile), train = trainPlan(profile), {strict = true} = {}) {
   const p = ready(profile)
   if (!p || !sleep || !train) return null
