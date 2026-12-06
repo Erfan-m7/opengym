@@ -5,7 +5,10 @@
    schemas; everything else (model, max_tokens, effort, betas) is decided here. Requests are
    rebuilt field by field from an allowlist, so nothing the client adds (a model, a server
    tool, an API parameter) can reach Anthropic. Tools are never executed here: the browser runs
-   them and sends the results back as the next request. Prompt content is never logged. */
+   them and sends the results back as the next request. Prompt content is never logged.
+
+   One Anthropic-hosted tool can be switched on by the owner: web search (AI_WEB_SEARCH=1). The
+   client may then send `web: true`, and nothing more; the tool definition is written here. */
 import Anthropic from '@anthropic-ai/sdk';
 import { json, readBody, HttpError, isPlainObject } from './http.js';
 
@@ -18,7 +21,7 @@ export const AI_LIMITS = Object.freeze({
   maxBodyBytes: 18 * MB,          // whole request body, images included
   maxMessages: 24,
   maxSystemBytes: 8 * KB,
-  maxTools: 8,
+  maxTools: 16,
   maxToolSchemaBytes: 4 * KB,
   maxToolDescriptionBytes: 1 * KB,
   maxToolResultBytes: 48 * KB,
@@ -27,6 +30,16 @@ export const AI_LIMITS = Object.freeze({
     mediaTypes: Object.freeze(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
     maxInputBytes: 2 * MB,        // decoded bytes per image as sent over the wire
     maxCount: 6,
+  }),
+  // Web search, when the owner has switched it on. Searches are billed per use on top of tokens.
+  web: Object.freeze({
+    maxUses: 3,                   // searches Claude may run in one relay call
+    maxResumes: 2,                // times a turn the API paused mid-search is continued
+    maxSources: 20,               // entries in the `sources` list sent to the browser
+    maxResults: 30,               // results accepted back per search-result block
+    maxCitations: 60,             // citations accepted back per text block
+    maxFieldBytes: 16 * KB,       // a url, title, quoted passage or index
+    maxEncryptedBytes: 256 * KB,  // one result's encrypted page content
   }),
 });
 
@@ -39,6 +52,11 @@ const DEFAULT_EFFORT = { fast: 'low', complex: 'medium' };
 const MAX_TOKENS = { fast: 8000, complex: 16000 };
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+// The web search tool as this server defines it. `allowed_callers: ['direct']` keeps the search
+// a plain tool call, so the only blocks it adds to a reply are the two accepted below (no code
+// execution blocks, no container to carry between requests).
+const WEB_SEARCH_TOOL = Object.freeze({ type: 'web_search_20260318', name: 'web_search', max_uses: AI_LIMITS.web.maxUses, allowed_callers: Object.freeze(['direct']) });
+const WEB_ERRORS = ['invalid_tool_input', 'unavailable', 'max_uses_exceeded', 'too_many_requests', 'query_too_long', 'request_too_large'];
 // One upstream attempt may run this long; with one retry a call can take about twice that,
 // which is what the nginx proxy_read_timeout in web/nginx.conf is sized for.
 const UPSTREAM_TIMEOUT_MS = 280_000;
@@ -69,6 +87,8 @@ export function loadAIConfig(env = process.env) {
     concurrency: 2,
     // Retry a request the safety classifiers decline on the model Anthropic recommends for it.
     fallback: !/^(0|false|no|off)$/i.test((env.AI_REFUSAL_FALLBACK || '').trim()),
+    // Off unless asked for: lets a call that sends `web: true` use Anthropic's web search tool.
+    web: /^(1|true|yes|on)$/i.test((env.AI_WEB_SEARCH || '').trim()),
   };
 }
 
