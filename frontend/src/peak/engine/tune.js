@@ -28,7 +28,7 @@ import { state } from '../store.js'
 import { hm, clock, toMin, nice } from '../util.js'
 import { simChartModel } from '../sim.js'
 import { area } from './areas/index.js'
-import { PATHS, checkChanges, getPath } from './config.js'
+import { PATHS, checkChanges, getPath, setPath } from './config.js'
 import { SPLIT_FOR, SPLITS, PLAN_BOUNDS } from './plan.js'
 import { areaOrder } from './schedule.js'
 import { draftOf, config, person, setDraftSim, goLiveBlock, setChangeSim } from './commands.js'
@@ -98,6 +98,25 @@ function remediesFor(flag, cfg, p, sim) {
   return out.sort((a, b) => REMEDIES.indexOf(a.kind) - REMEDIES.indexOf(b.kind))
 }
 
+// The schema's check for a set of ops. checkChanges() judges them one at a time, which is right
+// for a definition that already holds; a remedy for one that does not (a session that fits
+// nowhere at its length) can need two values to move together, each wrong without the other. So
+// when ops are dropped, the set is applied to a copy and every op must pass its own check against
+// the definition that results. Nothing gets through that the schema would refuse in that definition.
+function checked(ops, config, person) {
+  const r = checkChanges(ops, config, person)
+  if (!r.dropped.length || ops.length < 2 || ops.some(o => !Object.hasOwn(PATHS, o.path))) return r
+  const next = JSON.parse(JSON.stringify(config))
+  for (const o of ops) setPath(next, o.path, o.to)
+  const out = []
+  for (const o of ops) {
+    const c = PATHS[o.path].check(o.to, next, person)
+    if (!c.ok || JSON.stringify(c.value) !== JSON.stringify(getPath(next, o.path))) return r
+    out.push({path: o.path, to: c.value})
+  }
+  return {ok: true, config: next, plan: next, changes: out, ops: out, dropped: []}
+}
+
 const better = (a, b) => blocksOf(a).length < blocksOf(b).length || (blocksOf(a).length === blocksOf(b).length && a.readiness > b.readiness)
 
 /** The next adjustment for a simulated definition, or null when no remedy helps.
@@ -106,7 +125,7 @@ const better = (a, b) => blocksOf(a).length < blocksOf(b).length || (blocksOf(a)
 export function tuneStep(config, person, model, sim, opts = {}) {
   for (const flag of sim.flags.filter(f => f.level === 'block').concat(sim.flags.filter(f => f.level === 'warn'))) {
     for (const c of remediesFor(flag, config, person, sim)) {
-      const r = checkChanges(c.ops, config, person)
+      const r = checked(c.ops, config, person)
       if (!r.changes.length) continue
       const next = simulate(r.config, person, model, optsFor(opts))
       if (!better(next, sim)) continue

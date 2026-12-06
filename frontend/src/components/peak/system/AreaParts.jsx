@@ -211,8 +211,8 @@ function Wardrobe({ m }) {
   const [t, setT] = useState('')
   const [st, setSt] = useState('replace')
   if (!w) return null
-  const add = e => {
-    e.preventDefault()
+  // not a <form>: the state picker's buttons would submit it
+  const add = () => {
     if (!t.trim()) return
     if (!actWardrobeAdd(t, st).error) setT('')
   }
@@ -232,11 +232,12 @@ function Wardrobe({ m }) {
         </ul>
       )}
       {w.live && !w.full && (
-        <form className="card ar-wform" onSubmit={add}>
-          <TextField value={t} maxLength={w.maxLen} placeholder="A navy blazer that fits" aria-label="Wardrobe item" onChange={e => setT(e.target.value)} />
+        <div className="card ar-wform" role="group" aria-label="Add an item">
+          <TextField value={t} maxLength={w.maxLen} placeholder="A navy blazer that fits" aria-label="Wardrobe item"
+            onChange={e => setT(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} />
           <Segmented options={w.states.map(s => ({ value: s.id, label: s.t }))} value={st} onChange={setSt} />
-          <Button variant="tinted" size="sm" type="submit" disabled={!t.trim()}>Add to the list</Button>
-        </form>
+          <Button variant="tinted" size="sm" type="button" disabled={!t.trim()} onClick={add}>Add to the list</Button>
+        </div>
       )}
       <p className="sect-f">{w.budget} {w.note}</p>
     </Sec>
