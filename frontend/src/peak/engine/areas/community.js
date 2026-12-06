@@ -7,7 +7,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, r1, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  text, num, dow, time, oneOf, slotAt, dowOf, nthOf, past, logOf, ticksOf, reviewDay,
+  text, num, dow, time, oneOf, afterWake, dowOf, nthOf, past, logOf, ticksOf, reviewDay,
 } from './kit.js'
 import { isTime } from '../person.js'
 
@@ -118,7 +118,7 @@ registerArea({
     const mine = read(def)
     if (!mine.name || !falls(mine, dowOf(day), day)) return []
     return [{
-      id: 'community-go', at: mine.at || slotAt('midday', def, day, ctx), label: mine.name.slice(0, 40),
+      id: 'community-go', at: mine.at || afterWake(def, day, ctx, 390), label: mine.name.slice(0, 40),
       do: `${mTxt(mine.minutes)} with ${mine.name}. Turning up is the whole step.`,
       why: 'You chose this commitment. The engine keeps its time in the week and counts the times you went; it claims nothing more.',
     }]

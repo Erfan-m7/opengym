@@ -12,7 +12,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
-  text, num, dow, slot, isSlot, slotAt, slotTxt, asDate, readDate, niceDate, today, dowOf, daysBetween,
+  text, num, dow, slot, isSlot, slotAt, slotTxt, hard, afterWake, beforeBed, asDate, readDate, niceDate, today, dowOf, daysBetween,
   past, logOf, reviewDay,
 } from './kit.js'
 
@@ -160,11 +160,12 @@ registerArea({
     feedbackDay: {label: 'Feedback day', hint: '0 (Sunday) to 6, or null for none: ask for feedback on one piece', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true})},
     rehearse: {label: 'Coming up', hint: `null, or {t: what it is, up to ${B.rehearse} characters; on: its date, YYYY-MM-DD}; a rehearsal aloud is planned on the ${B.rehearseDays} days before it`, fmt: v => (v ? `${v.t}, ${niceDate(v.on)}` : 'Nothing'), check: rehearseCheck},
   },
-  // the paragraph at its time; the spoken repetition, the feedback and a rehearsal as time to find
+  // the paragraph at its clock time (a named slot is time to find); the spoken repetition, the
+  // feedback and a rehearsal as time to find
   blocks(def, dowN, person, ctx) {
     const mine = read(def), day = obj(ctx).day
     if (!mine.on) return []
-    const out = [{id: 'write', kind: 'step', t: 'Write one paragraph', at: slotAt(mine.writeAt, def, day), minutes: mine.writeMinutes}]
+    const out = [{id: 'write', kind: 'step', t: 'Write one paragraph', at: hard(mine.writeAt), minutes: mine.writeMinutes}]
     if (toGo(mine, day) && dowOf(day) === dowN) out.push({id: 'rehearse', kind: 'step', t: 'Rehearse aloud', at: null, minutes: B.rehearseMinutes})
     else if (mine.speakDay === dowN) out.push({id: 'speak', kind: 'step', t: 'Say it aloud', at: null, minutes: mine.speakMinutes})
     if (mine.feedbackDay === dowN) out.push({id: 'feedback', kind: 'step', t: 'Ask for feedback', at: null, minutes: B.feedbackMinutes})
@@ -179,13 +180,13 @@ registerArea({
     }]
     if (n) {
       out.push({
-        id: 'comms-rehearse', at: slotAt('evening', def, day, ctx), label: 'Rehearse aloud',
+        id: 'comms-rehearse', at: beforeBed(def, day, ctx, 135), label: 'Rehearse aloud',
         do: `${mine.rehearse.t} is in ${plural(n, 'day')}. Say it through once, out loud, start to finish, and time it.`,
         why: 'A run-through aloud is practice you can hear. Practice with feedback is necessary, not sufficient; nothing more is claimed.',
       })
     } else if (mine.speakDay === d) {
       out.push({
-        id: 'comms-speak', at: slotAt('evening', def, day, ctx), label: 'Say it aloud',
+        id: 'comms-speak', at: beforeBed(def, day, ctx, 135), label: 'Say it aloud',
         do: `${mTxt(mine.speakMinutes)}: record yourself explaining one idea, play it back once, and note one thing to change.`,
         why: 'Hearing yourself back is practice with feedback. How much practice explains depends on the field; it is necessary, not sufficient.',
       })
@@ -193,7 +194,7 @@ registerArea({
     if (mine.feedbackDay === d) {
       const who = told(obj(ctx).person, 'comms').feedback
       out.push({
-        id: 'comms-feedback', at: slotAt('midday', def, day, ctx), label: 'Ask for feedback',
+        id: 'comms-feedback', at: afterWake(def, day, ctx, 375), label: 'Ask for feedback',
         do: `Send one piece from this week to ${who === 'ai' ? 'an AI' : who === 'person' ? 'someone' : 'a person or an AI'} with one question: what was unclear? Then change one thing.`,
         why: 'Specific feedback is what turns repetition into practice. The engine gives structure; it does not write your messages for you.',
       })

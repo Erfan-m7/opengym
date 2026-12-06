@@ -9,7 +9,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, slotAt, today, dowOf, nthOf, daysBetween, readDate, niceDate,
+  bool, num, dow, beforeBed, today, dowOf, nthOf, daysBetween, readDate, niceDate,
   ticksOf, used, reviewDay, lastOn, personOf,
 } from './kit.js'
 
@@ -120,7 +120,7 @@ registerArea({
     return mine.weekly ? [{id: 'glance', kind: 'step', t: 'Rules and goals', at: null, minutes: B.weekMinutes}] : []
   },
   steps(def, day, ctx) {
-    const mine = read(def), which = lookOn(mine, day), at = slotAt('evening', def, day, ctx)
+    const mine = read(def), which = lookOn(mine, day), at = beforeBed(def, day, ctx, 120)
     if (which === 'month') {
       const next = goals(obj(ctx).person).filter(g => g.by && g.by >= day).sort((a, b) => (a.by < b.by ? -1 : 1))[0]
       const due = next ? ` “${next.t.slice(0, 60)}” is due in ${plural(Math.floor(daysBetween(day, next.by) / 7), 'week')}.` : ''

@@ -53,7 +53,7 @@ export function areasModel() {
     if (a.core && AREA[a.id]) {
       r.tile = tileModel(AREA[a.id], e, n)
       r.line = on ? r.tile.line : a.sub
-    } else r.line = a.built ? a.sub : a.sub
+    } else r.line = a.sub
     r.state = !a.built ? 'Not built yet' : on ? 'On' : 'Off'
     return r
   }
@@ -219,8 +219,9 @@ function editKind(row) {
 function decidedRows(id, which) {
   const m = definitionModel(which)
   if (!m) return []
-  const own = Object.hasOwn(PLAN_PATHS_OF, id) ? PLAN_PATHS_OF[id] : []
-  const rows = m.sections.flatMap(s => s.rows).filter(r => (r.area === id && r.path !== `areas.${id}.on`) || own.includes(r.path))
+  const own = Object.hasOwn(PLAN_PATHS_OF, id) ? PLAN_PATHS_OF[id] : [], a = area(id), pre = `areas.${id}.`
+  // the area's own values are the ones its `paths` lists now
+  const rows = m.sections.flatMap(s => s.rows).filter(r => (r.area === id && r.path.startsWith(pre) && Object.hasOwn(a.paths, r.path.slice(pre.length))) || own.includes(r.path))
   // the planner's values first, in the order above, then the area's own
   rows.sort((x, y) => (own.includes(x.path) ? own.indexOf(x.path) : 99) - (own.includes(y.path) ? own.indexOf(y.path) : 99))
   return rows.map(r => {

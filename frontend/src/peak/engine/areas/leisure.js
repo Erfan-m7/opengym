@@ -10,7 +10,7 @@ import { weekBudget } from '../schedule.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r2, hTxt, mTxt, DAY_NAMES, part, turnOn, told, pick, isDow, inRange,
-  text, num, dow, time, slotAt, today, dowOf, past, logOf, ticksOf, used, reviewDay, lastOn,
+  text, num, dow, time, afterWake, today, dowOf, past, logOf, ticksOf, used, reviewDay, lastOn,
 } from './kit.js'
 
 export const LEISURE_BOUNDS = {
@@ -141,14 +141,14 @@ registerArea({
     const mine = read(def), d = dowOf(day), out = [], rest = told(obj(ctx).person, 'leisure').rest.slice(0, 2).map(clean).filter(Boolean)
     if (mine.hobbyDay === d) {
       out.push({
-        id: 'leisure-hobby', at: mine.hobbyAt || slotAt('midday', def, day, ctx), label: (mine.hobby || 'Hobby time').slice(0, 40),
+        id: 'leisure-hobby', at: mine.hobbyAt || afterWake(def, day, ctx, 480), label: (mine.hobby || 'Hobby time').slice(0, 40),
         do: `${mTxt(mine.hobbyMinutes)} of ${mine.hobby ? mine.hobby : 'something you do for its own sake'}. It is in the plan, so it is not taken from anything.`,
         why: 'Protected so that work and study do not quietly fill it. Nothing more is claimed.',
       })
     }
     if (mine.restDay === d) {
       out.push({
-        id: 'leisure-rest', at: slotAt('midday', def, day, ctx), label: 'Rest window',
+        id: 'leisure-rest', at: afterWake(def, day, ctx, 510), label: 'Rest window',
         do: `${hTxt(mine.restMinutes / 60)} with nothing planned${rest.length ? `: ${rest.join(', ')}, or nothing at all` : ''}. No catching up.`,
         why: 'One window a week that nothing else may book. Afterwards, answer whether it was restoring: your answers are the evidence here.',
       })

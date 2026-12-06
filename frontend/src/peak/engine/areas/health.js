@@ -11,7 +11,7 @@
 import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, isObj, plural, part, isOn, turnOn, told, pick, inRange, yes, no, text, num, list, slot, isSlot, slotAt, slotTxt,
+  obj, isObj, plural, part, isOn, turnOn, told, pick, inRange, yes, no, text, num, list, slot, isSlot, slotAt, slotTxt, hard,
   today, dowOf, monthsBetween, readDate, monthYear, past, logOf, ticksOf, used, reviewDay, personOf,
 } from './kit.js'
 
@@ -171,11 +171,11 @@ registerArea({
       check: v => list(v, B.routines, routineCheck),
     },
   },
-  // five minutes for each listed routine, at its time
+  // five minutes for each listed routine: at its clock time, or to find that day when it has a named slot
   blocks(def, dowN, person, ctx) {
     const mine = read(def)
     if (!mine.on) return []
-    return mine.routines.map((r, i) => ({id: `routine${i + 1}`, kind: 'routine', t: r.t, at: slotAt(r.at, def, obj(ctx).day), minutes: B.minutes}))
+    return mine.routines.map((r, i) => ({id: `routine${i + 1}`, kind: 'routine', t: r.t, at: hard(r.at), minutes: B.minutes}))
   },
   // each routine at its time; and on a Monday, the most overdue visit to book
   steps(def, day, ctx) {

@@ -19,6 +19,12 @@ const run = (p, c = cfg(p), model = null, o = {}) => simulate(c, p, model, {from
 const ids = s => s.flags.map(f => f.id)
 // a definition with values put in place without the schema's check: what "somehow violates" means
 const forced = (p, edit) => { const c = cfg(p); edit(c); return c }
+// put a stand-in for an area in the registry for one test, and the real one back after it
+function standIn(def, fn) {
+  const real = {...area(def.id)}
+  registerArea(def)
+  try { fn() } finally { registerArea(real) }
+}
 const CAL = {n: 30, at: MON, adherence: {}, bedDrift: 0, trainRate: null, needAdj: 0}
 
 beforeEach(() => {
@@ -66,7 +72,7 @@ describe('simulate: three people', () => {
     expect(s.series.weight[12]).toEqual({w: 12, v: 65.31, lo: 62.04, hi: 68.58})
     expect(s.budget.byArea).toMatchObject({sleep: 56, career: 45, train: 4})
     expect([s.budget.free, s.budget.over]).toEqual([53.33, 0])
-    expect(s.week1.map(d => d.free)).toEqual([4.75, 5.75, 4.75, 5.75, 4.75, 13.83, 13.75])
+    expect(s.week1.map(d => d.free)).toEqual([4.83, 5.33, 4.83, 5.33, 4.83, 14.08, 14.08])
     expect(s.series.kept.map(x => x.v)).toEqual(new Array(12).fill(0.8))
     expect(s.series.sleep[0]).toEqual({w: 1, v: 8, plan: 8})
     expect(s.series.load[0]).toMatchObject({w: 1, sessions: 3})
@@ -129,17 +135,14 @@ describe('simulate: feasibility, one flag at a time', () => {
     expect(f.text).toMatch(/overlap by 30 minutes on Mon, Wed and Fri\.$/)
   })
   it('a week that asks for more than 168 hours blocks, on the block that found no room', () => {
-    registerArea({id: 'community', built: true, defaults: () => ({on: true}), blocks: () => [{id: 'club', kind: 'step', t: 'Club night', at: null, minutes: 900}]})
-    try {
+    standIn({id: 'community', built: true, defaults: () => ({on: true}), blocks: () => [{id: 'club', kind: 'step', t: 'Club night', at: null, minutes: 900}], simulate: () => ({flags: []}), steps: () => [], plays: []}, () => {
       const c = forced(OFFICE, x => { x.areas.community = {on: true} })
       const s = run(OFFICE, c), f = s.flags.find(x => x.id === 'over')
       expect(s.budget.over).toBeGreaterThan(0)
       expect(f).toMatchObject({level: 'block', path: 'areas.community.on', area: 'community', fix: [{path: 'areas.community.on', to: false}]})
       expect(f.text).toMatch(/^The week as planned asks for .+ more than its 168 hours: there is no room left for club night\.$/)
       expect(s.flags.find(x => x.id === 'no-free')).toMatchObject({level: 'warn', text: 'No free time is left on every day.'})
-    } finally {
-      registerArea({id: 'community', built: false, defaults: () => ({on: false}), blocks: () => []})
-    }
+    })
   })
   it('a night shorter than the sleep the person needs warns, and the fix moves bedtime earlier', () => {
     const c = cfg(OFFICE)
@@ -341,16 +344,16 @@ describe('simulate: return over time and early wins', () => {
     if (off) expect(playsInPlace(c, OFFICE, {started: {[off.id]: MON}}).map(p => p.id)).not.toContain(off.id)   // its area is off
   })
   it('an area’s own simulation is merged: flags with their area, outcomes, series, returns', () => {
-    registerArea({
-      id: 'money', built: true, defaults: () => ({on: true}),
+    const usual = run(OFFICE).readiness
+    standIn({
+      id: 'money', built: true, defaults: () => ({on: true}), blocks: () => [], steps: () => [], plays: [],
       simulate: (def, ctx) => ({
         flags: [{level: 'warn', path: 'areas.money.on', text: `Fixed costs are above income over ${ctx.weeks} weeks.`}, {level: 'loud', text: 'A note.'}, {text: ''}],
         outcomes: [{id: 'runway', label: 'Months covered', now: 1, lo: 2, hi: 3, unit: 'months'}, {id: 'bad', lo: 'x', hi: 2}],
         series: {saved: [{w: 0, v: 0}, {w: 1, v: 60}], 'no good': [{w: 0, v: 1}]},
         returns: [{id: 'money-saved', t: 'Saved', unit: 'saved', perWeek: 60}],
       }),
-    })
-    try {
+    }, () => {
       const c = forced(OFFICE, x => { x.areas.money = {on: true} }), s = run(OFFICE, c)
       expect(s.flags.filter(x => x.area === 'money')).toEqual([
         {id: 'money-1', level: 'warn', path: 'areas.money.on', area: 'money', text: 'Fixed costs are above income over 12 weeks.'},
@@ -360,10 +363,8 @@ describe('simulate: return over time and early wins', () => {
       expect(s.series['money.saved']).toEqual([{w: 0, v: 0}, {w: 1, v: 60}])
       expect(Object.keys(s.series)).not.toContain('money.no good')
       expect(s.returns.find(x => x.id === 'money-saved')).toMatchObject({area: 'money', perWeek: 60, atHorizon: 720, atYear: 3120})
-      expect(s.readiness).toBeLessThan(run(OFFICE).readiness)
-    } finally {
-      registerArea({id: 'money', built: false, defaults: () => ({on: false}), simulate: () => ({flags: []})})
-    }
+      expect(s.readiness).toBe(usual - 8)
+    })
   })
 })
 

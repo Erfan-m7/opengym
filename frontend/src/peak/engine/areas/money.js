@@ -8,11 +8,10 @@
 // its `money-check` step takes that step's place (peak/char.js steps the older one aside).
 // The self-investment budget set here is what Career checks a course's price against.
 import { registerArea } from './base.js'
-import { nightOf } from '../clock.js'
 import { FIRST } from './plays8.js'
 import {
   obj, fin, r1, r2, n3, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  num, dow, money, times, shift, slotAt, today, dowOf, monthsBetween, readDate, niceDate,
+  num, dow, money, times, shift, beforeBed, today, dowOf, monthsBetween, readDate, niceDate,
   past, logOf, ticksOf, used, reviewDay, busiestDow, lastOn, personOf, WEEKS_PER_MONTH,
 } from './kit.js'
 
@@ -204,13 +203,12 @@ registerArea({
     checkDay: {label: 'Money check day', hint: '0 (Sunday) to 6', fmt: v => DAY_NAMES[v], check: v => dow(v)},
     reviewDate: {label: 'Monthly review date', hint: 'the day of the month, 1 to 28', fmt: v => `The ${ordinal(v)} of the month`, check: v => num(v, B.reviewDate)},
   },
-  // ten minutes on the check day, where Today has always put the money check (ten and a half
-  // hours after waking); an hour to find on the monthly review date
+  // ten minutes to find on the check day (its step sits where Today has always put the money
+  // check, ten and a half hours after waking); an hour to find on the monthly review date
   blocks(def, dowN, person, ctx) {
     const mine = read(def), day = obj(ctx).day, out = []
     if (!mine.on) return out
-    const n = nightOf(def, day)
-    if (dowN === mine.checkDay) out.push({id: 'moneycheck', kind: 'step', t: 'Money check', at: n ? shift(n.wake, 630) : null, minutes: 10})
+    if (dowN === mine.checkDay) out.push({id: 'moneycheck', kind: 'step', t: 'Money check', at: null, minutes: 10})
     if (day && +day.slice(8) === mine.reviewDate && dowOf(day) === dowN) out.push({id: 'moneyreview', kind: 'step', t: 'Monthly money review', at: null, minutes: 60})
     return out
   },
@@ -220,7 +218,7 @@ registerArea({
       out.push({id: 'money-check', at: shift(wake, 630), label: 'Money check', do: `10 minutes: what came in, what went out, one thing to change.${mine.cap ? ` Spending against your cap of ${n3(mine.cap)} a week.` : ''}`, why: 'Added by the engine, not from your guide: a short weekly look is what keeps the numbers on the Money page true.'})
     }
     if (+day.slice(8) === mine.reviewDate) {
-      out.push({id: 'money-month', at: slotAt('evening', def, day, ctx), label: 'Monthly money review', do: 'An hour: update income, fixed costs, spending and savings on the Money page, then look at months covered and months to your goal.', why: 'The projections are arithmetic on these figures and nothing else, so they are only as good as the figures.'})
+      out.push({id: 'money-month', at: beforeBed(def, day, ctx, 105), label: 'Monthly money review', do: 'An hour: update income, fixed costs, spending and savings on the Money page, then look at months covered and months to your goal.', why: 'The projections are arithmetic on these figures and nothing else, so they are only as good as the figures.'})
     }
     return out
   },

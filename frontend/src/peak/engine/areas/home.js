@@ -7,7 +7,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   isObj, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, isDow, inRange, yes, no,
-  text, num, dow, list, slotAt, workOn, dowOf, ticksOf, used, reviewDay, busiestDow, lastOn,
+  text, num, dow, list, shift, afterWake, beforeBed, workOn, dowOf, ticksOf, used, reviewDay, busiestDow, lastOn,
 } from './kit.js'
 
 export const HOME_BOUNDS = {
@@ -161,7 +161,7 @@ registerArea({
   // the day's tasks as one step, and the admin slot on its day
   steps(def, day, ctx) {
     const mine = read(def), d = dowOf(day), todo = mine.tasks.filter(x => x.day === d), out = []
-    const at = slotAt(workOn(def, d) ? 'evening' : 'midday', def, day, ctx)
+    const at = workOn(def, d) ? beforeBed(def, day, ctx, 195) : afterWake(def, day, ctx, 150)
     if (todo.length) {
       const total = todo.reduce((a, x) => a + x.minutes, 0)
       out.push({
@@ -171,7 +171,7 @@ registerArea({
       })
     }
     if (mine.admin && mine.admin.day === d) {
-      out.push({id: 'home-admin', at, label: 'Admin slot', do: `${mTxt(mine.admin.minutes)} for paperwork, bills and errands. Start with the oldest thing.`, why: 'One fixed slot keeps admin from interrupting the rest of the week. Added by the engine, not from your guide.'})
+      out.push({id: 'home-admin', at: shift(at, 15), label: 'Admin slot', do: `${mTxt(mine.admin.minutes)} for paperwork, bills and errands. Start with the oldest thing.`, why: 'One fixed slot keeps admin from interrupting the rest of the week. Added by the engine, not from your guide.'})
     }
     return out
   },

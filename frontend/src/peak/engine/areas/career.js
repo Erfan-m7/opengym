@@ -16,7 +16,7 @@ import { weekBudget } from '../schedule.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, r2, n3, hTxt, mTxt, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
-  bool, num, dow, dows, times, shift, slotAt, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
+  bool, num, dow, dows, times, shift, afterWake, beforeBed, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
   past, logOf, ticksOf, used, reviewDay, WEEKS_PER_MONTH,
 } from './kit.js'
 import { coursesCheck, coursesOf, acceptedCourses, courseMinutes, worthIt, coursePlays, COURSE_BOUNDS } from './courses.js'
@@ -243,7 +243,7 @@ registerArea({
     const mine = read(def), d = dowOf(day), w = workOn(def, d), wd = workDays(def), out = []
     const K = told(obj(ctx).person, 'career'), {wake} = times(def, day, ctx)
     const first = [1, 2, 3, 4, 5, 6, 0].find(x => wd.includes(x))
-    const spare = slotAt(w ? 'evening' : 'midday', def, day, ctx)
+    const spare = w ? beforeBed(def, day, ctx, 165) : afterWake(def, day, ctx, 210)
     if (w && mine.markers) {
       out.push({id: 'career-start', at: w.start, label: 'Start work', do: 'Before mail or chat, write down the one thing that has to be done today.', why: 'A marked start and stop keep work inside its hours. Added by the engine, not from your guide.'})
       out.push({id: 'career-stop', at: w.end, label: 'Stop work', do: 'Write tomorrow’s first task, close everything, and stop.', why: 'Hours that run over come out of the rest of the day. Tick it when you stop on time; your check-in keeps the count.'})

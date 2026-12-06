@@ -14,7 +14,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, plural, mTxt, hTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
-  bool, text, num, dow, list, shift, slotAt, workOn, dowOf, past, logOf, reviewDay,
+  bool, text, num, dow, list, shift, slotAt, afterWake, beforeBed, workOn, dowOf, past, logOf, reviewDay,
 } from './kit.js'
 
 export const AI_BOUNDS = {
@@ -50,9 +50,10 @@ function read(def) {
 }
 const hasWork = def => { const w = obj(obj(def).day).work; return !!w && Array.isArray(w.days) && w.days.length > 0 }
 // the daily task: an hour into work on a work day; with no work days at all, every day at midday
+// ({at, soft}: soft when it is not inside work, so its minutes are time to find); null on a day off
 function taskAt(def, dowN, day, ctx) {
   const w = workOn(def, dowN)
-  return w ? shift(w.start, 60) : hasWork(def) ? null : slotAt('midday', def, day, ctx)
+  return w ? {at: shift(w.start, 60), soft: false} : hasWork(def) ? null : {at: slotAt('midday', def, day, ctx), soft: true}
 }
 // minutes a week the listed tasks save, by the person's own estimates: the ones that worked or partly worked
 const saved = mine => mine.tasks.filter(x => (x.worked === 'yes' || x.worked === 'partly') && fin(x.saves)).reduce((a, x) => a + x.saves, 0)
@@ -165,25 +166,25 @@ registerArea({
   blocks(def, dowN, person, ctx) {
     const mine = read(def), out = []
     if (!mine.on) return out
-    const at = mine.daily ? taskAt(def, dowN, obj(ctx).day) : null
-    if (at) out.push({id: 'aitask', kind: 'step', t: 'One task with AI', at, minutes: B.taskMinutes})
+    const task = mine.daily ? taskAt(def, dowN, obj(ctx).day) : null
+    if (task) out.push({id: 'aitask', kind: 'step', t: 'One task with AI', at: task.soft ? null : task.at, minutes: B.taskMinutes})
     if (mine.buildDay === dowN) out.push({id: 'aibuild', kind: 'step', t: 'Build something small', at: null, minutes: mine.buildMinutes})
     return out
   },
   steps(def, day, ctx) {
-    const mine = read(def), d = dowOf(day), out = [], at = mine.daily ? taskAt(def, d, day, ctx) : null
+    const mine = read(def), d = dowOf(day), out = [], task = mine.daily ? taskAt(def, d, day, ctx) : null
     const careful = told(obj(ctx).person, 'ai').approved === 'yes' ? '' : ' ' + CAUTION
     const next = mine.tasks.find(x => !x.worked)
-    if (at) {
+    if (task) {
       out.push({
-        id: 'ai-task', at, label: 'One task with AI',
+        id: 'ai-task', at: task.at, label: 'One task with AI',
         do: `${next ? `Try: ${next.t}.` : 'Pick one real task from today.'} State it precisely, do it with AI, and check the result before you use it.${careful}`,
         why: 'In studies, AI help raised output on some tasks, more for the less experienced; the size depends on the task and the person. What you use is your responsibility.',
       })
     }
     if (mine.buildDay === d) {
       out.push({
-        id: 'ai-build', at: slotAt(workOn(def, d) ? 'evening' : 'midday', def, day, ctx), label: 'Build something small',
+        id: 'ai-build', at: workOn(def, d) ? beforeBed(def, day, ctx, 165) : afterWake(def, day, ctx, 270), label: 'Build something small',
         do: `${mTxt(mine.buildMinutes)}: automate or build one small thing you do by hand each week, then note on the AI page whether it worked and what it saves.${careful}`,
         why: 'Fluency comes from building on your own work. Only your own estimate of the time saved is counted.',
       })

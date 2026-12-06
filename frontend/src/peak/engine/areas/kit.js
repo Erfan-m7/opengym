@@ -159,6 +159,12 @@ export function slotAt(v, def, day, ctx) {
   const {wake, bed} = times(def, day, ctx)
   return v === 'morning' ? shift(wake, 45) : v === 'evening' ? shift(bed, -150) : shift(wake, 360)
 }
+/** Where a block is fixed in the day: a clock time holds its place; a named slot is only a
+    suggestion for when, so its minutes are time to find that day (at: null) and cannot clash. */
+export const hard = v => (isTime(v) ? v : null)
+/** A nominal time for a step with no time of its own: minutes after waking, or before bed. */
+export const afterWake = (def, day, ctx, m) => shift(times(def, day, ctx).wake, m)
+export const beforeBed = (def, day, ctx, m) => shift(times(def, day, ctx).bed, -m)
 export const slotTxt = v => (isTime(v) ? v : (SLOTS.find(s => s.id === v) || {t: String(v)}).t.toLowerCase())
 
 /** The work hours a definition plans for a weekday: {start, end, minutes}, or null on a day off. */
