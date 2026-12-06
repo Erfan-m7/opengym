@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { PLAN_BOUNDS, CARDIO_KINDS, energy, kcalFloor, buildPlan } from './plan.js'
+import { PLAN_BOUNDS, CARDIO_KINDS, energy, buildPlan } from './plan.js'
 import {
   PATHS, PLAN_PATHS, PLAN_GROUPS, CONFIG_GROUPS, getPath, setPath, settle, restorePaths, diffPaths, checkChanges, normPlan, normConfig, buildConfig, registerPaths,
 } from './config.js'
 import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './person.js'
-import { layoutFor, normLayout, DEFAULT_LAYOUT } from './layout.js'
+import { DEFAULT_LAYOUT } from './layout.js'
 import { CM } from '../char.js'
 import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION } from '../gymrec.js'
-import { buildProgram, SPLITS as PROGRAM_SPLITS } from './program.js'
-import { AREA_IDS, charDefaults } from '../store.js'
+import { buildProgram } from './program.js'
+import { AREA_IDS } from '../store.js'
 import { AREAS, area, registerArea } from './areas/index.js'
 import { POLICY_BOUNDS, policyDefaults } from './person.js'
 

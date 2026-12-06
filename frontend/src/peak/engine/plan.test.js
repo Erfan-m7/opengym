@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
-  PLAN_BOUNDS, SPLITS, SPLIT_FOR, DAY_PATTERNS, CARDIO_KINDS, IDENTITY_LINES,
+  PLAN_BOUNDS, SPLITS, SPLIT_FOR, DAY_PATTERNS, IDENTITY_LINES,
   trainGoal, wantMode, noDeficit, stepsFor, activityFactor, energy, kcalFloor, macros, sleepPlan, trainPlan, dayShape, identityPlan,
   buildPlan,
 } from './plan.js'
 import { PLAN_PATHS, buildConfig } from './config.js'
-import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './person.js'
-import { layoutFor, normLayout, DEFAULT_LAYOUT } from './layout.js'
+import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, READ_TIMES } from './person.js'
+import { layoutFor, normLayout } from './layout.js'
 import { CM } from '../char.js'
-import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION } from '../gymrec.js'
+import { GOALS } from '../gymrec.js'
 import { buildProgram, SPLITS as PROGRAM_SPLITS } from './program.js'
 import { AREA_IDS, charDefaults } from '../store.js'
 
@@ -23,9 +23,6 @@ const LOW = prof({body: {age: 25, sex: 'f', cm: 175, kg: 54}})                  
 const SHIFT = prof({objectives: ['fitness'], work: {kind: 'shift', days: [1, 2, 3, 4], start: '22:00', end: '06:00', commute: 20}})
 const FREE = prof({objectives: ['mind', 'strength'], identities: ['intellectual', 'strong'], who: 'Builds things that last', work: {kind: 'none'}, mind: {read: 30, readAt: 'bed'}})
 const plan = (p, o) => buildPlan(p, {now: NOW, ...o})
-const chk = (path, v, pl, p) => PLAN_PATHS[path].check(v, pl, p)
-const ok = value => ({ok: true, value})
-const bad = r => { expect(r.ok).toBe(false); expect(typeof r.why).toBe('string'); expect(r.why.length).toBeGreaterThan(3); return r.why }
 
 describe('what the objectives ask for', () => {
   it('trainGoal: the first training objective, then an identity, then fitness', () => {
