@@ -512,7 +512,7 @@ export function normEngine(raw) {
 export function engineFromMentor(old) {
   try {
     const m = obj(old)
-    const has = isObj(m.profile) || isObj(m.plan) || (Array.isArray(m.proposals) && m.proposals.length) || typeof m.weekly === 'string'
+    const has = isObj(m.profile) || isObj(m.plan) || (Array.isArray(m.proposals) && m.proposals.length > 0) || (typeof m.weekly === 'string' && DAY_KEY.test(m.weekly))
     if (!has) return null
     const plan = isObj(m.plan) && m.plan.v === 1 ? m.plan : null
     return {

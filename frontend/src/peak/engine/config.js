@@ -600,7 +600,7 @@ export function checkChanges(changes, config, person) {
   for (const c of Array.isArray(changes) ? changes : []) {
     const path = c && typeof c === 'object' ? c.path : undefined
     if (typeof path === 'string' && Object.hasOwn(PATHS, path)) todo.push({path, to: c.to})
-    else dropped.push({path: String(path), why: 'Not something a change can set.'})
+    else dropped.push({path: String(path), why: 'Not something a proposal can change.'})
   }
   for (let pass = 0; pass < 2; pass++) {
     const failed = []
