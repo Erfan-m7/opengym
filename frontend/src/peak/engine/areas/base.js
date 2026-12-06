@@ -67,6 +67,11 @@
  *           Plays: what can be done here, each with its cost and return (see Play below).
  * @property {string} limits   Limits: where the engine stops, as text shown to the person.
  *
+ * The eight core areas also carry what already exists for them, by delegation:
+ * @property {() => object|null} [life]   the LIFE entry (goals, fields, coaching rules, charts)
+ * @property {() => Array} [goals]        its goals, [[id, label, measure(e)]]
+ * @property {(e: string, n: object) => Array} [coach]   its insights for the day e (n = nums())
+ *
  * FieldDef: the shape of an entry of FIELDS in peak/store.js. One of
  *   {t: 'Label', o: [[value, 'Option'], …]}            one tap: 2 to 6 options; value is a whole
  *                                                      number 0–99 or a short lower-case string
@@ -116,11 +121,6 @@
  *           the quantity it accumulates, from the person's own numbers (minutes of practice a day,
  *           an amount saved a month): what the playbook's "cost of waiting" is computed from.
  *           Hours and amounts only, never income. Leave it out when nothing accumulates.
- *
- * The eight core areas also carry what already exists for them, by delegation:
- * @property {() => object|null} [life]   the LIFE entry (goals, fields, coaching rules, charts)
- * @property {() => Array} [goals]        its goals, [[id, label, measure(e)]]
- * @property {(e: string, n: object) => Array} [coach]   its insights for the day e (n = nums())
  */
 
 export const GROUPS = [
@@ -165,11 +165,14 @@ function blank([id, t, group, sub, core]) {
   return {
     id, t, group, sub, core: !!core, built: false,
     model: none,
+    modelDefs: {},
     defaults: () => ({on: false}),
     paths: {},
     blocks: none,
     steps: none,
     fields: [],
+    fieldDefs: {},
+    done: {},
     simulate: () => ({flags: []}),
     review: none,
     plays: [],
@@ -189,14 +192,236 @@ export function area(id) { return (typeof id === 'string' && Object.hasOwn(BY_ID
 /** The areas of one group, in order. */
 export function areasIn(group) { return AREAS.filter(a => a.group === group) }
 
+/* ---------- small pure helpers (this module imports nothing) ---------- */
+
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
+const fin = v => typeof v === 'number' && Number.isFinite(v)
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+const text = (x, max) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+const isTime = t => typeof t === 'string' && /^\d\d:\d\d$/.test(t) && +t.slice(0, 2) < 24 && +t.slice(3) < 60
+const toNum = x => (fin(x) ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : NaN)
+
+/* ---------- signals: check-in fields an area declares ---------- */
+
+/** The ids of FIELDS in peak/store.js. Repeated here because this module imports nothing;
+    store.test.js keeps the two in step. An area cannot declare a field with one of these ids. */
+export const CORE_FIELD_IDS = ['mood', 'energy', 'phone', 'train', 'steps', 'protein', 'veg', 'crea', 'caf', 'out', 'social', 'stress', 'drinks', 'water', 'vice', 'blocks', 'sun', 'skin']
+export const FIELD_ID = /^[a-z][a-z0-9]{1,11}$/
+export const STEP_ID = /^[a-z][a-z0-9_-]{0,23}$/
+export const PLAY_ID = /^[a-z][a-z0-9_-]{0,31}$/
+export const MODEL_ID = /^[a-z][a-zA-Z0-9]{0,23}$/
+export const AREA_BOUNDS = {fieldLabel: 40, optionLabel: 24, options: 6, fields: 8, model: 16, text: 200, textMax: 400, item: 80, items: 10, itemsMax: 20, money: 10000000}
+
+/** The fields areas have declared: id → FieldDef, cleaned. store.js merges them into FIELDS. */
+export const AREA_FIELDS = {}
+/** Field id → the id of the area that declared it. */
+export const FIELD_AREA = {}
+const fieldHooks = []
+
+/** fn(id, def) now for every declared field, and again for each later one (store.js: FIELDS). */
+export function onField(fn) {
+  fieldHooks.push(fn)
+  for (const id of Object.keys(AREA_FIELDS)) fn(id, AREA_FIELDS[id])
+}
+
+const optValue = v => (Number.isInteger(v) && v >= 0 && v <= 99) || (typeof v === 'string' && /^[a-z][a-z0-9]{0,11}$/.test(v))
+
+/** A FieldDef made safe, or null when it is not one. */
+export function cleanField(d) {
+  if (!isObj(d)) return null
+  const t = text(d.t, AREA_BOUNDS.fieldLabel)
+  if (!t) return null
+  if (d.step) return {t, step: 1, unit: text(d.unit, 16) || 'time'}
+  const o = (Array.isArray(d.o) ? d.o : [])
+    .filter(x => Array.isArray(x) && optValue(x[0]) && text(x[1], AREA_BOUNDS.optionLabel))
+    .slice(0, AREA_BOUNDS.options)
+    .map(x => [x[0], text(x[1], AREA_BOUNDS.optionLabel)])
+  if (o.length < 2 || new Set(o.map(x => x[0])).size !== o.length) return null
+  if (d.multi) return o.every(x => Number.isInteger(x[0])) ? {t, multi: 1, o} : null
+  return {t, o}
+}
+
+/* ---------- model: the answers an area needs from the person ---------- */
+
+export const MODEL_KINDS = ['number', 'text', 'choice', 'time', 'money', 'bool', 'list']
+
+/** A ModelDef made safe, or null when it is not one. */
+export function cleanModelDef(d) {
+  if (!isObj(d) || !MODEL_KINDS.includes(d.kind)) return null
+  const t = text(d.t, 60)
+  if (!t) return null
+  const out = {t, kind: d.kind}
+  if (text(d.hint, 160)) out.hint = text(d.hint, 160)
+  if (text(d.unit, 16)) out.unit = text(d.unit, 16)
+  if (d.kind === 'number' || d.kind === 'money') {
+    out.min = fin(d.min) ? d.min : 0
+    out.max = fin(d.max) && d.max >= out.min ? d.max : d.kind === 'money' ? AREA_BOUNDS.money : Math.max(out.min, 1000000)
+    if (fin(d.step) && d.step > 0) out.step = d.step
+    out.def = fin(d.def) ? clamp(d.def, out.min, out.max) : null
+  } else if (d.kind === 'text') {
+    out.maxLen = Number.isInteger(d.maxLen) && d.maxLen > 0 ? Math.min(d.maxLen, AREA_BOUNDS.textMax) : AREA_BOUNDS.text
+    out.def = text(d.def, out.maxLen)
+  } else if (d.kind === 'choice') {
+    out.options = (Array.isArray(d.options) ? d.options : [])
+      .filter(o => isObj(o) && typeof o.id === 'string' && o.id && o.id.length <= 24 && text(o.t, 60))
+      .slice(0, 12)
+      .map(o => (text(o.sub, 120) ? {id: o.id, t: text(o.t, 60), sub: text(o.sub, 120)} : {id: o.id, t: text(o.t, 60)}))
+    if (out.options.length < 2) return null
+    out.def = out.options.some(o => o.id === d.def) ? d.def : ''
+  } else if (d.kind === 'time') {
+    out.def = isTime(d.def) ? d.def : ''
+  } else if (d.kind === 'bool') {
+    out.def = d.def === true
+  } else {
+    out.maxLen = Number.isInteger(d.maxLen) && d.maxLen > 0 ? Math.min(d.maxLen, AREA_BOUNDS.text) : AREA_BOUNDS.item
+    out.max = Number.isInteger(d.max) && d.max > 0 ? Math.min(d.max, AREA_BOUNDS.itemsMax) : AREA_BOUNDS.items
+    out.def = (Array.isArray(d.def) ? d.def : []).map(x => text(x, out.maxLen)).filter(Boolean).slice(0, out.max)
+  }
+  return out
+}
+
+// one answer against its ModelDef: the bounded value, or undefined when it is not an answer
+function answer(d, v) {
+  if (v === undefined || v === null) return undefined
+  if (d.kind === 'number' || d.kind === 'money') {
+    const n = toNum(v)
+    if (Number.isNaN(n)) return undefined
+    const r = d.step ? Math.round(n / d.step) * d.step : n
+    return clamp(Math.round(r * 100) / 100, d.min, d.max)
+  }
+  if (d.kind === 'text') return text(v, d.maxLen) || undefined
+  if (d.kind === 'choice') return d.options.some(o => o.id === v) ? v : undefined
+  if (d.kind === 'time') return isTime(v) ? v : undefined
+  if (d.kind === 'bool') return typeof v === 'boolean' ? v : undefined
+  if (!Array.isArray(v)) return undefined
+  return [...new Set(v.map(x => text(x, d.maxLen)).filter(Boolean))].slice(0, d.max)
+}
+
+// a stored value of an area whose modelDefs are not registered (yet): plain data of bounded size,
+// kept so that an early normalize() cannot lose it; checked against the real table on the next read
+function plain(v) {
+  if (typeof v === 'boolean') return v
+  if (fin(v)) return v
+  if (typeof v === 'string') return text(v, AREA_BOUNDS.textMax) || undefined
+  if (Array.isArray(v)) return v.filter(x => typeof x === 'string').map(x => text(x, AREA_BOUNDS.text)).filter(Boolean).slice(0, AREA_BOUNDS.itemsMax)
+  return undefined
+}
+
+/** The person's stored answers for one area, bounded by its modelDefs: only real answers are
+    kept ({} when there are none). person.js calls it from normPerson for every area. */
+export function normAnswers(areaId, raw) {
+  const a = area(areaId), out = {}
+  if (!a || !isObj(raw)) return out
+  const defs = a.modelDefs, ids = Object.keys(defs)
+  if (ids.length) {
+    for (const id of ids) {
+      const v = Object.hasOwn(raw, id) ? answer(defs[id], raw[id]) : undefined
+      if (v !== undefined) out[id] = v
+    }
+    return out
+  }
+  for (const id of Object.keys(raw).filter(k => MODEL_ID.test(k)).slice(0, AREA_BOUNDS.model)) {
+    const v = plain(raw[id])
+    if (v !== undefined) out[id] = v
+  }
+  return out
+}
+
+/** person.areas made safe: {[areaId]: {[fieldId]: value}}, known areas only, answers only. */
+export function normAreaAnswers(raw) {
+  const out = {}
+  if (!isObj(raw)) return out
+  for (const a of AREAS) {
+    if (!Object.hasOwn(raw, a.id)) continue
+    const v = normAnswers(a.id, raw[a.id])
+    if (Object.keys(v).length) out[a.id] = v
+  }
+  return out
+}
+
+/** What the engine knows about the person in one area: every modelDefs field, the stored answer
+    where there is one and the field's default where not. For blocks(), steps() and defaults(). */
+export function known(person, areaId) {
+  const a = area(areaId), out = {}
+  if (!a) return out
+  const got = normAnswers(areaId, isObj(person) && isObj(person.areas) ? person.areas[areaId] : null)
+  for (const [id, d] of Object.entries(a.modelDefs)) out[id] = Object.hasOwn(got, id) ? got[id] : Array.isArray(d.def) ? d.def.slice() : d.def
+  return out
+}
+
+/** The model face made from an area's modelDefs: one row per field,
+    {id, t, kind, value, answered, options?, unit?, hint?, min?, max?, step?, maxLen?}. */
+export function modelRows(areaId, person) {
+  const a = area(areaId)
+  if (!a) return []
+  const got = normAnswers(areaId, isObj(person) && isObj(person.areas) ? person.areas[areaId] : null), all = known(person, areaId)
+  return Object.entries(a.modelDefs).map(([id, d]) => {
+    const {def, ...rest} = d   // eslint-disable-line no-unused-vars
+    return {id, ...rest, value: all[id], answered: Object.hasOwn(got, id)}
+  })
+}
+
+/* ---------- steps: what ticking one writes ---------- */
+
+/** Step id → {field, value, skip?, area}: the check-in field ticking an area's step sets.
+    peak/run.js reads it beside its own table for the core steps. */
+export const STEP_DONE = {}
+
+function cleanDone(x, areaId) {
+  const out = {}
+  if (!isObj(x)) return out
+  for (const [id, d] of Object.entries(x)) {
+    if (!STEP_ID.test(id) || !isObj(d) || typeof d.field !== 'string' || !FIELD_ID.test(d.field) || !optValue(d.value)) continue
+    out[id] = Object.assign({field: d.field, value: d.value, area: areaId}, optValue(d.skip) ? {skip: d.skip} : null)
+  }
+  return out
+}
+
+/* ---------- registration ---------- */
+
 /** Fill in an area. def = {id, ...faces}: the faces given replace the blank ones; id, group and
     core cannot be changed, and an unknown id is ignored. Returns the registered area, or null.
-    Safe to call at a module's top level. */
+    Safe to call at a module's top level.
+    What is declared as data is cleaned here: fieldDefs join the field table (onField), modelDefs
+    bound person.areas[id] (and make the model face when none is given), done joins STEP_DONE, and
+    every play gets its `area`. */
 export function registerArea(def) {
   const a = def && typeof def === 'object' ? area(def.id) : null
   if (!a) return null
   const {id, group, core, ...faces} = def   // eslint-disable-line no-unused-vars
   Object.assign(a, faces, {built: def.built !== false})
+  if ('modelDefs' in faces) {
+    const defs = {}
+    for (const [k, d] of Object.entries(isObj(faces.modelDefs) ? faces.modelDefs : {}).slice(0, AREA_BOUNDS.model)) {
+      const c = MODEL_ID.test(k) ? cleanModelDef(d) : null
+      if (c) defs[k] = c
+    }
+    a.modelDefs = defs
+    if (!('model' in faces)) a.model = person => modelRows(a.id, person)
+  }
+  if ('fieldDefs' in faces) {
+    const defs = {}
+    for (const [k, d] of Object.entries(isObj(faces.fieldDefs) ? faces.fieldDefs : {}).slice(0, AREA_BOUNDS.fields)) {
+      const c = FIELD_ID.test(k) && !CORE_FIELD_IDS.includes(k) && (!FIELD_AREA[k] || FIELD_AREA[k] === a.id) ? cleanField(d) : null
+      if (!c) continue
+      defs[k] = c
+      AREA_FIELDS[k] = c
+      FIELD_AREA[k] = a.id
+      for (const fn of fieldHooks) fn(k, c)
+    }
+    a.fieldDefs = defs
+  }
+  if ('fields' in faces) a.fields = (Array.isArray(faces.fields) ? faces.fields : []).filter(f => typeof f === 'string')
+  if ('done' in faces) {
+    for (const k of Object.keys(STEP_DONE)) if (STEP_DONE[k].area === a.id) delete STEP_DONE[k]
+    a.done = cleanDone(faces.done, a.id)
+    for (const [k, d] of Object.entries(a.done)) if (!STEP_DONE[k]) STEP_DONE[k] = d
+  }
+  if ('plays' in faces) {
+    a.plays = (Array.isArray(faces.plays) ? faces.plays : [])
+      .filter(p => isObj(p) && typeof p.id === 'string' && PLAY_ID.test(p.id))
+      .map(p => Object.assign({}, p, {area: a.id}))
+  }
   for (const fn of hooks) fn(a)
   return a
 }
