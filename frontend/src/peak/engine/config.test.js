@@ -75,7 +75,7 @@ describe('PLAN_PATHS', () => {
     expect(f('day.read')).toBe('10:10 pm, 20 min')
     expect(f('identity.areas')).toBe('Food, Training, Sleep')
     expect(f('identity.season')).toBe('Lean out · Hold the calorie target six days in seven. · Same wake time, seven days a week. · Every planned session, every week.')
-    expect(f('layout.nav')).toBe('Overview, Gym, Areas, Simulate, Him, Know')
+    expect(f('layout.nav')).toBe('Overview, Gym, Areas, Playbook, Simulate, Him, Know')
     expect(f('layout.hidden')).toBe('None')
     expect(PLAN_PATHS['train.cardio'].fmt(null)).toBe('None')
     expect(PLAN_PATHS['day.read'].fmt(null)).toBe('None')
@@ -409,7 +409,7 @@ describe('PLAN_PATHS', () => {
     expect(chk('layout.today', DEFAULT_LAYOUT.today, pa, A)).toEqual(ok([...DEFAULT_LAYOUT.today]))
     expect(chk('layout.today', ['water', 'timeline', 'water'], pa, A)).toEqual(ok(['timeline', 'water', 'targets', 'session', 'adjust', 'insights', 'close', 'review']))
     expect(chk('layout.system', ['radar'], pa, A).value.slice(0, 2)).toEqual(['score', 'radar'])
-    expect(chk('layout.nav', ['know', 'gym'], pa, A)).toEqual(ok(['overview', 'know', 'gym', 'areas', 'simulate', 'character']))
+    expect(chk('layout.nav', ['know', 'gym'], pa, A)).toEqual(ok(['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character']))
     expect(bad(chk('layout.today', ['nope'], pa, A))).toBe('Not a known card or page.')
     expect(bad(chk('layout.today', ['score'], pa, A))).toBe('Not a known card or page.')      // a System section is not a Today card
     expect(bad(chk('layout.nav', ['timeline'], pa, A))).toBe('Not a known card or page.')

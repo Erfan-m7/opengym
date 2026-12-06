@@ -17,7 +17,7 @@ afterEach(() => { vi.useRealTimers() })
 
 const TODAY = ['timeline', 'targets', 'water', 'session', 'adjust', 'insights', 'close', 'review']
 const SYSTEM = ['score', 'season', 'map', 'domains', 'experiments', 'rhythm', 'sleep', 'since', 'momentum', 'radar']
-const NAV = ['overview', 'gym', 'areas', 'simulate', 'character', 'know']
+const NAV = ['overview', 'gym', 'areas', 'playbook', 'simulate', 'character', 'know']
 
 describe('the registry', () => {
   it('lists the contract’s ids in the default order', () => {
@@ -38,7 +38,7 @@ describe('the registry', () => {
     expect(new Set(all.map(e => e[0])).size).toBe(all.length)
   })
   it('names a view for every page', () => {
-    expect(Object.values(SYSTEM_PAGES).map(p => p.v)).toEqual(['system', 'gym', 'areas', 'simulate', 'character', 'protocol'])
+    expect(Object.values(SYSTEM_PAGES).map(p => p.v)).toEqual(['system', 'gym', 'areas', 'playbook', 'simulate', 'character', 'protocol'])
     expect(Object.values(MENTOR_PAGES).map(p => p.v)).toEqual(['mentor', 'week', 'profile'])
   })
 })
@@ -56,7 +56,7 @@ describe('normLayout', () => {
     expect(() => l.hidden.push('x')).not.toThrow()
   })
   it('keeps a valid order', () => {
-    const raw = {today: ['timeline', 'water', 'targets', 'insights', 'adjust', 'session', 'review', 'close'], system: [...SYSTEM].reverse(), nav: ['overview', 'know', 'gym', 'areas', 'simulate', 'character'], hidden: ['water', 'radar', 'simulate']}
+    const raw = {today: ['timeline', 'water', 'targets', 'insights', 'adjust', 'session', 'review', 'close'], system: [...SYSTEM].reverse(), nav: ['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character'], hidden: ['water', 'radar', 'simulate']}
     const l = normLayout(raw)
     expect(l.today).toEqual(raw.today)
     expect(l.nav).toEqual(raw.nav)
@@ -66,7 +66,7 @@ describe('normLayout', () => {
     const l = normLayout({today: ['water', 'bogus', 'water', 7, null, 'review'], system: ['sleep'], nav: ['know', 'score']})
     expect(l.today).toEqual(['timeline', 'water', 'review', 'targets', 'session', 'adjust', 'insights', 'close'])
     expect(l.system).toEqual(['score', 'sleep', 'season', 'map', 'domains', 'experiments', 'rhythm', 'since', 'momentum', 'radar'])
-    expect(l.nav).toEqual(['overview', 'know', 'gym', 'areas', 'simulate', 'character'])
+    expect(l.nav).toEqual(['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character'])
   })
   it('forces the fixed first ids to the front', () => {
     const l = normLayout({today: ['water', 'timeline'], system: ['radar', 'sleep', 'score'], nav: ['gym', 'overview']})
@@ -100,7 +100,7 @@ describe('the lists the views map over', () => {
     state.layout = {today: ['timeline', 'water', 'insights'], system: ['score', 'sleep', 'rhythm'], nav: ['overview', 'know'], hidden: ['targets', 'season', 'simulate']}
     expect(todayModules()).toEqual(['timeline', 'water', 'insights', 'session', 'adjust', 'close', 'review'])
     expect(systemModules()).toEqual(['score', 'sleep', 'rhythm', 'map', 'domains', 'experiments', 'since', 'momentum', 'radar'])
-    expect(systemPages()).toEqual(['overview', 'know', 'gym', 'areas', 'character'])
+    expect(systemPages()).toEqual(['overview', 'know', 'gym', 'areas', 'playbook', 'character'])
   })
   it('survive a broken layout in the state', () => {
     state.layout = 'broken'
@@ -139,7 +139,7 @@ describe('adjJoined and halves', () => {
 describe('the switchers', () => {
   it('lists System’s pages with the view each opens', () => {
     expect(sysNavModel('gym').map(x => [x.id, x.v, x.t, x.on])).toEqual([
-      ['overview', 'system', 'Overview', false], ['gym', 'gym', 'Gym', true], ['areas', 'areas', 'Areas', false],
+      ['overview', 'system', 'Overview', false], ['gym', 'gym', 'Gym', true], ['areas', 'areas', 'Areas', false], ['playbook', 'playbook', 'Playbook', false],
       ['simulate', 'simulate', 'Simulate', false], ['character', 'character', 'Him', false], ['know', 'protocol', 'Know', false],
     ])
   })
@@ -151,7 +151,7 @@ describe('the switchers', () => {
   })
   it('follows the stored page order and leaves hidden pages out', () => {
     state.layout = {nav: ['overview', 'know', 'gym'], hidden: ['simulate']}
-    expect(sysNavModel('system').map(x => x.id)).toEqual(['overview', 'know', 'gym', 'areas', 'character'])
+    expect(sysNavModel('system').map(x => x.id)).toEqual(['overview', 'know', 'gym', 'areas', 'playbook', 'character'])
   })
   it('lists the Mentor’s pages: Plan, Week, Profile', () => {
     expect(mentorNavModel('week')).toEqual([
@@ -189,7 +189,7 @@ describe('layoutFor', () => {
     const l = layoutFor({objectives: ['mind']})
     expect(l.today).toEqual(['timeline', 'insights', 'adjust', 'targets', 'water', 'session', 'close', 'review'])
     expect(l.system.slice(0, 4)).toEqual(['score', 'experiments', 'rhythm', 'map'])
-    expect(l.nav).toEqual(['overview', 'know', 'simulate', 'gym', 'areas', 'character'])
+    expect(l.nav).toEqual(['overview', 'know', 'simulate', 'gym', 'areas', 'playbook', 'character'])
     expect(layoutFor({identities: ['intellectual']})).toEqual(l)
   })
   it('better sleep: the sleep and rhythm sections first, Areas early', () => {
@@ -206,7 +206,7 @@ describe('layoutFor', () => {
   it('ranks: the first objective wins, later ones and identities fill in behind it', () => {
     const l = layoutFor({objectives: ['lean', 'mind'], identities: ['intellectual', 'shredded']})
     expect(l.today).toEqual(['timeline', 'targets', 'water', 'insights', 'adjust', 'session', 'close', 'review'])
-    expect(l.nav).toEqual(['overview', 'gym', 'know', 'simulate', 'areas', 'character'])
+    expect(l.nav).toEqual(['overview', 'gym', 'know', 'simulate', 'areas', 'playbook', 'character'])
     expect(l.system.slice(0, 6)).toEqual(['score', 'since', 'momentum', 'experiments', 'rhythm', 'map'])
     const r = layoutFor({objectives: ['mind', 'lean']})
     expect(r.today.slice(0, 5)).toEqual(['timeline', 'insights', 'adjust', 'targets', 'water'])
@@ -266,7 +266,7 @@ describe('arranging by hand', () => {
     actLayoutMove('system', 'sleep', -1)
     expect(systemModules().slice(4, 7)).toEqual(['experiments', 'sleep', 'rhythm'])
     actLayoutMove('nav', 'know', -1)
-    expect(systemPages()).toEqual(['overview', 'gym', 'areas', 'simulate', 'know', 'character'])
+    expect(systemPages()).toEqual(['overview', 'gym', 'areas', 'playbook', 'simulate', 'know', 'character'])
     expect(todayModules()).toEqual(TODAY)
   })
   it('hides and shows a card; locked ones stay', () => {
@@ -286,7 +286,7 @@ describe('arranging by hand', () => {
   })
   it('hides a System page from the switcher', () => {
     actLayoutHide('simulate', true)
-    expect(systemPages()).toEqual(['overview', 'gym', 'areas', 'character', 'know'])
+    expect(systemPages()).toEqual(['overview', 'gym', 'areas', 'playbook', 'character', 'know'])
   })
   it('resets to the default', () => {
     actLayoutMove('today', 'water', 1)

@@ -12,7 +12,7 @@ describe('ROUTES', () => {
       mentor: '/mentor', profile: '/mentor/profile', week: '/mentor/week',
       system: '/system', you: '/system',
       gym: '/system/gym', workout: '/system/gym/workout',
-      areas: '/system/areas', simulate: '/system/simulate', character: '/system/character',
+      areas: '/system/areas', playbook: '/system/playbook', simulate: '/system/simulate', character: '/system/character',
       protocol: '/system/know', know: '/system/know/claims', verdicts: '/system/know/claims',
       settings: '/settings',
     })
