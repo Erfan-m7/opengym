@@ -145,8 +145,9 @@ function valueTxt(r) {
   return String(v)
 }
 
-// the rows of one area: [{id, t, kind, value, valueTxt, answered, can, options?, unit?, hint?, min?, max?, step?, maxLen?}]
-function knowsRows(a, who) {
+/** What the engine knows about the person in one area, as rows the page (and the Mentor's intake)
+    can show and edit with actKnow: [{id, t, kind, value, valueTxt, answered, can, options?, unit?, hint?, min?, max?, step?, maxLen?}] */
+export function knowsRows(a, who) {
   const p = normProfile(who)
   let rows = []
   try { rows = a.model(p) } catch { rows = [] }
@@ -206,8 +207,9 @@ const EDIT_AT_T = {character: 'Him', gym: 'Gym', system: 'Overview'}
 // values the page edits in a section of their own
 const OWN_EDITOR = ['areas.direction.mission', 'areas.direction.kpis']
 
-// how the page edits a value: by what it holds (documented on `paths` in base.js)
-function editKind(row) {
+/** How a page edits a value of the definition, by what it holds (documented on `paths` in base.js):
+    'choice' | 'bool' | 'number' | 'time' | 'text' | 'list' | 'wardrobe' | 'fixed' (no editor). */
+export function editKind(row) {
   const v = row.value
   if (row.path === 'areas.looks.wardrobe') return 'wardrobe'
   if (Array.isArray(row.options) && row.options.length && (typeof v === 'string' || fin(v) || v === null)) return 'choice'

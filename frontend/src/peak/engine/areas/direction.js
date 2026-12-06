@@ -247,7 +247,7 @@ registerArea({
     goal2: goalDef(2), goal2By: byDef(2),
     goal3: goalDef(3), goal3By: byDef(3),
     // which of the three are stretch goals, by number: the intake's switch beside each goal writes it
-    stretch: {t: 'Stretch goals', kind: 'list', max: 3, maxLen: 1, def: [], hint: 'The numbers of the goals above that are a stretch (1, 2 or 3), one a line. A stretch goal may be far beyond what the plan reaches; the engine shows the gap and never lowers it.'},
+    stretch: {t: 'Stretch goals', kind: 'list', max: 3, maxLen: 1, def: [], hint: 'The numbers of the goals above that are a stretch (1, 2 or 3), one a line. The engine shows the gap and never lowers a goal.'},
   },
   defaults: person => ({on: false, mission: clean(told(person, 'direction').mission, B.mission), goals: goalsFrom(person), kpis: [], paths: [], lookDay: 0, lookMinutes: 60, weekly: true}),
   paths: {

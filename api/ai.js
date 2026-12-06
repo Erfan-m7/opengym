@@ -150,6 +150,57 @@ function sanitizeTools(tools, L) {
   });
 }
 
+/* ---------- web search blocks ----------
+   A turn in which Claude searched carries three things the next request must hold unchanged:
+   the `server_tool_use` block (the query), the `web_search_tool_result` block (the results,
+   whose page content is encrypted and only Anthropic can read) and the citations on the text
+   that quotes them. Each is rebuilt here field by field, the same way on the way out
+   (shapeResponse) and on the way back in (validateRequest): known fields of the known types,
+   nothing else. `fail` is called with a reason when a block is not one of them. */
+const direct = c => (isPlainObject(c) && c.type === 'direct' ? { type: 'direct' } : undefined);
+
+function webBlock(b, L, fail) {
+  const s = (v, max, what) => (typeof v === 'string' && bytes(v) <= max ? v : fail(`${what} must be a string of at most ${max} bytes`));
+  if (b.type === 'server_tool_use') {
+    if (b.name !== 'web_search') return fail('only the web_search server tool is accepted');
+    if (!isPlainObject(b.input) || jsonBytes(b.input) > L.maxFieldBytes) return fail('input must be a small object');
+    const out = { type: 'server_tool_use', id: s(b.id, 200, 'id'), name: 'web_search', input: b.input };
+    if (direct(b.caller)) out.caller = direct(b.caller);
+    return out;
+  }
+  if (b.type === 'web_search_tool_result') {
+    let content;
+    if (Array.isArray(b.content)) {
+      if (b.content.length > L.maxResults) return fail(`at most ${L.maxResults} results`);
+      content = b.content.map(r => {
+        if (!isPlainObject(r) || r.type !== 'web_search_result') return fail('content must hold web_search_result blocks');
+        return {
+          type: 'web_search_result', url: s(r.url, L.maxFieldBytes, 'url'), title: s(r.title, L.maxFieldBytes, 'title'),
+          encrypted_content: s(r.encrypted_content, L.maxEncryptedBytes, 'encrypted_content'),
+          page_age: typeof r.page_age === 'string' ? s(r.page_age, 200, 'page_age') : null,
+        };
+      });
+    } else if (isPlainObject(b.content) && b.content.type === 'web_search_tool_result_error' && WEB_ERRORS.includes(b.content.error_code)) {
+      content = { type: 'web_search_tool_result_error', error_code: b.content.error_code };
+    } else return fail('content must be search results or a search error');
+    const out = { type: 'web_search_tool_result', tool_use_id: s(b.tool_use_id, 200, 'tool_use_id'), content };
+    if (direct(b.caller)) out.caller = direct(b.caller);
+    return out;
+  }
+  return null;
+}
+
+// The citations of a text block: web search locations only.
+function webCitations(list, L, fail) {
+  if (!Array.isArray(list) || !list.length) return null;
+  if (list.length > L.maxCitations) return fail(`at most ${L.maxCitations} citations`);
+  const s = (v, what) => (typeof v === 'string' && bytes(v) <= L.maxFieldBytes ? v : fail(`${what} must be a string of at most ${L.maxFieldBytes} bytes`));
+  return list.map(c => {
+    if (!isPlainObject(c) || c.type !== 'web_search_result_location') return fail('only web search citations are accepted');
+    return { type: 'web_search_result_location', url: s(c.url, 'url'), title: typeof c.title === 'string' ? s(c.title, 'title') : null, encrypted_index: s(c.encrypted_index, 'encrypted_index'), cited_text: s(c.cited_text, 'cited_text') };
+  });
+}
+
 function sanitizeBlock(b, role, at, ctx) {
   if (!isPlainObject(b)) bad(`${at} must be an object`);
   if (role === 'user') {
@@ -178,7 +229,17 @@ function sanitizeBlock(b, role, at, ctx) {
     }
   } else {
     // Assistant turns are earlier responses of this relay, echoed back for the next tool round.
-    if (b.type === 'text') return { type: 'text', text: str(b.text, `${at}.text`) };
+    if (b.type === 'text') {
+      const out = { type: 'text', text: str(b.text, `${at}.text`) };
+      // Citations exist only on a reply that searched; without `web` they are not part of the contract.
+      const cites = ctx.web ? webCitations(b.citations, ctx.limits.web, why => bad(`${at}.citations: ${why}`)) : null;
+      if (cites) out.citations = cites;
+      return out;
+    }
+    if (ctx.web) {
+      const web = webBlock(b, ctx.limits.web, why => bad(`${at}: ${why}`));
+      if (web) return web;
+    }
     if (b.type === 'tool_use') {
       if (!NAME_RE.test(str(b.name, `${at}.name`))) bad(`${at}.name is not a tool name`);
       if (!isPlainObject(b.input)) bad(`${at}.input must be an object`);
@@ -198,13 +259,20 @@ function sanitizeBlock(b, role, at, ctx) {
 
 /** Checks a POST /api/ai/messages body and returns a clean copy holding only accepted fields.
  *  Throws HttpError 400 `invalid_request` or 413 `prompt_too_large`. */
-export function validateRequest(body, { limits = AI_LIMITS, fallback = true } = {}) {
+export function validateRequest(body, { limits = AI_LIMITS, fallback = true, web = false } = {}) {
   if (!isPlainObject(body)) bad('body must be a JSON object');
   for (const k of Object.keys(body)) {
-    if (!['tier', 'system', 'messages', 'tools', 'tool_choice', 'output_schema'].includes(k)) bad(`"${k.slice(0, 40)}" is not accepted; the server chooses the model and its settings`);
+    if (!['tier', 'system', 'messages', 'tools', 'tool_choice', 'output_schema', 'web'].includes(k)) bad(`"${k.slice(0, 40)}" is not accepted; the server chooses the model and its settings`);
   }
   if (!limits.tiers.includes(body.tier)) bad(`tier must be one of ${limits.tiers.join(', ')}`);
   const out = { tier: body.tier };
+  // `web: true` asks for the web search tool. It is a switch and nothing else: the tool
+  // definition is the server's (buildParams), and a server tool in `tools` stays refused.
+  if (body.web !== undefined) {
+    if (!web) bad('"web" is not accepted: web lookup is switched off on this server');
+    if (typeof body.web !== 'boolean') bad('web must be true or false');
+    if (body.web) out.web = true;
+  }
 
   if (body.system !== undefined) {
     out.system = str(body.system, 'system');
@@ -213,7 +281,7 @@ export function validateRequest(body, { limits = AI_LIMITS, fallback = true } = 
 
   if (!Array.isArray(body.messages) || !body.messages.length) bad('messages must be a non-empty array');
   if (body.messages.length > limits.maxMessages) bad(`at most ${limits.maxMessages} messages`);
-  const ctx = { limits, fallback, images: 0, imageChars: 0, toolBlocks: false };
+  const ctx = { limits, fallback, web: out.web === true, images: 0, imageChars: 0, toolBlocks: false };
   out.messages = body.messages.map((m, i) => {
     const at = `messages[${i}]`;
     if (!isPlainObject(m) || (m.role !== 'user' && m.role !== 'assistant')) bad(`${at}.role must be "user" or "assistant"`);
@@ -228,6 +296,7 @@ export function validateRequest(body, { limits = AI_LIMITS, fallback = true } = 
   if (out.messages[0].role !== 'user' || out.messages.at(-1).role !== 'user') bad('messages must start and end with a user message');
 
   if (body.tools !== undefined) out.tools = sanitizeTools(body.tools, limits);
+  if (out.web && out.tools && out.tools.some(t => t.name === WEB_SEARCH_TOOL.name)) bad(`a tool cannot be named ${WEB_SEARCH_TOOL.name} when web is on`);
   if (ctx.toolBlocks && !out.tools) bad('tool_use and tool_result blocks need tools');
   if (body.tool_choice !== undefined) {
     const type = isPlainObject(body.tool_choice) ? body.tool_choice.type : null;
@@ -237,6 +306,8 @@ export function validateRequest(body, { limits = AI_LIMITS, fallback = true } = 
   if (body.output_schema !== undefined) {
     if (!isPlainObject(body.output_schema)) bad('output_schema must be a JSON Schema object');
     if (jsonBytes(body.output_schema) > limits.maxOutputSchemaBytes) bad(`output_schema is over ${limits.maxOutputSchemaBytes} bytes`);
+    // A reply that quotes search results carries citations, which a fixed output format cannot hold.
+    if (out.web) bad('output_schema cannot be combined with web');
     out.output_schema = body.output_schema;
   }
 
@@ -261,26 +332,65 @@ export function buildParams(request, config) {
     // included), so the growing prefix is cached. One-shot calls would only pay the write premium.
     params.cache_control = { type: 'ephemeral' };
   }
+  // The one server tool, and only as defined here: nothing about it comes from the client.
+  if (request.web && config.web) params.tools = [...(params.tools || []), { ...WEB_SEARCH_TOOL, allowed_callers: [...WEB_SEARCH_TOOL.allowed_callers] }];
   if (config.fallback) { params.betas = [FALLBACK_BETA]; params.fallbacks = 'default'; }
   return params;
 }
 
-/** Reduces a Messages API response to what the browser needs for its tool loop. */
-export function shapeResponse(message) {
+// Where a searched reply got its facts, for showing to a person: https pages only, each once,
+// short strings, a bounded count. The browser never has to read the search blocks themselves.
+function webSources(content, L) {
+  const seen = new Map();
+  const clip = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n) : '');
+  const add = (url, title, age) => {
+    let u;
+    try { u = new URL(url); } catch { return; }
+    if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 500 || seen.has(u.href) || seen.size >= L.maxSources) return;
+    const entry = { url: u.href, title: clip(title, 200) || u.hostname };
+    if (clip(age, 40)) entry.age = clip(age, 40);
+    seen.set(u.href, entry);
+  };
+  // What the reply actually quoted comes first, then the rest of what the searches returned.
+  for (const b of content) if (b.type === 'text') for (const c of b.citations || []) add(c.url, c.title);
+  for (const b of content) if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) for (const r of b.content) add(r.url, r.title, r.page_age);
+  return [...seen.values()];
+}
+
+/** Reduces a Messages API response to what the browser needs for its tool loop. With `web`
+ *  (the call asked for web search and the server allows it) the search blocks and citations are
+ *  kept, rebuilt field by field, and `sources` lists the pages found. */
+export function shapeResponse(message, { web = false, limits = AI_LIMITS } = {}) {
   const content = [];
+  // A search block or citation that does not fit the contract is left out rather than passed on
+  // half-read; the next request would refuse it anyway.
+  const NO = {};
+  const fits = make => { try { return make(() => { throw NO; }); } catch (e) { if (e === NO) return null; throw e; } };
   for (const b of message.content || []) {
-    if (b.type === 'text') content.push({ type: 'text', text: b.text });
-    else if (b.type === 'tool_use') content.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input });
+    if (b.type === 'text') {
+      const out = { type: 'text', text: b.text };
+      const cites = web ? (b.citations || []).map(c => fits(no => webCitations([c], limits.web, no))).filter(Boolean).map(c => c[0]) : [];
+      if (cites.length) out.citations = cites;
+      content.push(out);
+    } else if (web && (b.type === 'server_tool_use' || b.type === 'web_search_tool_result')) {
+      const out = fits(no => webBlock(b, limits.web, no));
+      if (out) content.push(out);
+    } else if (b.type === 'tool_use') content.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input });
     else if (b.type === 'thinking') content.push({ type: 'thinking', thinking: b.thinking, signature: b.signature });
     else if (b.type === 'redacted_thinking') content.push({ type: 'redacted_thinking', data: b.data });
     // Marks where a fallback model took over; it has to be echoed back in place.
     else if (b.type === 'fallback') content.push({ type: 'fallback', from: { model: b.from?.model }, to: { model: b.to?.model } });
   }
-  return {
+  const shaped = {
     content,
     stop_reason: message.stop_reason,
     usage: { input_tokens: message.usage?.input_tokens ?? 0, output_tokens: message.usage?.output_tokens ?? 0 },
   };
+  if (web) {
+    const sources = webSources(content, limits.web);
+    if (sources.length) shaped.sources = sources;
+  }
+  return shaped;
 }
 
 /** Maps an Anthropic SDK error to the relay's answer. Returns null when the caller went away
@@ -323,6 +433,7 @@ export function createAI({ config, requireUser, client, log = console, now = Dat
       json(res, 200, {
         tools: true,
         maxTools: AI_LIMITS.maxTools,
+        web: config.web,
         maxPromptBytes: AI_LIMITS.maxPromptBytes,
         images: AI_LIMITS.images,
         tiers: AI_LIMITS.tiers,
@@ -336,7 +447,7 @@ export function createAI({ config, requireUser, client, log = console, now = Dat
       let body;
       try { body = await readBody(req, AI_LIMITS.maxBodyBytes); }
       catch (e) { throw e.status === 413 ? new HttpError(413, e.message, 'prompt_too_large') : new HttpError(e.status || 400, e.message, 'invalid_request'); }
-      const request = validateRequest(body, { fallback: config.fallback });
+      const request = validateRequest(body, { fallback: config.fallback, web: config.web });
       body = null;
 
       const denied = limiter.acquire(user.id);
@@ -354,9 +465,25 @@ export function createAI({ config, requireUser, client, log = console, now = Dat
       let refund = false;
       try {
         const api = config.fallback ? client.beta.messages : client.messages;
-        const message = await api.create(params, { signal: abort.signal });
-        const shaped = shapeResponse(message);
-        log.log(`ai uid=${user.id} tier=${request.tier} model=${message.model || params.model} stop=${shaped.stop_reason} in=${shaped.usage.input_tokens} out=${shaped.usage.output_tokens} ms=${now() - started}`);
+        const web = !!request.web;
+        let message = await api.create(params, { signal: abort.signal });
+        // A turn that searches runs a loop on Anthropic's side, which can stop with `pause_turn`.
+        // It is continued by sending the paused reply back unchanged as an assistant turn.
+        const parts = [message];
+        for (let i = 0; web && message.stop_reason === 'pause_turn' && i < AI_LIMITS.web.maxResumes; i++) {
+          const next = { ...params, messages: [...params.messages, ...parts.map(m => ({ role: 'assistant', content: m.content }))] };
+          const container = parts.map(m => m.container?.id).filter(Boolean).pop();
+          if (container) next.container = container;
+          message = await api.create(next, { signal: abort.signal });
+          parts.push(message);
+        }
+        const used = k => parts.reduce((n, m) => n + (m.usage?.[k] ?? 0), 0);
+        const whole = parts.length === 1 ? message : { ...message, content: parts.flatMap(m => m.content || []), usage: { input_tokens: used('input_tokens'), output_tokens: used('output_tokens') } };
+        const shaped = shapeResponse(whole, { web });
+        const searches = parts.reduce((n, m) => n + (m.usage?.server_tool_use?.web_search_requests ?? 0), 0);
+        log.log(`ai uid=${user.id} tier=${request.tier} model=${message.model || params.model} stop=${shaped.stop_reason} in=${shaped.usage.input_tokens} out=${shaped.usage.output_tokens} ms=${now() - started}${web ? ` web=${searches}` : ''}`);
+        // Still paused after the resumes: there is no answer to hand over. The searches ran, so no refund.
+        if (shaped.stop_reason === 'pause_turn') return json(res, 504, { error: 'the web lookup took too long', code: 'unavailable' });
         json(res, 200, shaped);
       } catch (err) {
         const mapped = mapUpstreamError(err);

@@ -361,13 +361,14 @@ export function actGoal(i, patch) {
 }
 // the three goals as the person model stores them; null clears an answer
 function answersFor(rows) {
-  const out = {stretch: []}
+  const out = {}, far = []
   for (let i = 0; i < 3; i++) {
     const g = obj(rows[i]), t = typeof g.t === 'string' ? g.t : ''
     out[goalNo(i)] = t || null
     out[goalNo(i) + 'By'] = t && g.by ? g.by : null
-    if (t && g.stretch === true) out.stretch.push(String(i + 1))
+    if (t && g.stretch === true) far.push(String(i + 1))
   }
+  out.stretch = far.length ? far : null
   return out
 }
 
