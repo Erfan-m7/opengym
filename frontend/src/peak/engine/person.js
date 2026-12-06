@@ -6,13 +6,20 @@
 // "Profile" is the older name for the person model and both sets of names are exported
 // (normProfile = normPerson, profileComplete = personComplete, …).
 //
-// Everything here is pure: no state, no DOM. The module imports util.js only, which is what lets
-// store.js call normEngine() and policyOf() from normalize() and nums() without an import cycle.
+// Everything here is pure: no state, no DOM. The module imports util.js and areas/base.js (the
+// area registry, which itself imports nothing) only, which is what lets store.js call normEngine()
+// and policyOf() from normalize() and nums() without an import cycle.
 // Keep it that way: nothing in this file may import store.js, core.js or any module that does.
 //
 // The person is body data and personal answers. It is never part of a shared plan, and it goes to
 // Claude only when the person uses the Mentor.
+//
+// person.areas = {[areaId]: {[fieldId]: value}} holds what each area needs to know beyond the
+// answers above (an area's `modelDefs`, areas/base.js). It is bounded from each area's own table
+// and holds real answers only, so the key is absent until there is one: read an area's answers,
+// with their defaults, through known(person, areaId) from areas/base.js.
 import { TIME, days, key, pad } from '../util.js'
+import { normAreaAnswers } from './areas/base.js'
 
 /* ---------- vocabulary: [{id, t, sub?}], in display order ---------- */
 
@@ -192,7 +199,8 @@ export function profileDefaults() {
 }
 
 /** Any value → a complete profile inside the bounds. Unknown ids are dropped, numbers bounded,
-    free text capped. Never throws: this runs on synced and imported data. */
+    free text capped. `areas` (each area's own answers, bounded by its modelDefs) is present only
+    when it holds an answer. Never throws: this runs on synced and imported data. */
 export function normProfile(raw) {
   const d = profileDefaults()
   try {
@@ -203,7 +211,7 @@ export function normProfile(raw) {
     const len = (toMin(end) - toMin(start) + 1440) % 1440
     if (!len || len > B.workMax) end = hhmm(toMin(start) + 480)
     const dpw = num(t.daysPerWeek)
-    return {
+    const out = {
       v: 1,
       body: {
         age: need(Math.floor(num(b.age)), B.age),
@@ -248,6 +256,10 @@ export function normProfile(raw) {
       },
       pace: oneOf(r.pace, PACES, d.pace),
     }
+    // what the areas know: answers only, so the key exists only once there is one
+    const areas = normAreaAnswers(r.areas)
+    if (Object.keys(areas).length) out.areas = areas
+    return out
   } catch {
     return d   // a hostile object (throwing getters and the like): a blank profile, not a crash
   }
@@ -389,7 +401,7 @@ const RUN_KINDS = ['rehearsal', 'change', 'review']
 const DAY_KEY = /^\d{4}-\d\d-\d\d$/
 const STEP_ID = /^[a-z][a-z0-9_-]{0,23}$/
 export const ENGINE_BOUNDS = {
-  changes: 60, ops: 120, runs: 10, chat: 30, tuning: 40,
+  changes: 60, ops: 120, runs: 10, chat: 30, tuning: 40, plays: 80,
   text: 4000, title: 120, why: 400, path: 60, value: 24000, config: 60000, sim: 80000,
 }
 // the older name; the same object
@@ -397,6 +409,16 @@ export const MENTOR_BOUNDS = ENGINE_BOUNDS
 
 export function engineDefaults() {
   return {v: 1, person: null, status: 'default', config: null, draft: null, model: modelDefaults(), changes: [], runs: []}
+}
+// state.engine.plays = {[playId]: 'YYYY-MM-DD'}: the plays started from the playbook that change
+// nothing in the definition (a habit to tick), with the day each began. Absent until one is started.
+const PLAY_ID = /^[a-z][a-z0-9_-]{0,31}$/
+function normPlays(raw) {
+  const out = {}
+  for (const [id, day] of Object.entries(obj(raw)).slice(0, ENGINE_BOUNDS.plays)) {
+    if (PLAY_ID.test(id) && typeof day === 'string' && DAY_KEY.test(day)) out[id] = day
+  }
+  return out
 }
 export function modelDefaults() {
   return {n: 0, at: '', adherence: {}, bedDrift: 0, trainRate: null, needAdj: 0}
@@ -479,7 +501,8 @@ function normRun(r) {
 
 /** Any stored value → the state.engine shape. The person goes through normProfile; the change
     history and the runs are bounded in count and length and lose entries that are not well formed;
-    a definition (live or draft) is kept when it is a version-1 object of sane size. A status the
+    a definition (live or draft) is kept when it is a version-1 object of sane size; `plays` (the
+    habits started from the playbook, id → day) is present only when it holds one. A status the
     rest does not support falls back: 'live' needs a complete person and a definition, 'rehearsal' a draft.
     Never throws. */
 export function normEngine(raw) {
@@ -500,7 +523,10 @@ export function normEngine(raw) {
       .filter(x => x && typeof x === 'object' && idOf(x.id))
       .slice(-ENGINE_BOUNDS.runs)
       .map(normRun)
-    return {v: 1, person, status, config: status === 'live' ? r.config : null, draft, model: normModel(r.model), changes, runs}
+    const out = {v: 1, person, status, config: status === 'live' ? r.config : null, draft, model: normModel(r.model), changes, runs}
+    const plays = normPlays(r.plays)
+    if (Object.keys(plays).length) out.plays = plays
+    return out
   } catch {
     return d
   }

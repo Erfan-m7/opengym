@@ -4,17 +4,23 @@
 // This module and util.js sit below every other engine module (they import nothing from them), so
 // the names here are always initialised before any other module's top-level code runs. That is why
 // the state-shape tables (FIELDS, SLOTS, character defaults) and the raw data readers live here.
-// The one exception is engine/person.js (the person model and the bounds of state.engine and
-// state.mentor): it imports util.js only and must stay that way, or normalize() would run before
-// its tables exist.
+// The two exceptions are engine/person.js (the person model and the bounds of state.engine and
+// state.mentor), which imports util.js and areas/base.js only, and engine/areas/base.js (the area
+// registry), which imports nothing. They must stay that way, or normalize() would run before
+// their tables exist.
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
 import { engineDefaults, normEngine, engineFromMentor, mentorDefaults, normMentor, policyOf } from './engine/person.js'
+import { AREA_FIELDS } from './engine/areas/base.js'
 
 export const LS = 'peak-system-v1'
 
 /* ---------- check-in fields ---------- */
-export const FIELDS = {
+// The eighteen fields below are the table's own keys. Fields an area declares (its `fieldDefs`,
+// engine/areas/base.js) are reached through the prototype: FIELDS[id] finds them as soon as the
+// area has registered, whatever loaded first, while Object.keys(FIELDS) stays these eighteen.
+// areaFieldIds() lists the declared ones.
+export const FIELDS = Object.assign(Object.create(AREA_FIELDS), {
   mood:    {t: 'Mood', o: [[1, 'Low'], [2, 'Flat'], [3, 'OK'], [4, 'Good'], [5, 'Great']]},
   energy:  {t: 'Energy', o: [[1, 'Drained'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Sharp']]},
   phone:   {t: 'Phone down by {phone}', o: [[1, 'Yes'], [0, 'No']]},
@@ -33,7 +39,9 @@ export const FIELDS = {
   blocks:  {t: 'Focus blocks', o: [[0, 'None'], [1, 'One'], [2, 'Two+']]},
   sun:     {t: 'Sunscreen', o: [[0, 'UV under 3'], [1, 'SPF on'], [2, 'Skipped']]},
   skin:    {t: 'Cleanse and moisturise', o: [[1, 'Done'], [0, 'Skipped']]}
-}
+})
+/** The ids of the check-in fields areas have declared, in the order they registered. */
+export function areaFieldIds() { return Object.keys(AREA_FIELDS) }
 
 // Life-area ids in display order. core.js builds LIFE/AREA from the same list (a test keeps them in step).
 export const AREA_IDS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks']

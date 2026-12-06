@@ -51,7 +51,7 @@
  *           peak/store.js, or ids this area declares itself in `fieldDefs`.
  * @property {Object<string, FieldDef>} [fieldDefs]
  *           New check-in fields this area brings, by field id (see FieldDef below). They join the
- *           field table when the area registers; list them in `fields` too. They are asked in the
+ *           field table (FIELDS[id]) when the area registers; list them in `fields` too. They are asked in the
  *           check-in while the area is on, and stored in state.log[day][<field id>].
  * @property {Object<string, {field: string, value: *, skip?: *}>} [done]
  *           Step id → the check-in field ticking it sets: Done writes `value` to `field` for that
@@ -212,17 +212,11 @@ export const PLAY_ID = /^[a-z][a-z0-9_-]{0,31}$/
 export const MODEL_ID = /^[a-z][a-zA-Z0-9]{0,23}$/
 export const AREA_BOUNDS = {fieldLabel: 40, optionLabel: 24, options: 6, fields: 8, model: 16, text: 200, textMax: 400, item: 80, items: 10, itemsMax: 20, money: 10000000}
 
-/** The fields areas have declared: id → FieldDef, cleaned. store.js merges them into FIELDS. */
+/** The fields areas have declared: id → FieldDef, cleaned. FIELDS in peak/store.js has this
+    object as its prototype, so FIELDS[id] finds a declared field the moment its area registers. */
 export const AREA_FIELDS = {}
 /** Field id → the id of the area that declared it. */
 export const FIELD_AREA = {}
-const fieldHooks = []
-
-/** fn(id, def) now for every declared field, and again for each later one (store.js: FIELDS). */
-export function onField(fn) {
-  fieldHooks.push(fn)
-  for (const id of Object.keys(AREA_FIELDS)) fn(id, AREA_FIELDS[id])
-}
 
 const optValue = v => (Number.isInteger(v) && v >= 0 && v <= 99) || (typeof v === 'string' && /^[a-z][a-z0-9]{0,11}$/.test(v))
 
@@ -382,7 +376,7 @@ function cleanDone(x, areaId) {
 /** Fill in an area. def = {id, ...faces}: the faces given replace the blank ones; id, group and
     core cannot be changed, and an unknown id is ignored. Returns the registered area, or null.
     Safe to call at a module's top level.
-    What is declared as data is cleaned here: fieldDefs join the field table (onField), modelDefs
+    What is declared as data is cleaned here: fieldDefs join the field table (AREA_FIELDS), modelDefs
     bound person.areas[id] (and make the model face when none is given), done joins STEP_DONE, and
     every play gets its `area`. */
 export function registerArea(def) {
@@ -407,7 +401,6 @@ export function registerArea(def) {
       defs[k] = c
       AREA_FIELDS[k] = c
       FIELD_AREA[k] = a.id
-      for (const fn of fieldHooks) fn(k, c)
     }
     a.fieldDefs = defs
   }

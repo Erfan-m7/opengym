@@ -10,6 +10,7 @@ import { EQUIPS, LEVELS, GOALS } from '../gymrec.js'
 import { SLOTS, fresh } from '../store.js'
 import { threeWeeks, seed } from '../testing/fixture.js'
 import source from './person.js?raw'
+import base from './areas/base.js?raw'
 
 const NOW = new Date(2026, 10, 30, 12, 0, 0)   // Monday
 
@@ -24,10 +25,12 @@ const full = (o = {}) => ({
 })
 
 describe('the module', () => {
-  it('imports util.js and nothing else, so store.js can import it without a cycle', () => {
-    const from = [...source.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map(m => m[1])
-    expect(from).toEqual(['../util.js'])
+  it('imports util.js and the area registry (which imports nothing) only, so store.js can import it without a cycle', () => {
+    const imports = src => [...src.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map(m => m[1])
+    expect(imports(source)).toEqual(['../util.js', './areas/base.js'])
     expect(source).not.toMatch(/\bimport\(/)
+    expect(imports(base)).toEqual([])
+    expect(base).not.toMatch(/\bimport\(/)
   })
 })
 
