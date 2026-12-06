@@ -6,8 +6,8 @@
 import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, isObj, fin, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, isDow, inRange, yes, no,
-  text, num, dow, list, slotAt, workOn, dowOf, past, ticksOf, used, reviewDay, busiestDow, lastOn,
+  isObj, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, isDow, inRange, yes, no,
+  text, num, dow, list, slotAt, workOn, dowOf, ticksOf, used, reviewDay, busiestDow, lastOn,
 } from './kit.js'
 
 export const HOME_BOUNDS = {
@@ -184,5 +184,3 @@ registerArea({
   plays: PLAYS,
   limits: 'None.',
 })
-
-void fin
