@@ -121,6 +121,9 @@ html.da-printing,html.da-printing body{overflow:hidden}
 .da-p-week li.on span{color:var(--ink);font-weight:600}
 .da-p-week p{font-size:13px;color:var(--ink-2)}
 
+/* a session's name stays on one line; its list of lifts beside it may wrap */
+.da-p-session h3{white-space:nowrap}
+.da-p-session h3 span{white-space:normal}
 .da-p-session table{width:100%;border-collapse:collapse}
 .da-p-session th,.da-p-session td{padding:5px 0;border-top:1px solid var(--line-2);font-size:14px;vertical-align:baseline}
 .da-p-session tr:first-child th,.da-p-session tr:first-child td{border-top:0}

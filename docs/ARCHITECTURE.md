@@ -114,7 +114,8 @@ from the prototype with behaviour kept, so thresholds, wording and rounding in i
 | `cap.js` | Daily capacity: Recover / Steady / Push. |
 | `adapt.js` | Adjustments to the day from recent behaviour. |
 | `water.js` | Water target, pace and nudge. |
-| `gym.js` | The A/B program (`PROG`), double progression (`exTarget`), session targets, lift log actions. |
+| `gym.js` | The gym program as data (`DEFAULT_PROGRAM`, `program()`, `normProgram`, `actProgram`), the rotation (`sessionFor`), double progression on any main lift (`exTarget`), session targets, lift log actions. The shapes are documented at the top of the file. |
+| `mentor/program.js` | The program generator: `buildProgram(plan.train)` → a program for the split, goal, equipment, level and minutes; `SPLITS`, `splitFor`, `sessionDays`. Ids only, no dataset. |
 | `gymmap.js` | Peak lift names ↔ exercise-library ids. Ids only, no dataset. |
 | `gymrec.js` | Goal-based exercise recommendations and the user's picks. Ids only, no dataset. |
 | `workout.js` | The guided-workout lifecycle and the bridge from a finished workout to the lift log. |
@@ -225,11 +226,13 @@ Owned by the Gym slice (`gymrec.js`, `workout.js`, `importer.js`):
 ```js
 state.gym = {
   goal, equip, level,                           // recommendation inputs
-  picks: {A: [{id, sets, reps}], B: [...]},     // exercises added to a session from recommendations
+  program: {v: 1, split, name, sessions, order},   // the program in force; absent = the default A/B (gym.js)
+  picks: {A: [{id, sets, reps}], B: [...]},     // exercises added to a session, keyed by the program's session ids
   restSec: 90,
   workouts: [                                   // finished and imported sessions, oldest first
-    {id, d: 'YYYY-MM-DD', start, end, name, session: 'A' | 'B' | null, imported?: 'strong' | …,
-     entries: [{id /* library id or null */, name?, slot?, sets: [{w, r, sec?, done}]}]}
+    {id, d: 'YYYY-MM-DD', start, end, name, session: /* a program session id */ 'A' | null, imported?: 'strong' | …,
+     auto?: 1,                                  // filed by "Done, as planned" on Today, replaced by a real session
+     entries: [{id /* library id or null */, name?, slot?, lift? /* a program lift without a slot */, sets: [{w, r, sec?, done}]}]}
   ],
   active: null                                  // the workout in progress, plus {cur, k}
 }
@@ -245,7 +248,9 @@ It never reads `state.gym.workouts`. The bridge is one-way and lives in `peak/wo
   Library ids come from `gymmap.js`.
 - **Finish.** `finishWorkout()` appends the workout to `state.gym.workouts` and calls
   `workoutToLifts(workout, {overwrite: true})`, which writes one `state.lifts[day][slot]` row per
-  program lift in the convention double progression expects, and marks the day as trained.
+  program lift that has a slot, in the convention double progression expects, and marks the day as
+  trained. A program lift without a slot (a second pull, an incline press) is not written to the
+  lift log: `exTarget` reads its history back from `state.gym.workouts` by library id.
 - **Import.** `importer.js` appends imported sessions to `state.gym.workouts` and calls
   `workoutToLifts(…, {overwrite: false})`, so a lift row that already exists is kept. It sets
   `log[day].train` only where unset and writes body weight to `state.w[day]` only where the day
