@@ -200,7 +200,8 @@ registerArea({
   fieldEvery: {care: 'day'},
   // no step writes `care`: with several routines a day, one tick does not answer for the others
   done: {},
-  kpis: [{id: 'health-care', t: 'Health routines done', unit: '', per: 'day', from: {field: 'care'}, target: () => 2}],
+  // a lead measure only while there is a routine to do (null: not offered)
+  kpis: [{id: 'health-care', t: 'Health routines done', unit: '', from: {field: 'care'}, target: def => (read(def).routines.length ? 2 : null)}],
   simulate,
   review,
   plays: PLAYS,

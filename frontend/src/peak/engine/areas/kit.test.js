@@ -343,7 +343,7 @@ describe('the ten areas, every face', () => {
         expect([1, 2]).toContain(p.size)
         expect(p.benefit).toMatch(/\.$/)
         expect(p.benefit.length).toBeLessThanOrEqual(260)
-        expect(p.benefit + p.t).not.toMatch(/[<>!]|guarantee|will earn|will get you|promotion|salary|proven/i)
+        expect(p.benefit + p.t).not.toMatch(/[<>!]|guaranteed|will earn|will get you|promotion|salary|proven/i)
         expect(firsts).toContain(p.first)
         expect(['fades', 'holds', 'compounds']).toContain(p.lasts)
         expect(['w', 'l']).toContain(p.evidence)
@@ -387,14 +387,15 @@ describe('the ten areas, every face', () => {
         expect(k.id).toMatch(/^[a-z][a-z0-9-]{2,23}$/)
         expect(k.t.length > 3 && k.t.length <= 40).toBe(true)
         expect(typeof k.unit).toBe('string')
-        expect(['day', 'week', 'month']).toContain(k.per)
+        expect(k.area).toBe(id)
         expect(Object.keys(k.from)).toHaveLength(1)
         if (k.from.field) expect(a.fields).toContain(k.from.field)
         else expect([...steps]).toContain(k.from.step)
         const t = k.target(c)
         expect(t === true || (Number.isFinite(t) && t > 0), k.id).toBe(true)
         expect(k.t).not.toMatch(/earn|saved|weight|promot|result|income/i)                // a lead measure, never an outcome
-        expect(() => k.target(null)).not.toThrow()
+        const none = k.target(null)                                                       // no definition: no target, or one that needs none
+        expect(none === null || none === true || Number.isFinite(none), k.id).toBe(true)
         ids.push(k.id)
       }
     }

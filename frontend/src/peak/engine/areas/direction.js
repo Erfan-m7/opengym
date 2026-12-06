@@ -11,7 +11,7 @@
 //             it: milestones and a note. Stored here; the conversation is the Mentor's.
 // plus a monthly look-back and a short weekly look. The engine holds the person's direction and
 // reflects it back. It does not supply one.
-import { registerArea, AREAS, AREA_IDS, area } from './base.js'
+import { registerArea, AREA_IDS, area, allKpis } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
@@ -55,9 +55,7 @@ function goalCheck(g) {
   return yes(out)
 }
 /** Every lead measure the areas offer: [{id, t, unit, area}] (their `kpis` face, read when asked). */
-export function kpiRegistry() {
-  return AREAS.flatMap(a => (Array.isArray(a.kpis) ? a.kpis : []).filter(k => isObj(k) && typeof k.id === 'string' && k.id).map(k => ({id: k.id, t: String(k.t || k.id), unit: String(k.unit || ''), area: a.id})))
-}
+export function kpiRegistry() { return allKpis().map(k => ({id: k.id, t: k.t, unit: k.unit, area: k.area})) }
 // the chosen KPI ids: known ones only (an unknown id is dropped, not refused), once each, five at most
 function kpisCheck(v) {
   if (!Array.isArray(v)) return no('That is not a list.')
@@ -307,7 +305,7 @@ registerArea({
   fieldEvery: {rightdir: 'month'},
   // no step writes `rightdir`: doing the look-back does not say which way it came out
   done: {},
-  kpis: [{id: 'direction-look', t: 'Monthly look-back done', unit: '', per: 'month', from: {step: 'direction-look'}, target: () => true}],
+  kpis: [{id: 'direction-look', t: 'Monthly look-back done', unit: '', from: {step: 'direction-look'}, target: () => true}],
   simulate,
   review,
   plays: PLAYS,

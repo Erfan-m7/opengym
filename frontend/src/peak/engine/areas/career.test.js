@@ -351,11 +351,13 @@ describe('career: shots', () => {
     expect(A.fieldDefs.shots).toEqual({t: 'Shots taken', step: 1, unit: 'shot'})
     expect(A.done['career-shot']).toEqual({field: 'shots', value: 1, skip: 0, area: 'career'})
   })
-  it('the KPI is the count against the weekly number', () => {
+  it('the KPI is a shot taken today; the week’s count against the number is review’s', () => {
     const k = A.kpis.find(x => x.id === 'career-shots')
-    expect(k).toMatchObject({t: 'Shots this week', unit: 'shots', per: 'week', from: {field: 'shots'}})
-    expect(k.target(on(OFFICE, {shots: 4}))).toBe(4)
-    expect(k.target(on(OFFICE))).toBe(0)
+    expect(k).toMatchObject({t: 'Shot taken', unit: 'shot', from: {field: 'shots'}, area: 'career'})
+    expect(k.target(on(OFFICE, {shots: 4}))).toBe(1)                    // a day counts when one was taken
+    expect(k.target(on(OFFICE))).toBeNull()                             // none planned: not offered
+    expect(A.kpis.find(x => x.id === 'career-stop').target(on(OFFICE))).toBe(3)
+    expect(A.kpis.find(x => x.id === 'career-stop').target(on(FREE))).toBeNull()
   })
   it('simulate counts attempts and assumes nothing about how many land', () => {
     const out = A.simulate(on(OFFICE, {shots: 3}), {person: OFFICE, today: MON, weeks: 4})

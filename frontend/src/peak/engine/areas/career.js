@@ -356,10 +356,11 @@ registerArea({
   fieldEvery: {prio: 'day', workend: 'day', shots: 'day'},
   // one tick is one shot: the stepper in the check-in counts the rest
   done: {'career-stop': {field: 'workend', value: 3}, 'career-shot': {field: 'shots', value: 1, skip: 0}},
-  // lead measures: what the person controls today. Shots are counted over the week.
+  // lead measures: what the person controls today. A day counts when a shot was taken (the week's
+  // count against areas.career.shots is review's and simulate's); not offered when none are planned
   kpis: [
-    {id: 'career-shots', t: 'Shots this week', unit: 'shots', per: 'week', from: {field: 'shots'}, target: def => read(def).shots},
-    {id: 'career-stop', t: 'Stopped work on time', unit: '', per: 'day', from: {field: 'workend'}, target: () => 3},
+    {id: 'career-shots', t: 'Shot taken', unit: 'shot', from: {field: 'shots'}, target: def => (read(def).shots > 0 ? 1 : null)},
+    {id: 'career-stop', t: 'Stopped work on time', unit: '', from: {field: 'workend'}, target: def => (workDays(def).length ? 3 : null)},
   ],
   simulate,
   review,

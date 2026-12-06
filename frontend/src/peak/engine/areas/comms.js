@@ -226,8 +226,8 @@ registerArea({
     'comms-feedback': {field: 'fbchange', value: 1, skip: 0},
   },
   kpis: [
-    {id: 'comms-wrote', t: 'Paragraph written', unit: '', per: 'day', from: {field: 'wrote'}, target: () => 1},
-    {id: 'comms-spoke', t: 'Said aloud this week', unit: '', per: 'week', from: {field: 'spoke'}, target: () => 1},
+    {id: 'comms-wrote', t: 'Paragraph written', unit: '', from: {field: 'wrote'}, target: () => 1},
+    {id: 'comms-spoke', t: 'Said it aloud', unit: '', from: {step: 'comms-speak'}, target: def => (read(def).speakDay === null ? null : true)},
   ],
   simulate,
   review,

@@ -415,15 +415,29 @@ describe('simulate: goals are never judged, gaps are arithmetic', () => {
       {id: 'x-other', t: 'Something else', area: null, step: '', p: s.adherence.kept},      // nothing behind it: the plan as a whole
     ])
     expect(s.series['kpi.sleep-bed']).toEqual(Array.from({length: 12}, (_, i) => ({w: i + 1, v: .5})))
-    expect(run(OFFICE).kpis).toEqual([])
+    expect(run(OFFICE, undefined, null, {kpis: []}).kpis).toEqual([])
   })
-  it('kpisOf: the ids a definition chose, found among the areas’ own kpis', () => {
-    standIn({id: 'leisure', built: true, defaults: () => ({on: false}), kpis: [{id: 'leisure-hobby', t: 'Hobby time', unit: 'min', from: {step: 'leisure-hobby'}, target: () => 30}]}, () => {
-      const c = forced(OFFICE, x => { x.areas.direction = {on: true, kpis: ['leisure-hobby', 'nope']} })
-      expect(kpisOf(c)).toEqual([{id: 'leisure-hobby', t: 'Hobby time', area: 'leisure', unit: 'min', from: {step: 'leisure-hobby'}}])
+  it('kpisOf: the ids a definition chose among what its areas offer; with none, the first of each area in pay-out order', () => {
+    standIn({id: 'leisure', built: true, defaults: () => ({on: true}), blocks: () => [], steps: () => [], plays: [], simulate: () => ({flags: []}),
+      kpis: [{id: 'leisure-hobby', t: 'Hobby time', unit: 'min', from: {step: 'leisure-hobby'}, target: () => 30}, {id: 'leisure-none', t: 'No target', unit: '', from: {step: 'x'}, target: () => null}]}, () => {
+      const c = forced(OFFICE, x => { x.areas.leisure = {on: true}; x.areas.direction = {on: true, kpis: ['leisure-hobby', 'leisure-none', 'nope']} })
+      expect(kpisOf(c, OFFICE)).toEqual([{id: 'leisure-hobby', t: 'Hobby time', area: 'leisure', unit: 'min', from: {step: 'leisure-hobby'}}])
       expect(run(OFFICE, c).kpis).toEqual([{id: 'leisure-hobby', t: 'Hobby time', area: 'leisure', step: '', p: .8}])
+      // an area that is off offers nothing, and with nothing chosen the default list is used
+      c.areas.leisure.on = false
+      expect(kpisOf(c, OFFICE).some(k => k.area === 'leisure')).toBe(false)
     })
-    expect(kpisOf(cfg(OFFICE)).length).toBeLessThanOrEqual(5)
+    const def = kpisOf(cfg(OFFICE), OFFICE)
+    expect(def.length).toBeLessThanOrEqual(5)
+    expect(new Set(def.map(k => k.area)).size).toBe(def.length)            // one an area
+    expect(def.every(k => ['sleep', 'fuel', 'train'].includes(k.area))).toBe(true)
+  })
+  it('for a running plan the list is the one engine/kpi.js tracks on Today', async () => {
+    const { chosenKpis } = await import('./kpi.js').catch(() => ({}))
+    if (!chosenKpis) return                                                // the tracker is not built yet
+    const { startEngine } = await import('../testing/fixture.js'), { config, person } = await import('./commands.js')
+    startEngine()
+    expect(kpisOf(config(), person()).map(k => k.id)).toEqual(chosenKpis())
   })
 })
 

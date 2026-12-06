@@ -28,7 +28,7 @@ describe('the registry', () => {
   })
   it('locks the timeline, close-the-day, the score and the overview', () => {
     const locked = reg => Object.keys(reg).filter(id => reg[id].locked)
-    expect(locked(TODAY_MODULES)).toEqual(['timeline', 'kpi', 'close'])
+    expect(locked(TODAY_MODULES)).toEqual(['timeline', 'close'])
     expect(locked(SYSTEM_MODULES)).toEqual(['score'])
     expect(locked(SYSTEM_PAGES)).toEqual(['overview'])
   })
@@ -56,11 +56,18 @@ describe('normLayout', () => {
     expect(() => l.hidden.push('x')).not.toThrow()
   })
   it('keeps a valid order', () => {
-    const raw = {today: ['timeline', 'water', 'targets', 'insights', 'adjust', 'session', 'review', 'close'], system: [...SYSTEM].reverse(), nav: ['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character'], hidden: ['water', 'radar', 'simulate']}
+    const raw = {today: ['timeline', 'water', 'kpi', 'targets', 'insights', 'adjust', 'session', 'review', 'close'], system: [...SYSTEM].reverse(), nav: ['overview', 'know', 'gym', 'areas', 'playbook', 'simulate', 'character'], hidden: ['water', 'radar', 'simulate']}
     const l = normLayout(raw)
     expect(l.today).toEqual(raw.today)
     expect(l.nav).toEqual(raw.nav)
     expect(l.hidden).toEqual(['water', 'radar', 'simulate'])
+  })
+  it('the KPI tracker sits right under the timeline in a layout stored before it existed, and stays where it was put', () => {
+    const old = ['timeline', 'water', 'targets', 'insights', 'adjust', 'session', 'review', 'close']
+    expect(normLayout({today: old}).today).toEqual(['timeline', 'kpi', 'water', 'targets', 'insights', 'adjust', 'session', 'review', 'close'])
+    expect(normLayout({today: ['timeline', 'water', 'kpi']}).today.slice(0, 3)).toEqual(['timeline', 'water', 'kpi'])
+    expect(normLayout({today: ['kpi', 'water']}).today.slice(0, 3)).toEqual(['timeline', 'kpi', 'water'])
+    for (const p of [{objectives: ['lean']}, {objectives: ['mind', 'strength']}, {identities: ['athlete']}, {}]) expect(layoutFor(p).today.slice(0, 2)).toEqual(['timeline', 'kpi'])
   })
   it('drops unknown ids and duplicates, and appends missing ids in default order', () => {
     const l = normLayout({today: ['water', 'bogus', 'water', 7, null, 'review'], system: ['sleep'], nav: ['know', 'score']})
@@ -236,10 +243,11 @@ describe('arranging by hand', () => {
     expect(m.changed).toBe(false)
     expect(m.rows.map(r => r.id)).toEqual(TODAY)
     expect(m.rows[0]).toEqual({id: 'timeline', t: 'Your day', locked: true, hidden: false, canUp: false, canDown: false})
-    expect(m.rows[1]).toMatchObject({id: 'targets', locked: false, canUp: false, canDown: true})
-    expect(m.rows[2]).toMatchObject({id: 'water', canUp: true, canDown: true})
-    expect(m.rows[6]).toMatchObject({id: 'close', locked: true, canUp: true, canDown: true})
-    expect(m.rows[7]).toMatchObject({id: 'review', canUp: true, canDown: false})
+    expect(m.rows[1]).toMatchObject({id: 'kpi', t: 'KPI tracker', locked: false, canUp: false, canDown: true})
+    expect(m.rows[2]).toMatchObject({id: 'targets', locked: false, canUp: true, canDown: true})
+    expect(m.rows[3]).toMatchObject({id: 'water', canUp: true, canDown: true})
+    expect(m.rows[7]).toMatchObject({id: 'close', locked: true, canUp: true, canDown: true})
+    expect(m.rows[8]).toMatchObject({id: 'review', canUp: true, canDown: false})
     expect(arrangeModel('nope')).toBe(null)
   })
   it('moves a card down and up, and saves', () => {
@@ -254,7 +262,7 @@ describe('arranging by hand', () => {
   })
   it('never moves the fixed first card, or anything above it or off the end', () => {
     actLayoutMove('today', 'timeline', 1)
-    actLayoutMove('today', 'targets', -1)
+    actLayoutMove('today', 'kpi', -1)
     actLayoutMove('today', 'review', 1)
     actLayoutMove('system', 'score', 1)
     actLayoutMove('nav', 'gym', -1)
@@ -274,7 +282,7 @@ describe('arranging by hand', () => {
     actLayoutHide('water', true)
     expect(state.layout.hidden).toEqual(['water'])
     expect(todayModules()).not.toContain('water')
-    expect(arrangeModel('today').rows[2]).toMatchObject({id: 'water', hidden: true})
+    expect(arrangeModel('today').rows[3]).toMatchObject({id: 'water', hidden: true})
     expect(arrangeModel('today').changed).toBe(true)
     actLayoutHide('timeline', true)
     actLayoutHide('close', true)

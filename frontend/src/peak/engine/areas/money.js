@@ -229,8 +229,8 @@ registerArea({
   done: {},
   // lead measures: the check done and the week on budget, never a balance
   kpis: [
-    {id: 'money-check', t: 'Money check done', unit: '', per: 'week', from: {step: 'money-check'}, target: () => true},
-    {id: 'money-budget', t: 'On budget', unit: '', per: 'week', from: {field: 'budget'}, target: () => 1},
+    {id: 'money-check', t: 'Money check done', unit: '', from: {step: 'money-check'}, target: () => true},
+    {id: 'money-budget', t: 'On budget', unit: '', from: {field: 'budget'}, target: () => 1},
   ],
   simulate,
   review,

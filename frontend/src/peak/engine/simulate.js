@@ -111,16 +111,28 @@ export function isGoalPath(path) {
 // the step whose follow-through stands behind a check-in field
 const FIELD_STEP = {out: 'out', train: 'train', blocks: 'focus', caf: 'caf', phone: 'phone', skin: 'skin', social: 'social', protein: 'dinner', crea: 'breakfast', drinks: 'drinks'}
 
-/** The KPIs a definition has chosen: the ids in areas.direction.kpis, each found among the areas'
-    own `kpis` entries → [{id, t, area, unit, from}]. (engine/kpi.js chosenKpis() answers the same
-    for the running plan; pass its result as opts.kpis to use it instead.) */
-export function kpisOf(config) {
-  const ids = getPath(obj(config), 'areas.direction.kpis'), out = []
-  for (const id of Array.isArray(ids) ? ids.slice(0, 5) : []) {
-    for (const a of AREAS) {
-      const k = (Array.isArray(a.kpis) ? a.kpis : []).find(x => x && x.id === id)
-      if (k) { out.push({id: k.id, t: k.t, area: a.id, unit: k.unit || '', from: k.from}); break }
+/** The KPIs a definition tracks, by the rule engine/kpi.js uses for the running plan (chosen()):
+    the ids in areas.direction.kpis that the areas which are on offer; with none chosen, the first
+    KPI of each area in the order the week is paid out; five at most. A KPI whose target the
+    definition cannot give is not offered. → [{id, t, area, unit, from}]. Pure, so a draft can be
+    asked too; pass opts.kpis to simulate() to use another list. */
+export function kpisOf(config, person) {
+  const cfg = obj(config), offered = []
+  for (const a of AREAS) {
+    if (!a.built || !isOn(cfg, a.id)) continue
+    for (const k of Array.isArray(a.kpis) ? a.kpis : []) {
+      let t = null
+      try { t = k.target(cfg) } catch { /* no target: not offered */ }
+      if ((t === true || (fin(t) && t >= 0)) && !offered.some(x => x.id === k.id)) offered.push({id: k.id, t: k.t, area: a.id, unit: k.unit || '', from: k.from})
     }
+  }
+  const ids = getPath(cfg, 'areas.direction.kpis')
+  const own = (Array.isArray(ids) ? ids : []).map(id => offered.find(k => k.id === id)).filter(Boolean).slice(0, 5)
+  if (own.length) return own
+  const out = []
+  for (const id of areaOrder(cfg, normProfile(person))) {
+    const first = offered.find(k => k.area === id)
+    if (first && out.length < 5) out.push(first)
   }
   return out
 }
@@ -728,7 +740,7 @@ export function simulate(config, person, model, opts = {}) {
   /* the areas' own simulations */
   const series = {weight, kept, sleep, load: load.series}, gaps = []
   /* the chosen KPIs: the share of weeks' days each is expected to be hit, from the step behind it */
-  const chosen = (Array.isArray(opts.kpis) ? opts.kpis : kpisOf(cfg)).filter(k => isObj(k) && typeof k.id === 'string').slice(0, 5)
+  const chosen = (Array.isArray(opts.kpis) ? opts.kpis : kpisOf(cfg, p)).filter(k => isObj(k) && typeof k.id === 'string').slice(0, 5)
   const kpis = chosen.map(k => {
     const step = kpiStep(k, steps), row = []
     for (let w = 1; w <= weeks; w++) row.push({w, v: r2(step ? pOf(step, w) : kept[w - 1].v)})
