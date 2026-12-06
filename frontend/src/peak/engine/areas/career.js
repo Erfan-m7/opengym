@@ -55,6 +55,7 @@ const half = h => Math.max(.5, Math.round(h) / 2)
 const withCourses = (def, courses) => Object.assign({}, obj(def), {areas: Object.assign({}, obj(obj(def).areas), {career: Object.assign({}, part(def, 'career'), {courses})})})
 
 function simulate(def, ctx) {
+  if (!isOn(def, 'career')) return {flags: []}
   const c = obj(ctx), p = personOf(c.person), mine = read(def), K = told(p, 'career'), e = today(c), flags = [], outcomes = []
   const from = {from: e}
   const budget = isObj(c.budget) && isObj(c.budget.byArea) ? c.budget : weekBudget(def, p, from)
@@ -113,7 +114,7 @@ function simulate(def, ctx) {
       if (want <= B.goalHours.hi) f.fix = [{path: 'areas.career.goalHours', to: want}]
       flags.push(f)
     }
-  } else if ((needs > 0 || K.goal) && mine.goalHours === 0 && isOn(def, 'career')) {
+  } else if ((needs > 0 || K.goal) && mine.goalHours === 0) {
     flags.push({level: 'note', path: 'areas.career.goalHours', text: 'Your goal has no hours in the week yet. Until it does, it gets whatever is left over.'})
   }
   if (by && weeksLeft !== null && weeksLeft <= 0) flags.push({level: 'note', path: 'areas.career.goalHours', text: `The date on your goal, ${niceDate(by)}, has passed. Set a new one on the Career page, or close the goal.`})

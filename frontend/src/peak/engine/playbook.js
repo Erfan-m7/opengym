@@ -120,6 +120,7 @@ const titleFor = p => `Start: ${p.t}`.slice(0, ENGINE_BOUNDS.title)
        now: [entry], next: [entry], later: [entry],       plays of the areas that are on, not yet in place, best first
        inPlace: [entry],                                   already running (started, or the play's own test)
        switchOn: [entry]}                                  the best play of up to three areas that are off
+                                                           (without a live definition, core areas only)
     entry = {play, id, area, score, parts, ops, pending: change id | null, started: day | null, areaOn}
     `now` holds what is already proposed and waiting, then as many new plays as this week has
     slots: policy.newPerWeek, less the plays started in the last seven days and the ones waiting
@@ -140,7 +141,7 @@ export function playbook({now = new Date()} = {}) {
       else if (areaOn) {
         e.pending = live ? pendingFor(p, ops) : null
         cand.push(e)
-      } else off.push(e)
+      } else if (a.core || live) off.push(e)     // an area that can be switched on from here
     }
   }
   const by = (x, y) => y.score - x.score || order.indexOf(x.area) - order.indexOf(y.area) || x.id.localeCompare(y.id)
