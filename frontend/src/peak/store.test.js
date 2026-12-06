@@ -5,7 +5,7 @@ import {
   L, setL, prevL, series, cnt, wStats, slept, sleepStats, trainDays, liftHist, nums, fill, weightTrend, weekNo, creaRecent, compare,
   FIELDS, SLOTS, AREA_IDS, charDefaults, normChar, CMKEYS_, normTargets
 } from './store.js'
-import { mentorDefaults, normProfile } from './mentor/profile.js'
+import { mentorDefaults, normProfile } from './engine/person.js'
 import { liftStalled } from './util.js'
 import { threeWeeks, v14, seed } from './testing/fixture.js'
 
@@ -290,7 +290,7 @@ describe('first load', () => {
   it('loads a saved Mentor profile and targets, whichever module is imported first', async () => {
     const saved = {...v14(), mentor: {profile: {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean', 'bogus']}}, targets: {kcal: 2030, protein: 140}}
     vi.stubGlobal('localStorage', fakeStorage({[LS]: JSON.stringify(saved)}))
-    for (const first of ['./store.js', './mentor/profile.js', './mentor/planner.js', './mentor/weekly.js']) {
+    for (const first of ['./store.js', './engine/person.js', './mentor/planner.js', './mentor/weekly.js']) {
       vi.resetModules()
       await import(first)
       const m = await import('./store.js')

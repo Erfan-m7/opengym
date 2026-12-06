@@ -19,7 +19,7 @@
 import { state, wStats, trainDays } from '../store.js'
 import { safety } from '../core.js'
 import { key, addDays, fromKey, days, dMin, clock, toMin, pad, TIME } from '../util.js'
-import { normProfile, profileComplete, isTime } from './profile.js'
+import { normProfile, profileComplete, isTime } from './person.js'
 import { PLAN_BOUNDS, SPLITS, SPLIT_FOR, checkChanges, normPlan, energy, kcalFloor } from './planner.js'
 
 export const WEEKLY_MAX = 3

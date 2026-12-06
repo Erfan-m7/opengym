@@ -11,7 +11,7 @@
               min    the lightest first-session estimate in kg (left out: 20, an empty bar)
      acc      {name, exIds: [libraryId], sets, lo, hi, sec?, each?}   sec: lo..hi are seconds
    DEFAULT_PROGRAM is the fixed A/B the app started with. The Mentor's generator
-   (peak/mentor/program.js) builds others in the same shape and stores them with actProgram(). */
+   (peak/engine/program.js) builds others in the same shape and stores them with actProgram(). */
 import {
   state, ui, save, toast, L, setL,
   key, addDays, fromKey, nice,

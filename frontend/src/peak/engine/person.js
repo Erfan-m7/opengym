@@ -1,12 +1,16 @@
-// The Mentor's profile: the intake answers, their vocabulary and their bounds.
+// The person the engine runs: the intake answers, their vocabulary and their bounds; and the
+// stored shape of the engine itself (state.engine, state.mentor) with the policy defaults.
 //
-//   state.mentor.profile = normProfile(answers)      (null until the intake is saved)
+//   state.engine.person = normProfile(answers)      (null until the intake is saved)
+//
+// "Profile" is the older name for the person model and both sets of names are exported
+// (normProfile = normPerson, profileComplete = personComplete, …).
 //
 // Everything here is pure: no state, no DOM. The module imports util.js only, which is what lets
-// store.js call normMentor() from normalize() without an import cycle. Keep it that way: nothing
-// in this file may import store.js, core.js or any module that does.
+// store.js call normEngine() and policyOf() from normalize() and nums() without an import cycle.
+// Keep it that way: nothing in this file may import store.js, core.js or any module that does.
 //
-// The profile is body data and personal answers. It is never part of a shared plan, and it goes to
+// The person is body data and personal answers. It is never part of a shared plan, and it goes to
 // Claude only when the person uses the Mentor.
 import { TIME, days, key, pad } from '../util.js'
 
@@ -317,67 +321,230 @@ export function profileFromState(s, {now = new Date()} = {}) {
   return normProfile(p)
 }
 
-/* ---------- state.mentor: the stored shape (contract 11.1) ---------- */
+/* ---------- person-named aliases ---------- */
 
-const SOURCES = ['planner', 'mentor', 'weekly', 'you']
+export const PERSON_BOUNDS = PROFILE_BOUNDS
+export const PERSON_REQUIRED = PROFILE_REQUIRED
+export const personDefaults = profileDefaults
+export const normPerson = normProfile
+export const personMissing = profileMissing
+export const personComplete = profileComplete
+export const personFromState = profileFromState
+
+/* ---------- policy: the engine's own settings (bounds here, checks in config.js) ---------- */
+
+// lo / hi are what a check accepts; `hard` is the lower bound in code that no setting goes under
+export const POLICY_BOUNDS = {
+  deloadPct: {lo: 5, hi: 20, def: 10},                  // % lighter after a stall (gym.js exTarget)
+  stallSessions: {lo: 2, hi: 5, def: 3},                // sessions at one weight with no rep gained
+  adherence: {lo: .5, hi: 1, step: .05, def: .8},       // follow-through assumed in simulation (sim.js assumes 0.8)
+  newPerWeek: {lo: 1, hi: 5, def: {gentle: 1, steady: 2, hard: 3}},   // new habits started in one week, by pace
+  sleepFloor: {week: {hard: 5, hi: 8, def: 6}, night: {hard: 4, def: 5}, step: .25},   // hours
+  trade: {maxDays: 28, step: .25, play: 80, why: 300},
+}
+
+/** The policy a definition starts with, for a pace ('gentle' | 'steady' | 'hard'). */
+export function policyDefaults(pace) {
+  const P = POLICY_BOUNDS
+  return {
+    deloadPct: P.deloadPct.def, stallSessions: P.stallSessions.def, adherence: P.adherence.def,
+    newPerWeek: P.newPerWeek.def[pace] || P.newPerWeek.def.steady,
+    sleepFloor: {week: P.sleepFloor.week.def, night: P.sleepFloor.night.def},
+  }
+}
+
+const numIn = (v, lo, hi, def) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : def)
+
+/** Any stored policy → a complete one inside the bounds; a value out of range falls back to its default. */
+export function normPolicy(raw, pace) {
+  const d = policyDefaults(pace), P = POLICY_BOUNDS
+  try {
+    const r = obj(raw), f = obj(r.sleepFloor)
+    const week = numIn(f.week, P.sleepFloor.week.hard, P.sleepFloor.week.hi, d.sleepFloor.week)
+    return {
+      deloadPct: numIn(r.deloadPct, P.deloadPct.lo, P.deloadPct.hi, d.deloadPct),
+      stallSessions: Math.round(numIn(r.stallSessions, P.stallSessions.lo, P.stallSessions.hi, d.stallSessions)),
+      adherence: numIn(r.adherence, P.adherence.lo, P.adherence.hi, d.adherence),
+      newPerWeek: Math.round(numIn(r.newPerWeek, P.newPerWeek.lo, P.newPerWeek.hi, d.newPerWeek)),
+      sleepFloor: {week, night: numIn(f.night, P.sleepFloor.night.hard, week, Math.min(d.sleepFloor.night, week))},
+    }
+  } catch {
+    return d
+  }
+}
+
+/** The policy in force for a state.engine value: the live definition's, else the defaults.
+    At the defaults every reader behaves exactly as it did when these were constants. */
+export function policyOf(engine) {
+  const e = obj(engine)
+  return e.status === 'live' && e.config ? normPolicy(obj(e.config).policy, obj(e.person).pace) : policyDefaults()
+}
+
+/* ---------- state.engine and state.mentor: the stored shape (docs/ENGINE_PLAN.md section 5) ---------- */
+
+const SOURCES = ['planner', 'mentor', 'review', 'you']
 const STATUSES = ['open', 'accepted', 'declined', 'reverted']
+const ENGINE_STATUS = ['default', 'rehearsal', 'live']
+const RUN_KINDS = ['rehearsal', 'change', 'review']
 const DAY_KEY = /^\d{4}-\d\d-\d\d$/
-export const MENTOR_BOUNDS = {proposals: 60, changes: 30, chat: 30, text: 4000, title: 120, why: 400, value: 6000, plan: 40000}
+const STEP_ID = /^[a-z][a-z0-9_-]{0,23}$/
+export const ENGINE_BOUNDS = {
+  changes: 60, ops: 80, runs: 10, chat: 30, tuning: 40,
+  text: 4000, title: 120, why: 400, path: 60, value: 24000, config: 60000, sim: 80000,
+}
+// the older name; the same object
+export const MENTOR_BOUNDS = ENGINE_BOUNDS
 
+export function engineDefaults() {
+  return {v: 1, person: null, status: 'default', config: null, draft: null, model: modelDefaults(), changes: [], runs: []}
+}
+export function modelDefaults() {
+  return {n: 0, at: '', adherence: {}, bedDrift: 0, trainRate: null, needAdj: 0}
+}
 export function mentorDefaults() {
-  return {profile: null, plan: null, proposals: [], chat: [], weekly: ''}
+  return {chat: []}
 }
 
 const size = v => { try { return JSON.stringify(v).length } catch { return Infinity } }
 const stamp = at => (typeof at === 'number' && Number.isFinite(at) ? at : typeof at === 'string' ? at.slice(0, 40) : 0)
 const idOf = x => (typeof x === 'string' && x && x.length <= 60 ? x : typeof x === 'number' && Number.isFinite(x) ? String(x) : '')
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
 
 // [{path, to}] or [{path, from}]: a short string path and a JSON value of bounded size
-function normChanges(x, field) {
+function normOps(x, field) {
   return (Array.isArray(x) ? x : [])
-    .filter(c => c && typeof c === 'object' && typeof c.path === 'string' && c.path.length <= 40 && c[field] !== undefined && size(c[field]) <= MENTOR_BOUNDS.value)
-    .slice(0, MENTOR_BOUNDS.changes)
+    .filter(c => c && typeof c === 'object' && typeof c.path === 'string' && c.path.length <= ENGINE_BOUNDS.path && c[field] !== undefined && size(c[field]) <= ENGINE_BOUNDS.value)
+    .slice(0, ENGINE_BOUNDS.ops)
     .map(c => ({path: c.path, [field]: c[field]}))
 }
+// a definition is kept when it is a version-1 object of sane size; config.js normConfig() checks
+// its values on first use (this module cannot import the schema)
+const configOk = c => isObj(c) && c.v === 1 && size(c) <= ENGINE_BOUNDS.config
+const jsonOk = (v, max) => isObj(v) && size(v) <= max
 
-/** Any stored value → the state.mentor shape. The profile goes through normProfile; proposals and
-    chat are bounded in count and length and lose entries that are not well formed; the plan is
-    kept when it is a version-1 plan object of sane size (planner.js normPlan() checks its values:
-    this module cannot import the planner). Never throws. */
-export function normMentor(raw) {
-  const d = mentorDefaults()
+function normModel(raw) {
+  const d = modelDefaults(), r = obj(raw), adherence = {}
+  for (const [id, p] of Object.entries(obj(r.adherence)).slice(0, 60)) {
+    if (STEP_ID.test(id) && typeof p === 'number' && p >= 0 && p <= 1) adherence[id] = p
+  }
+  return {
+    n: Math.round(numIn(r.n, 0, 4000, d.n)),
+    at: typeof r.at === 'string' ? r.at.slice(0, 40) : d.at,
+    adherence,
+    bedDrift: numIn(r.bedDrift, -720, 720, d.bedDrift),
+    trainRate: r.trainRate === null || r.trainRate === undefined ? null : numIn(r.trainRate, 0, 2, null),
+    needAdj: numIn(r.needAdj, -1000, 1000, d.needAdj),
+  }
+}
+
+function normDraft(raw) {
+  if (!isObj(raw) || !configOk(raw.config)) return null
+  const tuning = (Array.isArray(raw.tuning) ? raw.tuning : [])
+    .filter(t => t && typeof t === 'object' && typeof t.path === 'string' && t.path.length <= ENGINE_BOUNDS.path && size(t) <= ENGINE_BOUNDS.value)
+    .slice(0, ENGINE_BOUNDS.tuning)
+    .map(t => ({path: t.path, from: t.from === undefined ? null : t.from, to: t.to === undefined ? null : t.to, why: cleanText(t.why, ENGINE_BOUNDS.why)}))
+  const out = {
+    config: raw.config,
+    sim: jsonOk(raw.sim, ENGINE_BOUNDS.sim) ? raw.sim : null,
+    tuning,
+    readiness: typeof raw.readiness === 'number' && raw.readiness >= 0 && raw.readiness <= 100 ? Math.round(raw.readiness) : null,
+  }
+  if (raw.stale) out.stale = true
+  return out
+}
+
+function normChange(p) {
+  const out = {
+    id: idOf(p.id), at: stamp(p.at),
+    source: SOURCES.includes(p.source) ? p.source : p.source === 'weekly' ? 'review' : 'mentor',
+    title: cleanText(p.title, ENGINE_BOUNDS.title), why: cleanText(p.why, ENGINE_BOUNDS.why),
+    ops: normOps(Array.isArray(p.ops) ? p.ops : p.changes, 'to'),
+    sim: isObj(p.sim) && size(p.sim) <= ENGINE_BOUNDS.value ? {before: p.sim.before === undefined ? null : p.sim.before, after: p.sim.after === undefined ? null : p.sim.after} : null,
+    status: STATUSES.includes(p.status) ? p.status : 'open',
+  }
+  if (Array.isArray(p.before)) out.before = normOps(p.before, 'from')
+  return out
+}
+
+function normRun(r) {
+  return {
+    id: idOf(r.id), at: stamp(r.at),
+    kind: RUN_KINDS.includes(r.kind) ? r.kind : 'rehearsal',
+    weeks: Math.round(numIn(r.weeks, 0, 520, 0)),
+    readiness: typeof r.readiness === 'number' && r.readiness >= 0 && r.readiness <= 100 ? Math.round(r.readiness) : null,
+    flags: Math.round(numIn(r.flags, 0, 999, 0)),
+  }
+}
+
+/** Any stored value → the state.engine shape. The person goes through normProfile; the change
+    history and the runs are bounded in count and length and lose entries that are not well formed;
+    a definition (live or draft) is kept when it is a version-1 object of sane size. A status the
+    rest does not support falls back: 'live' needs a person and a definition, 'rehearsal' a draft.
+    Never throws. */
+export function normEngine(raw) {
+  const d = engineDefaults()
   try {
     const r = obj(raw)
-    const plan = r.plan && typeof r.plan === 'object' && !Array.isArray(r.plan) && r.plan.v === 1 && size(r.plan) <= MENTOR_BOUNDS.plan ? r.plan : null
-    const proposals = (Array.isArray(r.proposals) ? r.proposals : [])
-      .filter(p => p && typeof p === 'object' && idOf(p.id) && Array.isArray(p.changes))
-      .slice(-MENTOR_BOUNDS.proposals)
-      .map(p => {
-        const out = {
-          id: idOf(p.id), at: stamp(p.at),
-          source: SOURCES.includes(p.source) ? p.source : 'mentor',
-          title: cleanText(p.title, MENTOR_BOUNDS.title), why: cleanText(p.why, MENTOR_BOUNDS.why),
-          changes: normChanges(p.changes, 'to'),
-          status: STATUSES.includes(p.status) ? p.status : 'open',
-        }
-        if (Array.isArray(p.before)) out.before = normChanges(p.before, 'from')
-        return out
-      })
-      .filter(p => p.changes.length)
-    const chat = (Array.isArray(r.chat) ? r.chat : [])
-      .filter(c => c && typeof c === 'object' && (c.role === 'you' || c.role === 'mentor') && typeof c.text === 'string')
-      .slice(-MENTOR_BOUNDS.chat)
-      .map(c => {
-        const out = {role: c.role, text: c.text.slice(0, MENTOR_BOUNDS.text), at: stamp(c.at)}
-        if (Array.isArray(c.proposals)) out.proposals = c.proposals.map(idOf).filter(Boolean).slice(0, 10)
-        return out
-      })
-    return {
-      profile: r.profile && typeof r.profile === 'object' && !Array.isArray(r.profile) ? normProfile(r.profile) : null,
-      plan, proposals, chat,
-      weekly: typeof r.weekly === 'string' && DAY_KEY.test(r.weekly) ? r.weekly : '',
-    }
+    const person = isObj(r.person) ? normProfile(r.person) : null
+    const draft = normDraft(r.draft)
+    let status = ENGINE_STATUS.includes(r.status) ? r.status : 'default'
+    if (status === 'live' && !(person && configOk(r.config))) status = draft ? 'rehearsal' : 'default'
+    if (status === 'rehearsal' && !draft) status = 'default'
+    const changes = (Array.isArray(r.changes) ? r.changes : [])
+      .filter(p => p && typeof p === 'object' && idOf(p.id) && (Array.isArray(p.ops) || Array.isArray(p.changes)))
+      .slice(-ENGINE_BOUNDS.changes)
+      .map(normChange)
+      .filter(p => p.ops.length)
+    const runs = (Array.isArray(r.runs) ? r.runs : [])
+      .filter(x => x && typeof x === 'object' && idOf(x.id))
+      .slice(-ENGINE_BOUNDS.runs)
+      .map(normRun)
+    return {v: 1, person, status, config: status === 'live' ? r.config : null, draft, model: normModel(r.model), changes, runs}
   } catch {
     return d
+  }
+}
+
+/** state.mentor as stage 1 stored it ({profile, plan, proposals, chat, weekly}) → the raw engine
+    value normEngine() takes, or null when there is nothing to carry over. The plan becomes the
+    draft (status 'rehearsal'): it was never applied to the rest of the app, so the person starts
+    it from the Mentor rather than finding it already running. */
+export function engineFromMentor(old) {
+  try {
+    const m = obj(old)
+    const has = isObj(m.profile) || isObj(m.plan) || (Array.isArray(m.proposals) && m.proposals.length) || typeof m.weekly === 'string'
+    if (!has) return null
+    const plan = isObj(m.plan) && m.plan.v === 1 ? m.plan : null
+    return {
+      v: 1,
+      person: isObj(m.profile) ? m.profile : null,
+      status: plan ? 'rehearsal' : 'default',
+      config: null,
+      draft: plan ? {config: plan, sim: null, tuning: [], readiness: null} : null,
+      changes: Array.isArray(m.proposals) ? m.proposals : [],
+      runs: typeof m.weekly === 'string' && DAY_KEY.test(m.weekly) ? [{id: 'review-' + m.weekly, at: m.weekly, kind: 'review', weeks: 0, readiness: null, flags: 0}] : [],
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Any stored value → the state.mentor shape: the conversation, last 30 turns. Never throws.
+    (The older fields of state.mentor move to state.engine: see engineFromMentor.) */
+export function normMentor(raw) {
+  try {
+    const r = obj(raw)
+    const chat = (Array.isArray(r.chat) ? r.chat : [])
+      .filter(c => c && typeof c === 'object' && (c.role === 'you' || c.role === 'mentor') && typeof c.text === 'string')
+      .slice(-ENGINE_BOUNDS.chat)
+      .map(c => {
+        const out = {role: c.role, text: c.text.slice(0, ENGINE_BOUNDS.text), at: stamp(c.at)}
+        const ids = Array.isArray(c.changes) ? c.changes : c.proposals
+        if (Array.isArray(ids)) out.changes = ids.map(idOf).filter(Boolean).slice(0, 10)
+        return out
+      })
+    return {chat}
+  } catch {
+    return mentorDefaults()
   }
 }

@@ -3,11 +3,11 @@ import {
   SEXES, OBJECTIVES, IDENTITIES, WORK_KINDS, DIETS, CHRONOTYPES, PACES, TRAIN_TIMES, READ_TIMES, EQUIP_OPTS, LEVEL_OPTS, AVOID_OPTS,
   PROFILE_BOUNDS, PROFILE_REQUIRED, MENTOR_BOUNDS,
   isTime, cleanText, profileDefaults, normProfile, profileMissing, profileComplete, bmiOf, profileFromState, mentorDefaults, normMentor,
-} from './profile.js'
+} from './person.js'
 import { EQUIPS, LEVELS, GOALS } from '../gymrec.js'
 import { SLOTS, fresh } from '../store.js'
 import { threeWeeks, seed } from '../testing/fixture.js'
-import source from './profile.js?raw'
+import source from './person.js?raw'
 
 const NOW = new Date(2026, 10, 30, 12, 0, 0)   // Monday
 

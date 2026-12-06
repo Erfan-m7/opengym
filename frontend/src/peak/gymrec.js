@@ -12,7 +12,7 @@
  * chunk. Where muscle data is needed the caller passes loadOf (lib/muscles.js). The ids are curated
  * by hand; gymrec.test.js checks every one against the library and the equipment it is listed for.
  *
- * The same tables feed the Mentor's program generator (peak/mentor/program.js): GROUPS for the five
+ * The same tables feed the Mentor's program generator (peak/engine/program.js): GROUPS for the five
  * movements, ISOLATION for the smaller work around them, PLAIN for what to call each exercise.
  */
 import { state, save, toast, days, SLOTS, liftHist, liftStalled, liftTxt } from './core.js'

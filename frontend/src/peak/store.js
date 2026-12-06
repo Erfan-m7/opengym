@@ -4,11 +4,12 @@
 // This module and util.js sit below every other engine module (they import nothing from them), so
 // the names here are always initialised before any other module's top-level code runs. That is why
 // the state-shape tables (FIELDS, SLOTS, character defaults) and the raw data readers live here.
-// The one exception is mentor/profile.js (the bounds of state.mentor): it imports util.js only and
-// must stay that way, or normalize() would run before its tables exist.
+// The one exception is engine/person.js (the person model and the bounds of state.engine and
+// state.mentor): it imports util.js only and must stay that way, or normalize() would run before
+// its tables exist.
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
-import { mentorDefaults, normMentor } from './mentor/profile.js'
+import { engineDefaults, normEngine, engineFromMentor, mentorDefaults, normMentor, policyOf } from './engine/person.js'
 
 export const LS = 'peak-system-v1'
 
@@ -124,16 +125,17 @@ export function fresh() {
     areas: ['sleep'], goals: {}, plans: {}, log: {}, once: [], w: {}, waist: {}, sleep: {}, lifts: {}, ex: {},
     done: {}, moved: {}, dismiss: {}, week: {}, goal: '', reviewed: '',
     prefs: {...PREFS}, gym: {},
-    // the Mentor (docs/MENTOR_PLAN.md 11.1): intake and plan; the targets and layout the plan applies.
-    // null targets = derive from body weight (nums()); null layout = the default (mentor/layout.js).
-    mentor: mentorDefaults(), targets: null, layout: null
+    // the engine (docs/ENGINE_PLAN.md section 5): the person, the definition and its history; the
+    // Mentor's conversation; and the targets and layout engine/project.js writes from the definition.
+    // null targets = derive from body weight (nums()); null layout = the default (engine/layout.js).
+    engine: engineDefaults(), mentor: mentorDefaults(), targets: null, layout: null
   }
 }
 
-/* ---------- the Mentor's write-through keys: bounded here, read through their own modules ---------- */
-// [field, lowest, highest]. Wide sanity limits only: the planner's real bounds are PLAN_BOUNDS in mentor/planner.js.
+/* ---------- the engine's projections: bounded here, read through their own modules ---------- */
+// [field, lowest, highest]. Wide sanity limits only: the planner's real bounds are PLAN_BOUNDS in engine/plan.js.
 const TARGET_FIELDS = [['kcal', 800, 6000], ['protein', 30, 450], ['fat', 15, 350], ['carbs', 0, 1000], ['water', 4, 20], ['steps', 1000, 30000], ['meals', 2, 5]]
-// state.targets: the numbers apply.js writes from the plan. A field that is not a number in range
+// state.targets: the numbers engine/project.js writes from the definition. A field that is not a number in range
 // is dropped (nums() then falls back for it); nothing usable gives null.
 export function normTargets(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) return null
@@ -169,6 +171,8 @@ export function normalize(s) {
     o.gym = {...o.gym}
     delete o.gym.program
   }
+  // state.engine; a state saved by stage 1 kept the person, the plan and its proposals in state.mentor
+  o.engine = normEngine(s.engine !== undefined ? s.engine : engineFromMentor(s.mentor))
   o.mentor = normMentor(s.mentor)
   o.targets = normTargets(s.targets)
   o.layout = normLayoutShape(s.layout)
@@ -336,10 +340,10 @@ export function nums() {
     gainLo: Math.round(kg * 2.5), gainHi: Math.round(kg * 5),
     coffee: clock(bed, 540), pre: clock(bed, 780), phone: clock(bed, 30), train: clock(bed, 60)
   }
-  // The Mentor's targets win over the body-weight rule. With none, the object above is returned as it always was.
+  // The engine's targets win over the body-weight rule. With none, the object above is returned as it always was.
   const t = normTargets(state.targets)
   if (!t) return n
-  const plan = state.mentor && state.mentor.plan, pm = plan && plan.food && plan.food.meals
+  const E = state.engine, cfg = E && E.status === 'live' && E.config, pm = cfg && cfg.food && cfg.food.meals
   n.meals = t.meals || (Number.isInteger(pm) && pm >= 2 && pm <= 5 ? pm : 4)
   if (t.protein) n.protein = t.protein
   n.meal = Math.round(n.protein / n.meals)
@@ -347,6 +351,10 @@ export function nums() {
   if (t.water) n.waterGlasses = t.water
   return n
 }
+/** True while a definition is live: the engine owns the fields engine/project.js writes. */
+export function engineLive() { return !!state.engine && state.engine.status === 'live' && !!state.engine.config }
+/** The engine's policy values (deload size, stall length, …): the live definition's, else the defaults. */
+export function policy() { return policyOf(state.engine) }
 export function fill(s, n) {
   return s.replace(/\{train\}/g, state.char ? clock(state.char.trainAt, 0).txt : '')
     .replace('{p}', n.protein)

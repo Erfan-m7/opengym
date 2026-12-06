@@ -2,7 +2,7 @@
 // and the day's protein answer once the check-in has it. Read-only. Shown once a plan has set
 // calorie targets; every figure and word comes from targetsCardModel().
 import { Facts } from '../Vis.jsx'
-import { targetsCardModel } from '../../../peak/mentor/todaycard.js'
+import { targetsCardModel } from '../../../peak/engine/todaycard.js'
 
 /* n = nums(), k = the day being lived. */
 export default function TargetsCard({ n, k }) {

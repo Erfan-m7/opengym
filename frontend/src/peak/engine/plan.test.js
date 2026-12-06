@@ -4,7 +4,7 @@ import {
   trainGoal, wantMode, noDeficit, stepsFor, activityFactor, energy, kcalFloor, macros, sleepPlan, trainPlan, dayShape, identityPlan,
   buildPlan, getPath, setPath, checkChanges, normPlan,
 } from './planner.js'
-import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './profile.js'
+import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './person.js'
 import { layoutFor, normLayout, DEFAULT_LAYOUT } from './layout.js'
 import { CM } from '../char.js'
 import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION } from '../gymrec.js'

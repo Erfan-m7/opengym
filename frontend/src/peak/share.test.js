@@ -6,7 +6,7 @@ import {
   buildPlanBundle, planFileName, parsePlanBundle, previewPlanMerge, mergePlan, planPrintModel,
 } from './share.js'
 import { actProgram, programIsOwn, sessionIds } from './gym.js'
-import { buildProgram } from './mentor/program.js'
+import { buildProgram } from './engine/program.js'
 
 const TODAY = new Date(2026, 10, 30, 12)      // a Monday
 const D = n => key(new Date(2026, 10, 30 - n))

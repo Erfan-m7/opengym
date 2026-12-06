@@ -16,7 +16,7 @@ import PastDay from '../components/peak/today/PastDay.jsx'
 import Arrange from '../components/peak/mentor/Arrange.jsx'
 import { usePeak, ui, touch, key, nums } from '../peak/core.js'
 import { vRunModel, runKey } from '../peak/run.js'
-import { todayModules, adjJoined } from '../peak/mentor/layout.js'
+import { todayModules, adjJoined } from '../peak/engine/layout.js'
 import { go } from '../lib/nav.js'
 import '../styles/today.css'
 
@@ -47,7 +47,7 @@ function RunDay({ n, today }) {
     </span>
   )
   // The cards of the live day, by module id. Which ones show, and in what order, is data
-  // (state.layout.today, peak/mentor/layout.js); a card with nothing to show renders nothing.
+  // (state.layout.today, peak/engine/layout.js); a card with nothing to show renders nothing.
   const ids = todayModules({ evening: m.evening })
   const joined = adjJoined(ids)   // "For today" is one card while its two halves are neighbours
   const CARDS = {

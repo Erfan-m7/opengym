@@ -14,7 +14,7 @@ import {
 } from './gymrec.js'
 import { LIFT_EX } from './gymmap.js'
 import { actProgram } from './gym.js'
-import { buildProgram } from './mentor/program.js'
+import { buildProgram } from './engine/program.js'
 
 const K = '2026-11-30'
 const D = n => {

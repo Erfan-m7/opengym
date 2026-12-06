@@ -4,7 +4,7 @@ import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
 import { DEFAULT_PROGRAM, accTxt, exTarget, sessionFor, sessionTargets, tgtTxt, actLift, actProgram, sessionOf, gymTodayModel } from './gym.js'
 import { stepState, doStep } from './run.js'
-import { buildProgram } from './mentor/program.js'
+import { buildProgram } from './engine/program.js'
 import {
   REST_DEFAULT, restSec, setRestSec, isHold, parseRx, liftSpec, lastDone,
   buildSession, rawMinutes, estMinutes, workoutProgress, workoutStartModel, activeWorkout,

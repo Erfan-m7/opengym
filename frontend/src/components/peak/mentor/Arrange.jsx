@@ -1,13 +1,13 @@
 // "Arrange this page": the button at the bottom of Today and of the System overview, and the sheet
 // it opens. The sheet lists the page's cards with move up / move down and a shown switch, so the
 // person can do by hand what the Mentor can propose. Every row and action comes from
-// peak/mentor/layout.js (arrangeModel, actLayoutMove, actLayoutHide, actLayoutReset).
+// peak/engine/layout.js (arrangeModel, actLayoutMove, actLayoutHide, actLayoutReset).
 import { Fragment, useState } from 'react'
 import Icon from '../../Icon.jsx'
 import { Button, Switch } from '../../ui.jsx'
 import { useUI } from '../../../store/useUI.js'
 import { usePeak } from '../../../peak/store.js'
-import { arrangeModel, actLayoutMove, actLayoutHide, actLayoutReset } from '../../../peak/mentor/layout.js'
+import { arrangeModel, actLayoutMove, actLayoutHide, actLayoutReset } from '../../../peak/engine/layout.js'
 import '../../../styles/mentor.css'
 
 // After a move the row is somewhere else: keep the keyboard on the button that was pressed, or on

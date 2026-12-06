@@ -1,6 +1,6 @@
 // System overview (legacy vSystem): the whole picture from his own last 7 days.
 // Every number and sentence comes from vSystemModel(); this file lays it out. Which sections
-// show, and in what order, is data (state.layout.system, peak/mentor/layout.js).
+// show, and in what order, is data (state.layout.system, peak/engine/layout.js).
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
@@ -16,7 +16,7 @@ import Arrange from '../components/peak/mentor/Arrange.jsx'
 import { Sec, DayBars, Radar, ScoreLine } from '../components/peak/system/Parts.jsx'
 import { usePeak, hm } from '../peak/core.js'
 import { vSystemModel, actSeasonEdit, actSeasonCancel, actSeason } from '../peak/system.js'
-import { systemModules, halves } from '../peak/mentor/layout.js'
+import { systemModules, halves } from '../peak/engine/layout.js'
 import { ROUTES, areaPath } from '../lib/nav.js'
 import '../styles/system.css'
 
