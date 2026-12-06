@@ -27,7 +27,6 @@ import { project } from './project.js'
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)))
-const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b)
 const SOURCES = ['planner', 'mentor', 'review', 'you']
 export const SOURCE_T = {planner: 'The planner', mentor: 'Your mentor', review: 'Weekly review', you: 'You'}
 export const STATUS_T = {default: 'Not started', rehearsal: 'Rehearsing', live: 'Running'}

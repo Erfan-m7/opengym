@@ -27,7 +27,7 @@ const line = r => ({t: r.t, m: r.m || 'none', own: r.own ? 1 : 0})
 
 /** What the projected fields should hold for a definition and a person. Pure.
     → {profile: {bed, wake, kg?, cm?}, char: {trainDays, trainAt, who, rules, wont}, areas,
-       season: {name, prio}, targets, gym: {goal, equip, level, program /* null = the default A/B */}, layout} */
+       season: {name, prio}, targets, gym: {goal, equip, level, program}, layout}; a null program means the default A/B. */
 export function projection(config, person) {
   const c = obj(config), p = normProfile(person), s = obj(c.sleep), t = obj(c.train), f = obj(c.food), idn = obj(c.identity)
   const profile = {bed: s.bed, wake: s.wake}
