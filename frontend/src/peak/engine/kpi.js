@@ -15,7 +15,7 @@
 //
 // A day reads as 'hit', 'miss' or 'none' (not logged: no answer, a step neither ticked nor
 // skipped, or a step the day did not ask for). 'none' neither counts nor breaks a run.
-import { state, toast, engineLive, liveAreas, L } from '../store.js'
+import { state, toast, engineLive, liveAreas, L, FIELDS } from '../store.js'
 import { key, addDays, fromKey } from '../util.js'
 import { nums } from '../core.js'
 import { CM, dayPlan } from '../char.js'
@@ -43,7 +43,7 @@ function targetOf(k, def) {
 }
 
 /** Every KPI the areas that are on offer, in area order:
-    [{id, t, unit, area, areaT, target: number | true, yesNo, atMost, targetTxt}] */
+    [{id, t, unit, area, areaT, target: number | true, yesNo: shown as done or not, atMost, targetTxt}] */
 export function kpiList() {
   const def = defNow(), out = []
   for (const a of AREAS) {
@@ -51,7 +51,8 @@ export function kpiList() {
     for (const k of a.kpis) {
       const target = targetOf(k, def)
       if (target === null || out.some(x => x.id === k.id)) continue
-      out.push({id: k.id, t: k.t, unit: k.unit, area: a.id, areaT: a.t, target, yesNo: target === true, atMost: !!k.atMost, targetTxt: targetTxt(k, target), kpi: k})
+      // a measure with no unit reads as done or not, whatever its field counts in
+      out.push({id: k.id, t: k.t, unit: k.unit, area: a.id, areaT: a.t, target, yesNo: target === true || !k.unit, atMost: !!k.atMost, targetTxt: targetTxt(k, target), kpi: k})
     }
   }
   return out
@@ -60,6 +61,11 @@ export function kpiList() {
 const units = (n, unit) => (unit ? ` ${unit}${n === 1 ? '' : 's'}` : '')
 function targetTxt(k, target) {
   if (target === true) return 'Every day it is asked for'
+  if (!k.unit) {
+    // the answer that counts, in the check-in's own words ("Whole block")
+    const F = k.from.field ? FIELDS[k.from.field] : null, o = F && Array.isArray(F.o) ? F.o.find(x => x[0] === target) : null
+    return o ? (k.atMost ? `${o[1]} or less` : o[1]) : 'Every day it is asked for'
+  }
   return k.atMost ? `${target}${units(target, k.unit)} at most` : `${target}${units(target, k.unit)} or more`
 }
 
