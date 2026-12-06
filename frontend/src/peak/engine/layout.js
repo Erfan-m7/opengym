@@ -5,8 +5,11 @@
 //   state.layout = {today: [moduleId], system: [moduleId], nav: [pageId], hidden: [id]}
 //
 // Ids are unique across the three lists, so one `hidden` list serves them all.
-// Imports store.js only (always safe at module top level, see ARCHITECTURE rule 6).
-import { state, save } from '../store.js'
+// state.layout is a projection of the live definition's `layout` (engine/project.js): with a live
+// definition the three actions at the bottom are engine edits. At module top level this file uses
+// store.js only (always safe, see ARCHITECTURE rule 6); commands.js is called inside functions.
+import { state, save, engineLive } from '../store.js'
+import { edit, editAll } from './commands.js'
 
 /* ---------- the registry: id → {t: label, locked?}; key order is the default order ---------- */
 
@@ -208,6 +211,7 @@ export function actLayoutMove(list, id, dir) {
   if (i < 1 || j < 1 || j >= ids.length) return
   ids[i] = ids[j]
   ids[j] = id
+  if (engineLive()) return void edit('layout.' + list, ids)
   state.layout = l
   save()
 }
@@ -218,12 +222,15 @@ export function actLayoutHide(id, hidden) {
   const l = layoutNow()
   l.hidden = l.hidden.filter(x => x !== id)
   if (hidden) l.hidden.push(id)
+  if (engineLive()) return void edit('layout.hidden', l.hidden)
   state.layout = l
   save()
 }
 
 /** Back to the default order, everything shown. */
 export function actLayoutReset() {
-  state.layout = normLayout(DEFAULT_LAYOUT)
+  const l = normLayout(DEFAULT_LAYOUT)
+  if (engineLive()) return void editAll(['today', 'system', 'nav', 'hidden'].map(k => ({path: 'layout.' + k, to: l[k]})), {title: 'Layout: back to the default'})
+  state.layout = l
   save()
 }

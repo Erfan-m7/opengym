@@ -436,6 +436,17 @@ export function gymPrefs() {
 
 /** Store one or more of {goal, equip, level}. Unknown values are ignored. */
 export function actGymPrefs(patch = {}) {
+  if (engineLive()) {
+    // goal, equipment and level belong to the live definition: engine edits, and the program follows
+    const ops = []
+    if (has(GOALS, patch.goal)) ops.push({path: 'train.goal', to: patch.goal})
+    if (has(EQUIPS, patch.equip)) ops.push({path: 'train.equip', to: patch.equip})
+    if (has(LEVELS, patch.level)) ops.push({path: 'train.level', to: patch.level})
+    if (!ops.length) return { ok: true }
+    const r = editAll(ops)
+    if (r.error) toast(r.error)
+    return r.error ? { error: r.error } : { ok: true }
+  }
   const g = state.gym || (state.gym = {})
   if (has(GOALS, patch.goal)) g.goal = patch.goal
   if (has(EQUIPS, patch.equip)) g.equip = patch.equip

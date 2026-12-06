@@ -27,9 +27,7 @@ export function runAct(desc) {
     go(id, 'plan-' + id)
     touch()
   } else if (act === 'bed') {
-    state.profile.bed = v
-    save()
-    toast('Bedtime set to ' + clock(v, 0).txt + '. Cut-offs moved with it')
+    if (!actProfile({bed: v}).error) toast('Bedtime set to ' + clock(v, 0).txt + '. Cut-offs moved with it')
   } else if (act === 'copy') {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject())
       .then(() => toast('Copied ' + v), () => toast('Select the number to copy it'))

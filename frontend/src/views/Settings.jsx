@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePeak, save, exportState, replaceState, resetState } from '../peak/store.js'
+import { actProfile } from '../peak/char.js'
 import { useStore } from '../store/useStore.js'
 import { useUI, confirmSheet } from '../store/useUI.js'
 import { ACCENTS, todayISO } from '../lib/format.js'
@@ -53,7 +54,8 @@ export default function Settings() {
   const p = state.profile
   const prefs = state.prefs || {}
 
-  const setProfile = (k, v) => { state.profile[k] = v; save() }
+  // weight, height and the two times: with a live definition these are engine commands (peak/char.js)
+  const setProfile = (k, v) => { actProfile({ [k]: v }) }
   const setPref = (k, v) => { state.prefs = { ...state.prefs, [k]: v }; save() }
   const setTime = k => e => { if (TIME.test(e.target.value)) setProfile(k, e.target.value) }
 
