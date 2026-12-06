@@ -421,13 +421,13 @@ export function amend(id, ops) {
 //   · the aim (the mission, goals, KPIs, paths and shots: simulate.js isGoalPath);
 //   · a sleep trade, which starts and ends as a proposal of its own;
 //   · lists the person builds up over time (courses, the wardrobe);
-//   · which of the newer areas are on (a fresh plan starts each of them off, and switching one
-//     off is the person's call), and the program once it has been written by hand.
+//   · the program once it has been written by hand;
+//   · an area's own switch: a fresh plan starts each of the newer areas off, and switching one
+//     off is the person's call; the eight core ones are carried by `identity.areas`, which the
+//     switches follow, so they are proposed once and not twice.
 const REPLAN_KEEP = ['sleep.trade', 'train.program', 'areas.career.courses', 'areas.looks.wardrobe']
 function replanKeeps(path) {
-  if (REPLAN_KEEP.includes(path) || isGoalPath(path)) return true
-  const m = /^areas\.([a-z]+)\.on$/.exec(path), a = m ? area(m[1]) : null
-  return !!a && !a.core
+  return REPLAN_KEEP.includes(path) || isGoalPath(path) || /^areas\.[a-z]+\.on$/.test(path)
 }
 // the paths a person set by hand that are still in force: the last accepted change that set the
 // path was their own, and the value it set is still the live one
