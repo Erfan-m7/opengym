@@ -6,30 +6,71 @@ let _nav = () => {}
 export const setNav = fn => { _nav = fn }
 export const nav = to => _nav(to)
 
-// Legacy Peak view id → route. Any id not listed here is an area id (`/area/<id>`).
+// View id → route: the one table of paths. Three tabs: Today, Mentor (plan, week, profile) and
+// System (overview, gym, areas, simulate, him, know). Any id not listed here is an area id
+// (`/area/<id>`); use areaPath(id) for a link to one.
 export const ROUTES = {
-  today: '/today', week: '/week', gym: '/gym',
+  today: '/today',
+  mentor: '/mentor', profile: '/mentor/profile', week: '/mentor/week',
   system: '/system', you: '/system',
-  simulate: '/system/simulate', character: '/system/character', areas: '/system/areas',
-  protocol: '/know', know: '/know/claims', verdicts: '/know/claims',
+  gym: '/system/gym', workout: '/system/gym/workout',
+  areas: '/system/areas', simulate: '/system/simulate', character: '/system/character',
+  protocol: '/system/know', know: '/system/know/claims', verdicts: '/system/know/claims',
   settings: '/settings',
 }
 
-const ROUTE_ID = {
-  '/today': 'today', '/week': 'week', '/gym': 'gym', '/gym/workout': 'gym', '/system': 'system',
-  '/system/simulate': 'simulate', '/system/character': 'character', '/system/areas': 'areas',
-  '/know': 'protocol', '/know/claims': 'verdicts', '/settings': 'settings',
+/** The route of a life area's page. */
+export const areaPath = id => '/area/' + encodeURIComponent(id)
+
+// Paths from before the three tabs. The shell redirects each one (old links, the installed app's
+// start URL, bookmarks) to where the page lives now.
+export const REDIRECTS = {
+  '/week': ROUTES.week,
+  '/gym': ROUTES.gym,
+  '/gym/workout': ROUTES.workout,
+  '/know': ROUTES.protocol,
+  '/know/claims': ROUTES.verdicts,
 }
 
-/** Pathname → the legacy view id the engine reads from `ui.route` (an area id for `/area/:id`). */
+// Route → the view id the engine reads from ui.route. The guided workout counts as the gym and
+// the Mentor's profile page as the mentor.
+const ROUTE_ID = {
+  [ROUTES.today]: 'today',
+  [ROUTES.mentor]: 'mentor', [ROUTES.profile]: 'mentor', [ROUTES.week]: 'week',
+  [ROUTES.system]: 'system', [ROUTES.gym]: 'gym', [ROUTES.workout]: 'gym',
+  [ROUTES.areas]: 'areas', [ROUTES.simulate]: 'simulate', [ROUTES.character]: 'character',
+  [ROUTES.protocol]: 'protocol', [ROUTES.verdicts]: 'verdicts',
+  [ROUTES.settings]: 'settings',
+}
+
+const clean = pathname => String(pathname || '').replace(/\/+$/, '') || ROUTES.today
+
+/** Pathname → the legacy view id the engine reads from `ui.route` (an area id for `/area/:id`).
+    A path from before the three tabs gives the id of the page it redirects to. */
 export function routeId(pathname) {
-  const p = String(pathname || '').replace(/\/+$/, '') || '/today'
-  if (ROUTE_ID[p]) return ROUTE_ID[p]
+  let p = clean(pathname)
+  if (Object.hasOwn(REDIRECTS, p)) p = REDIRECTS[p]
+  if (Object.hasOwn(ROUTE_ID, p)) return ROUTE_ID[p]
   const m = /^\/area\/([^/]+)$/.exec(p)
   return m ? decodeURIComponent(m[1]) : 'today'
 }
 
-// The program and lift log used to live on the Training area page; they are on /gym now,
+/** Which tab a path belongs to: 'today' | 'mentor' | 'system', or null (Settings, unknown paths).
+    Area pages, the gym and Know sit under System; the Week page under Mentor. */
+export function tabOf(pathname) {
+  let p = clean(pathname)
+  if (Object.hasOwn(REDIRECTS, p)) p = REDIRECTS[p]
+  const under = base => p === base || p.startsWith(base + '/')
+  if (p === ROUTES.today) return 'today'
+  if (under(ROUTES.mentor)) return 'mentor'
+  if (under(ROUTES.system) || p.startsWith('/area/')) return 'system'
+  return null
+}
+
+/** True on the guided-workout page itself. */
+export const onWorkout = pathname => clean(pathname) === ROUTES.workout
+
+// The program and lift log used to live on the Training area page; they are on the Gym page now,
 // so a legacy go('train', 'k-squat' | 'lifts' | 'program') has to land there instead.
 const GYM_TARGET = /^(k-|lifts$|program$)/
 
@@ -44,7 +85,7 @@ export function go(view, to) {
   if (to && /^k-/.test(to)) ui.liftEdit = true   // as the prototype: a lift target opens the lift editor
   const path = to && GYM_TARGET.test(to) ? ROUTES.gym
     : Object.hasOwn(ROUTES, view) ? ROUTES[view]
-    : '/area/' + encodeURIComponent(view)
+    : areaPath(view)
   nav(path)
 }
 
