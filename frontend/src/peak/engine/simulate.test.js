@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { simulate, changeSim, readinessOf, priorAdherence, plannedSteps, leversOf, playsInPlace, trainSlot, baseOf, SIM_RULES, NOTE } from './simulate.js'
+import { simulate, changeSim, readinessOf, priorAdherence, plannedSteps, leversOf, playsInPlace, trainSlot, baseOf, isGoalPath, kpisOf, SIM_RULES, NOTE } from './simulate.js'
 import { buildConfig, setPath, checkChanges, PATHS } from './config.js'
 import { normProfile } from './person.js'
 import { weekSchedule, weekBudget } from './schedule.js'
@@ -36,7 +36,7 @@ afterEach(() => { vi.useRealTimers() })
 describe('simulate: the shape', () => {
   it('returns every field of the plan’s section 6, for 12 weeks from the date given', () => {
     const s = run(OFFICE)
-    expect(Object.keys(s)).toEqual(['weeks', 'from', 'week1', 'budget', 'series', 'returns', 'outcomes', 'firstBenefits', 'flags', 'readiness', 'readinessParts', 'energy', 'adherence', 'load', 'recovery', 'levers', 'trade', 'assumed', 'note'])
+    expect(Object.keys(s)).toEqual(['weeks', 'from', 'week1', 'budget', 'series', 'returns', 'outcomes', 'firstBenefits', 'flags', 'gaps', 'kpis', 'readiness', 'readinessParts', 'energy', 'adherence', 'load', 'recovery', 'levers', 'trade', 'assumed', 'note'])
     expect([s.weeks, s.from, s.note]).toEqual([12, MON, NOTE])
     expect(s.week1.map(d => [d.dow, d.day])).toEqual([[1, '2026-11-30'], [2, '2026-12-01'], [3, '2026-12-02'], [4, '2026-12-03'], [5, '2026-12-04'], [6, '2026-12-05'], [0, '2026-12-06']])
     expect(s.week1[0].blocks.find(b => b.id === 'train')).toEqual({id: 'train', area: 'train', kind: 'train', t: 'Train', start: '18:00', minutes: 60})
@@ -365,6 +365,65 @@ describe('simulate: return over time and early wins', () => {
       expect(s.returns.find(x => x.id === 'money-saved')).toMatchObject({area: 'money', perWeek: 60, atHorizon: 720, atYear: 3120})
       expect(s.readiness).toBe(usual - 8)
     })
+  })
+})
+
+describe('simulate: goals are never judged, gaps are arithmetic', () => {
+  it('isGoalPath: the mission, the goals, the KPIs, the shots, and anything named as a goal or target', () => {
+    for (const p of ['areas.direction.mission', 'areas.direction.goals', 'areas.direction.kpis', 'areas.direction.paths', 'areas.career.shots', 'areas.career.goalHours', 'areas.money.goal', 'areas.learning.targetHours', 'areas.train.stretchLift']) expect(isGoalPath(p)).toBe(true)
+    for (const p of ['food.kcal', 'sleep.bed', 'train.at', 'train.days', 'areas.direction.on', 'areas.direction.lookDay', 'areas.money.save', 'policy.newPerWeek', undefined]) expect(isGoalPath(p)).toBe(false)
+  })
+  it('an area’s figures come through as it gave them: one number or a range, a list of numbers as a series', () => {
+    standIn({
+      id: 'money', built: true, defaults: () => ({on: true}), blocks: () => [], steps: () => [], plays: [],
+      simulate: () => ({flags: [], outcomes: [{id: 'money.year', label: 'Saved in a year at this rate', value: 3120, unit: 'money', text: 'No interest is assumed.'}, {id: 'none', value: null}], series: {saved: [60, 120, 180]}}),
+    }, () => {
+      const s = run(OFFICE, forced(OFFICE, x => { x.areas.money = {on: true} }))
+      expect(s.outcomes.filter(o => o.area === 'money')).toEqual([{id: 'money.year', area: 'money', label: 'Saved in a year at this rate', now: null, lo: 3120, hi: 3120, unit: 'money', text: 'No interest is assumed.'}])
+      expect(s.series['money.saved']).toEqual([{w: 1, v: 60}, {w: 2, v: 120}, {w: 3, v: 180}])
+    })
+  })
+  it('a gap an area reports is carried as given, and is never a block or a warning', () => {
+    standIn({
+      id: 'direction', built: true, defaults: () => ({on: true}), blocks: () => [], steps: () => [], plays: [],
+      simulate: () => ({
+        flags: [
+          {level: 'block', gap: true, path: 'areas.direction.on', text: 'A 300 kg deadlift is far past where this plan lands.'},
+          {level: 'warn', path: 'areas.direction.goals', text: 'The date on this goal is close.', fix: [{path: 'areas.direction.goals', to: []}]},
+        ],
+        gaps: [{id: 'direction-goal1', goal: 'Deadlift 300 kg', lands: 'three years', changes: ['a fourth training day', {t: 'eating at a small surplus'}]}, {goal: '', lands: 'x'}],
+        outcomes: [{id: 'direction.goal2', label: 'Weeks to it', value: 40, unit: 'weeks', goal: 'Run a marathon'}],
+      }),
+    }, () => {
+      const s = run(OFFICE, forced(OFFICE, x => { x.areas.direction = {on: true} }))
+      expect(s.gaps).toEqual([
+        {id: 'direction-goal1', area: 'direction', goal: 'Deadlift 300 kg', lands: 'three years', changes: ['a fourth training day', 'eating at a small surplus'], text: ''},
+        {id: 'direction.goal2', area: 'direction', goal: 'Run a marathon', lands: '40 weeks', changes: [], text: ''},
+      ])
+      expect(s.flags.filter(f => f.area === 'direction').map(f => f.level)).toEqual(['note', 'note'])
+      expect(s.flags.some(f => f.level === 'block')).toBe(false)
+      expect(s.readiness).toBe(run(OFFICE).readiness)                      // a gap costs no readiness
+    })
+  })
+  it('the chosen KPIs: an expected hit rate a week, from the adherence of the step behind each', () => {
+    const kpis = [{id: 'sleep-bed', t: 'In bed on time', area: 'sleep', from: {step: 'bed'}}, {id: 'fuel-protein', t: 'Protein hit', area: 'fuel', from: {field: 'protein'}}, {id: 'focus-blocks', t: 'Focus blocks', area: 'focus', from: {measure: 'blocks'}}, {id: 'x-other', t: 'Something else', from: {field: 'zzz'}}]
+    const s = run(OFFICE, undefined, {...CAL, adherence: {bed: .5, dinner: .9}}, {kpis})
+    expect(s.kpis).toEqual([
+      {id: 'sleep-bed', t: 'In bed on time', area: 'sleep', step: 'bed', p: .5},
+      {id: 'fuel-protein', t: 'Protein hit', area: 'fuel', step: 'dinner', p: .9},
+      {id: 'focus-blocks', t: 'Focus blocks', area: 'focus', step: 'focus', p: .8},
+      {id: 'x-other', t: 'Something else', area: null, step: '', p: s.adherence.kept},      // nothing behind it: the plan as a whole
+    ])
+    expect(s.series['kpi.sleep-bed']).toEqual(Array.from({length: 12}, (_, i) => ({w: i + 1, v: .5})))
+    expect(run(OFFICE).kpis).toEqual([])
+  })
+  it('kpisOf: the ids a definition chose, found among the areas’ own kpis', () => {
+    standIn({id: 'leisure', built: true, defaults: () => ({on: false}), kpis: [{id: 'leisure-hobby', t: 'Hobby time', unit: 'min', from: {step: 'leisure-hobby'}, target: () => 30}]}, () => {
+      const c = forced(OFFICE, x => { x.areas.direction = {on: true, kpis: ['leisure-hobby', 'nope']} })
+      expect(kpisOf(c)).toEqual([{id: 'leisure-hobby', t: 'Hobby time', area: 'leisure', unit: 'min', from: {step: 'leisure-hobby'}}])
+      expect(run(OFFICE, c).kpis).toEqual([{id: 'leisure-hobby', t: 'Hobby time', area: 'leisure', step: '', p: .8}])
+    })
+    expect(kpisOf(cfg(OFFICE)).length).toBeLessThanOrEqual(5)
   })
 })
 

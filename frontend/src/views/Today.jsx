@@ -10,6 +10,7 @@ import WaterStrip from '../components/peak/WaterStrip.jsx'
 import TargetList from '../components/peak/TargetList.jsx'
 import Timeline from '../components/peak/today/Timeline.jsx'
 import TargetsCard from '../components/peak/today/TargetsCard.jsx'
+import KpiCard from '../components/peak/today/KpiCard.jsx'
 import AdjCard from '../components/peak/today/AdjCard.jsx'
 import CloseDay from '../components/peak/today/CloseDay.jsx'
 import PastDay from '../components/peak/today/PastDay.jsx'
@@ -52,6 +53,7 @@ function RunDay({ n, today }) {
   const joined = adjJoined(ids)   // "For today" is one card while its two halves are neighbours
   const CARDS = {
     timeline: () => <Timeline tl={m.timeline} k={k} />,
+    kpi: () => <KpiCard k={k} />,
     targets: () => <TargetsCard n={n} k={k} />,
     water: () => m.water && <WaterStrip k={k} />,
     session: () => m.session && (

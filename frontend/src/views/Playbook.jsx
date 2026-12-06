@@ -36,6 +36,12 @@ export default function Playbook() {
     <Header title="Playbook" subtitle="Cheapest, soonest and longest-lasting first." />
     <SysNav cur="playbook" />
 
+    {m.mission && (
+      <section className="card ar-mission" aria-label="Your mission">
+        <span className="pk-tiny">Your mission</span>
+        <p>{m.mission}</p>
+      </section>
+    )}
     <p className="pk-note ar-pace">{m.pace}{now.cards.length > 0 && m.slotsNote ? ' ' + m.slotsNote : ''}</p>
 
     <div className="cols sy-cols">

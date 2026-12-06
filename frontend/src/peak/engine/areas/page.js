@@ -27,6 +27,7 @@ import { config, person, draftOf, engineStatus, edit, setPerson, definitionModel
 import { PATHS } from '../config.js'
 import { weekSchedule, weekBudget } from '../schedule.js'
 import { areaPlaysModel, BUCKET_T } from '../playbook.js'
+import { kpiChooseModel, areaKpis } from '../kpi.js'
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const fin = v => typeof v === 'number' && Number.isFinite(v)
@@ -326,6 +327,32 @@ function wardrobeModel(live, cfg) {
   }
 }
 
+/* ---------- the mission, and the lead measures ---------- */
+
+export const MISSION_PATH = 'areas.direction.mission'
+// the person's mission, in their own words (held by Direction's definition, when it has the value)
+function missionModel() {
+  const has = Object.hasOwn(PATHS, MISSION_PATH), live = engineLive(), v = live && has ? valueAt(config(), MISSION_PATH) : ''
+  const text = typeof v === 'string' ? v.trim() : ''
+  return {
+    path: MISSION_PATH, text, set: !!text, can: live && has,
+    empty: 'No mission yet. Say what you want, in your own words. The engine holds it and ranks by it; it does not supply one.',
+    why: !live ? 'It is kept with your plan. Start one with your Mentor, then write it here.' : !has ? '' : '',
+    maxLen: 300,
+  }
+}
+/** The mission as text, or '' while none is set (for the playbook and the Mentor). */
+export function missionText() { return missionModel().text }
+
+// an area's lead measures: the ones to choose from while it is on (every area's, on Direction's
+// page), the ones it would offer while it is off
+function kpisModel(a, on) {
+  if (a.id === 'direction') return Object.assign(kpiChooseModel(), {all: true, off: false})
+  if (on) return Object.assign(kpiChooseModel(a.id), {all: false, off: false})
+  const rows = areaKpis(a.id).map(k => Object.assign(k, {chosen: false, full: false}))
+  return {can: false, why: rows.length ? 'It can be tracked once this area is on.' : '', max: 5, count: 0, own: false, rows, note: '', all: false, off: true}
+}
+
 /* ---------- simulation ---------- */
 
 const SIM_PREFIX = {sleep: ['sleep.'], train: ['train.'], fuel: ['food.'], focus: ['day.focus'], learning: ['day.read'], direction: ['identity.']}
@@ -389,6 +416,8 @@ function simModel(a, cfg, which) {
        signals: {k, n, fields: [field id], asked: [field id], note},
        sim: {source, sourceT, flags, outcomes, note} | null,
        plays: [card + {bucket, bucketT}],
+       kpis: {can, why, rows: [{id, t, areaT, targetTxt, chosen, full}], note, all, off} | null   (engine/kpi.js),
+       mission: {text, set, can, empty, why, path, maxLen} | null (Direction only),
        wardrobe: {…} | null (Presentation only), phone: {at, line} | null (Limits only),
        limits: text} */
 export function areaPageModel(id, {now = new Date()} = {}) {
@@ -437,6 +466,8 @@ export function areaPageModel(id, {now = new Date()} = {}) {
     },
     sim: a.built ? simModel(a, def, which) : null,
     plays: a.built ? areaPlaysModel(id, {now}).map(c => Object.assign(c, {bucketT: BUCKET_T[c.bucket]})) : [],
+    kpis: a.built ? kpisModel(a, on) : null,
+    mission: id === 'direction' ? missionModel() : null,
     wardrobe: id === 'looks' ? wardrobeModel(live, cfg) : null,
     phone: id === 'limits' ? {at: n.phone.txt, line: `Phone down at ${n.phone.txt}, on the charger outside the bedroom. No phone in bed.`, note: 'The time follows your bedtime, which stays with Sleep. Its step and its check-in answer are the ones you have always had.'} : null,
     limits: a.limits,

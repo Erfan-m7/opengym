@@ -224,6 +224,70 @@ describe('rehearse: the command', () => {
   })
 })
 
+describe('rehearsal judges the week, never the size of a goal', () => {
+  const GOALS = [{t: 'Deadlift 300 kg', by: '2027-06-01', stretch: true}, {t: 'A company of my own', by: '2031-01-01', stretch: true}]
+  const any = v => ({ok: true, value: v})
+  // Direction with a mission and far-out goals, a gap reported as arithmetic, and flags whose
+  // "fixes" would lower a goal or drop Direction: none of them may be applied
+  const DIRECTION = {
+    id: 'direction', built: true, blocks: () => [], steps: () => [], plays: [], kpis: [],
+    defaults: () => ({on: true, mission: 'Be the strongest founder in the room', goals: GOALS}),
+    paths: {mission: {label: 'Mission', hint: '', fmt: String, check: any}, goals: {label: 'Goals', hint: '', fmt: v => v.map(g => g.t).join(', '), check: any}},
+    simulate: () => ({
+      flags: [
+        {level: 'warn', path: 'areas.direction.goals', text: 'A 300 kg deadlift by June 2027 is far past where this plan lands.', fix: [{path: 'areas.direction.goals', to: [GOALS[1]]}]},
+        {level: 'warn', path: 'areas.direction.on', text: 'These goals ask a lot.', fix: [{path: 'areas.direction.mission', to: 'Lift a bit'}]},
+        {level: 'warn', path: 'areas.direction.lookDay', text: 'Direction takes time.', fix: [{path: 'areas.direction.on', to: false}]},
+      ],
+      gaps: [{id: 'direction-goal1', goal: 'Deadlift 300 kg', lands: 'three years', changes: ['a fourth training day', 'a small surplus']}],
+    }),
+  }
+  it('no remedy is tried on a goal, the mission, or Direction itself', () => {
+    standIn(DIRECTION, () => {
+      const c = cfg(OFFICE)
+      expect([c.areas.direction.mission, c.areas.direction.goals]).toEqual(['Be the strongest founder in the room', GOALS])
+      const t = run(c)
+      expect(t.tuning).toEqual([])
+      expect(t.config.areas.direction).toEqual(c.areas.direction)
+      expect(t.blocked).toEqual([])
+      // and with something real to fix beside it, only that is fixed
+      const both = forced(OFFICE, x => { x.day.read = {at: '23:00', minutes: 20} }), u = run(both)
+      expect(u.tuning.map(x => x.path)).toEqual(['day.read'])
+      expect(u.config.areas.direction).toEqual(c.areas.direction)
+    })
+  })
+  it('rehearse on a draft with a far-out stretch goal: the goals come back untouched, and it can start', () => {
+    standIn(DIRECTION, () => {
+      seed(threeWeeks())
+      setPerson(PERSON)
+      draft()
+      const before = JSON.parse(JSON.stringify(draftOf().config.areas.direction))
+      expect(before.goals).toEqual(GOALS)
+      const r = rehearse({now: NOW}), d = draftOf()
+      expect(r).toMatchObject({ok: true, canStart: true, blocked: []})
+      expect(d.config.areas.direction).toEqual(before)
+      expect(d.tuning.some(t => /direction|goal|mission|shots/.test(t.path))).toBe(false)
+      // the gap is shown as arithmetic, and the flag about the goal is a note at most
+      expect(d.sim.gaps).toEqual([{id: 'direction-goal1', area: 'direction', goal: 'Deadlift 300 kg', lands: 'three years', changes: ['a fourth training day', 'a small surplus'], text: ''}])
+      expect(d.sim.flags.find(f => f.path === 'areas.direction.goals')).toMatchObject({level: 'note'})
+      expect(rehearsalModel('draft').gaps).toEqual([{id: 'direction-goal1', area: 'direction', areaT: 'Direction', goal: 'Deadlift 300 kg', txt: 'At this rate, about three years. These changes would shorten it: a fourth training day; a small surplus.'}])
+      expect(goLive()).toEqual({ok: true})
+      expect(config().areas.direction.goals).toEqual(GOALS)
+    })
+  })
+  it('too many areas at once: Direction is never the one put off', () => {
+    standIn(DIRECTION, () => {
+      const c = cfg(OFFICE)
+      for (const id of ['focus', 'mood', 'people', 'limits', 'looks']) setPath(c, `areas.${id}.on`, true)
+      const t = run(c)
+      expect(t.tuning.length).toBeGreaterThan(0)
+      expect(t.tuning.some(x => x.path === 'areas.direction.on')).toBe(false)
+      expect(t.config.areas.direction.on).toBe(true)
+      expect(t.config.areas.direction.goals).toEqual(GOALS)
+    })
+  })
+})
+
 describe('rehearsalModel', () => {
   it('null without a definition; a draft not yet rehearsed says so', () => {
     seed(threeWeeks())

@@ -16,6 +16,7 @@ import { edit, editAll } from './commands.js'
 // locked = always shown; `timeline`, `score` and `overview` also always come first
 export const TODAY_MODULES = {
   timeline: {t: 'Your day', locked: true},
+  kpi: {t: 'KPI tracker'},   // the lead measures being tracked (engine/kpi.js); nothing to show until a plan is running
   targets: {t: 'Food targets'},
   water: {t: 'Water'},
   session: {t: 'Today’s session'},

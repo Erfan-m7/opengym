@@ -315,8 +315,13 @@ function card(e, bucket, live, def, who) {
   }
 }
 
+function missionOf(def) {
+  const v = def ? getPath(def, 'areas.direction.mission') : ''
+  return typeof v === 'string' ? v.trim().slice(0, 300) : ''
+}
+
 /** Everything the Playbook page shows.
-    → {live, perWeek, pace: sentence, slotsNote: sentence | '',
+    → {live, perWeek, pace: sentence, slotsNote: sentence | '', mission: the person's own words | '',
        sections: [{id: 'now' | 'next' | 'later' | 'inPlace', t, sub, empty: sentence, cards: [card], fold?, countTxt}],
        switchOn: [card], count} */
 export function playbookModel({now = new Date()} = {}) {
@@ -340,6 +345,8 @@ export function playbookModel({now = new Date()} = {}) {
       {id: 'inPlace', t: 'In place', sub: 'Already running', empty: 'Nothing yet. What you start shows here.', cards: cards(pb.inPlace, 'inPlace'), fold: true},
     ].map(x => Object.assign(x, {countTxt: `${x.cards.length} ${x.cards.length === 1 ? 'play' : 'plays'}`})),
     switchOn: cards(pb.switchOn, 'switchOn'),
+    // what all of it is for, in the person's own words, when they have said (Direction holds it)
+    mission: missionOf(def),
     count: pb.now.length + pb.next.length + pb.later.length + pb.inPlace.length,
   }
 }
