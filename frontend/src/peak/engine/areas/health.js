@@ -12,7 +12,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   obj, isObj, plural, part, isOn, turnOn, told, pick, inRange, yes, no, text, num, list, slot, isSlot, slotAt, slotTxt, hard,
-  today, dowOf, monthsBetween, readDate, monthYear, past, logOf, ticksOf, used, reviewDay, personOf,
+  today, dowOf, monthsBetween, readDate, monthYear, past, logOf, ticksOf, ticked, reviewDay, personOf,
 } from './kit.js'
 
 export const HEALTH_BOUNDS = {
@@ -94,17 +94,17 @@ function simulate(def, ctx) {
 function review(def, logs, opts) {
   const mine = read(def)
   if (!mine.on || !mine.routines.length) return []
-  const e = reviewDay(logs, opts), ks = past(e, 7).filter(k => used(logs, k))
+  const e = reviewDay(logs, opts), ks = past(e, 7).filter(k => ticked(logs, k))
   const movable = i => mine.routines[i].at !== 'morning'
   const moved = set => [{path: 'areas.health.routines', to: mine.routines.map((r, i) => (set.includes(i) ? {t: r.t, at: 'morning'} : {t: r.t, at: r.at}))}]
-  // 1. a routine ticked on one day or none of a week the app was in use: tie it to getting up
+  // 1. a routine ticked on one day or none, in a week with four days of ticking: tie it to getting up
   const kept = i => ks.filter(k => ticksOf(logs, k)[`health-r${i + 1}`] === 'd').length
   const slipping = mine.routines.map((r, i) => i).filter(i => movable(i) && kept(i) <= 1)
   if (ks.length >= 4 && slipping.length) {
     const names = slipping.map(i => `“${mine.routines[i].t}”`).join(' and ')
     return [{
       title: slipping.length === 1 ? `${mine.routines[slipping[0]].t} in the morning` : 'Your routines in the morning',
-      why: `${names} ${slipping.length === 1 ? 'was' : 'were'} ticked on ${slipping.map(kept).join(' and ')} of the ${plural(ks.length, 'day')} you used the app last week. Tied to getting up, a routine has a fixed cue. If the time of day matters for it, keep the time you were given and decline this.`,
+      why: `${names} ${slipping.length === 1 ? 'was' : 'were'} ticked on ${slipping.map(kept).join(' and ')} of the ${plural(ks.length, 'day')} you ticked steps last week. Tied to getting up, a routine has a fixed cue. If the time of day matters for it, keep the time you were given and decline this.`,
       ops: moved(slipping),
     }]
   }

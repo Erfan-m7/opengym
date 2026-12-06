@@ -102,9 +102,11 @@ describe('health: review', () => {
   const ticks = (id, n) => { state.done = state.done || {}; for (let i = 1; i <= n; i++) { const k = `2026-11-${30 - i}`; state.done[k] = Object.assign(state.done[k] || {}, {[id]: 'd'}) } }
   it('a routine that is not getting ticked is tied to getting up, in one proposal', () => {
     const c = live(MINE)
+    expect(A.review(c, state)).toEqual([])                              // no step ticked at all: not ticking is not skipping
+    ticks('wake', 7)
     expect(A.review(c, state)).toEqual([{
       title: 'Your routines in the morning',
-      why: '“Physio stretches” and “Inhaler” were ticked on 0 and 0 of the 7 days you used the app last week. Tied to getting up, a routine has a fixed cue. If the time of day matters for it, keep the time you were given and decline this.',
+      why: '“Physio stretches” and “Inhaler” were ticked on 0 and 0 of the 7 days you ticked steps last week. Tied to getting up, a routine has a fixed cue. If the time of day matters for it, keep the time you were given and decline this.',
       ops: [{path: 'areas.health.routines', to: [{t: 'Physio stretches', at: 'morning'}, {t: 'Inhaler', at: 'morning'}]}],
     }])
     ticks('health-r1', 5)

@@ -2,12 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { area } from './index.js'
 import { buildConfig, checkChanges, PATHS } from '../config.js'
 import { normProfile } from '../person.js'
-import { weekBudget } from '../schedule.js'
 import { state } from '../../store.js'
 import { startEngine, PERSON } from '../../testing/fixture.js'
 
 const NOW = new Date(2026, 10, 30, 12)        // Monday 30 November 2026
-const MON = '2026-11-30'
 const ID = 'community', A = area(ID)
 const person = (answers, o = {}) => normProfile({...PERSON, ...o, ...(answers ? {areas: {[ID]: answers}} : null)})
 const cfg = p => buildConfig(p, {now: NOW})

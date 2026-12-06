@@ -227,6 +227,9 @@ export const logOf = (state, k) => obj(obj(obj(state).log)[k])
 export const ticksOf = (state, k) => obj(obj(obj(state).done)[k])
 /** A day the person used the app: something ticked done, or a check-in answered. */
 export const used = (state, k) => Object.values(ticksOf(state, k)).includes('d') || Object.keys(logOf(state, k)).length > 0
+/** A day the person ticked at least one step done. A rule that reads ticks counts only these
+    days: someone who logs through the check-in alone has not skipped a step by not ticking it. */
+export const ticked = (state, k) => Object.values(ticksOf(state, k)).includes('d')
 /** The date a review runs for: logs.now when given (a Date or a 'YYYY-MM-DD'), else today. */
 export function reviewDay(logs, opts) {
   const o = obj(opts), l = obj(logs)

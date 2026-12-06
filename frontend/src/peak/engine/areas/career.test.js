@@ -281,14 +281,17 @@ describe('career: simulate', () => {
 describe('career: review', () => {
   const live = set => { startEngine(); return on(state.engine.person, set) }
   it('goal hours that are not happening: half as many', () => {
-    const c = live({goalHours: 3})                                     // planned on Saturdays and Sundays; none ticked in two weeks
+    const c = live({goalHours: 3})                                     // planned on Saturdays and Sundays
+    expect(A.review(c, state)).toEqual([])                              // no step ticked at all: not ticking is not skipping
+    state.done = Object.fromEntries(['2026-11-29', '2026-11-28', '2026-11-22', '2026-11-21'].map(k => [k, {wake: 'd'}]))
     expect(A.review(c, state)).toEqual([{
       title: '1 h 30 a week on your goal, not 3 h',
-      why: 'Your goal hours were ticked on 0 of the last 4 days they were planned and you used the app. Hours you keep count for more than hours you plan. Raise it again once these hold.',
+      why: 'Your goal hours were ticked on 0 of the last 4 days they were planned and you ticked other steps. Hours you keep count for more than hours you plan. Raise it again once these hold.',
       ops: [{path: 'areas.career.goalHours', to: 1.5}],
     }])
     expect(checkChanges(A.review(c, state)[0].ops, c, state.engine.person).ok).toBe(true)
-    state.done = {'2026-11-28': {'career-goal': 'd'}, '2026-11-29': {'career-goal': 'd'}}
+    Object.assign(state.done['2026-11-28'], {'career-goal': 'd'})
+    Object.assign(state.done['2026-11-29'], {'career-goal': 'd'})
     expect(A.review(c, state)).toEqual([])                              // two of four: it holds
   })
   it('work running over, logged: the goal hours on top are halved', () => {
@@ -389,6 +392,7 @@ describe('career: shots', () => {
     expect(A.review(on(state.engine.person, {shots: 20}), state)).toEqual([])        // already at the most
     expect(A.review(on(state.engine.person, {shots: 1}), {log: {}, done: {}})).toEqual([])   // no logs to go by
     // with goal hours slipping too, both are proposed: the goal first
+    state.done = Object.fromEntries(['2026-11-29', '2026-11-28', '2026-11-22', '2026-11-21'].map(k => [k, {wake: 'd'}]))
     expect(A.review(on(state.engine.person, {shots: 4, goalHours: 3}), state).map(p => p.ops[0].path)).toEqual(['areas.career.goalHours', 'areas.career.shots'])
   })
   it('the play starts the number for the person’s pace, and says most shots miss', () => {

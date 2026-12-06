@@ -87,15 +87,14 @@ describe('home: simulate is the time budget only', () => {
 describe('home: review', () => {
   it('a task day with nothing ticked three times running moves to the day the person ticks most; an unused admin slot is halved', () => {
     const c = live(MINE)
-    expect(A.review(c, state)).toEqual([])                              // no ticks at all: no day to move to, and nothing to go by
-    state.done = {'2026-11-25': {wake: 'd', bed: 'd'}, '2026-11-18': {wake: 'd'}}
+    expect(A.review(c, state)).toEqual([])                              // no step ticked at all: not ticking is not skipping
+    state.done = {'2026-11-25': {wake: 'd', bed: 'd'}, '2026-11-18': {wake: 'd'}, '2026-11-28': {wake: 'd'}, '2026-11-21': {wake: 'd'}, '2026-11-14': {wake: 'd'}}
     expect(A.review(c, state)).toEqual([
-      {title: 'Laundry on Wednesday, not Saturday', why: 'Nothing was ticked for Home on the last 3 Saturdays, and you used the app on 3 of them. Wednesday is the day you tick the most steps.', ops: [{path: 'areas.home.tasks', to: [{t: 'Laundry', day: 3, minutes: 30}, {t: 'Bins', day: 0, minutes: 30}]}]},
-      {title: 'An admin slot of 15 minutes, not 30', why: 'The admin slot was not ticked on any of the last 4 Saturdays, and you used the app on 3 of them. 15 minutes is easier to start.', ops: [{path: 'areas.home.admin', to: {day: 6, minutes: 15}}]},
+      {title: 'Laundry on Wednesday, not Saturday', why: 'Nothing was ticked for Home on the last 3 Saturdays, and you ticked other steps on 3 of them. Wednesday is the day you tick the most steps.', ops: [{path: 'areas.home.tasks', to: [{t: 'Laundry', day: 3, minutes: 30}, {t: 'Bins', day: 0, minutes: 30}]}]},
+      {title: 'An admin slot of 15 minutes, not 30', why: 'The admin slot was not ticked on any of the last 4 Saturdays, and you ticked other steps on 3 of them. 15 minutes is easier to start.', ops: [{path: 'areas.home.admin', to: {day: 6, minutes: 15}}]},
     ])
     for (const p of A.review(c, state)) expect(checkChanges(p.ops, c, state.engine.person).ok).toBe(true)
-    state.done['2026-11-28'] = {'home-task': 'd', 'home-admin': 'd'}
-    state.done['2026-11-29'] = {'home-task': 'd'}
+    Object.assign(state.done['2026-11-28'], {'home-task': 'd', 'home-admin': 'd'})
     expect(A.review(c, state)).toEqual([])
   })
 })

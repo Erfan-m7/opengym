@@ -7,7 +7,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   isObj, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, isDow, inRange, yes, no,
-  text, num, dow, list, shift, afterWake, beforeBed, workOn, dowOf, ticksOf, used, reviewDay, busiestDow, lastOn,
+  text, num, dow, list, shift, afterWake, beforeBed, workOn, dowOf, ticksOf, ticked, reviewDay, busiestDow, lastOn,
 } from './kit.js'
 
 export const HOME_BOUNDS = {
@@ -67,26 +67,26 @@ function review(def, logs, opts) {
   const e = reviewDay(logs, opts)
   // 1. a task day with nothing ticked three times running, on days the app was in use: move it
   for (const d of [...new Set(mine.tasks.map(x => x.day))]) {
-    const ks = lastOn(e, d, 3), ticked = ks.filter(k => ticksOf(logs, k)['home-task'] === 'd').length, active = ks.filter(k => used(logs, k)).length
-    if (ticked > 0 || active < 2) continue
+    const ks = lastOn(e, d, 3), done = ks.filter(k => ticksOf(logs, k)['home-task'] === 'd').length, active = ks.filter(k => ticked(logs, k)).length
+    if (done > 0 || active < 2) continue
     const to = busiestDow(logs, e, [d])
     if (to === null) continue
     const names = mine.tasks.filter(x => x.day === d).map(x => x.t)
     out.push({
       title: `${names.length === 1 ? names[0] : 'Your ' + DAY_NAMES[d] + ' tasks'} on ${DAY_NAMES[to]}, not ${DAY_NAMES[d]}`,
-      why: `Nothing was ticked for Home on the last 3 ${DAY_NAMES[d]}s, and you used the app on ${active} of them. ${DAY_NAMES[to]} is the day you tick the most steps.`,
+      why: `Nothing was ticked for Home on the last 3 ${DAY_NAMES[d]}s, and you ticked other steps on ${active} of them. ${DAY_NAMES[to]} is the day you tick the most steps.`,
       ops: [{path: 'areas.home.tasks', to: mine.tasks.map(x => ({t: x.t, day: x.day === d ? to : x.day, minutes: x.minutes}))}],
     })
     break
   }
   // 2. the admin slot not ticked in four weeks: make it shorter
   if (mine.admin && mine.admin.minutes > B.admin.lo) {
-    const ks = lastOn(e, mine.admin.day, 4), ticked = ks.filter(k => ticksOf(logs, k)['home-admin'] === 'd').length, active = ks.filter(k => used(logs, k)).length
+    const ks = lastOn(e, mine.admin.day, 4), done = ks.filter(k => ticksOf(logs, k)['home-admin'] === 'd').length, active = ks.filter(k => ticked(logs, k)).length
     const to = Math.max(B.admin.lo, Math.round(mine.admin.minutes / 2 / 5) * 5)
-    if (!ticked && active >= 2 && to < mine.admin.minutes) {
+    if (!done && active >= 2 && to < mine.admin.minutes) {
       out.push({
         title: `An admin slot of ${to} minutes, not ${mine.admin.minutes}`,
-        why: `The admin slot was not ticked on any of the last 4 ${DAY_NAMES[mine.admin.day]}s, and you used the app on ${active} of them. ${plural(to, 'minute')} is easier to start.`,
+        why: `The admin slot was not ticked on any of the last 4 ${DAY_NAMES[mine.admin.day]}s, and you ticked other steps on ${active} of them. ${plural(to, 'minute')} is easier to start.`,
         ops: [{path: 'areas.home.admin', to: {day: mine.admin.day, minutes: to}}],
       })
     }

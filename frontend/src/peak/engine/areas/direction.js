@@ -16,7 +16,7 @@ import { FIRST } from './plays8.js'
 import {
   obj, isObj, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange, yes, no,
   bool, num, dow, dayOptions, text, list, beforeBed, today, dowOf, nthOf, daysBetween, asDate, readDate, niceDate,
-  ticksOf, used, reviewDay, lastOn, WEEKS_PER_MONTH,
+  ticksOf, ticked, reviewDay, lastOn, WEEKS_PER_MONTH,
 } from './kit.js'
 
 export const DIRECTION_BOUNDS = {
@@ -165,19 +165,19 @@ function review(def, logs, opts) {
   const e = reviewDay(logs, opts), days = lastOn(e, mine.lookDay, 13)
   // 1. the monthly look-back not ticked on its last two dates, with the app in use: make it shorter
   const months = days.filter(k => nthOf(k) === 1).slice(0, 2), to = Math.max(B.lookMinutes.lo, Math.round(mine.lookMinutes / 2 / 15) * 15)
-  if (months.length === 2 && months.every(k => ticksOf(logs, k)['direction-look'] !== 'd' && used(logs, k)) && to < mine.lookMinutes) {
+  if (months.length === 2 && months.every(k => ticksOf(logs, k)['direction-look'] !== 'd' && ticked(logs, k)) && to < mine.lookMinutes) {
     out.push({
       title: `A look-back of ${to} minutes, not ${mine.lookMinutes}`,
-      why: `The monthly look-back was not ticked on ${niceDate(months[1])} or ${niceDate(months[0])}, though you used the app on both days. ${plural(to, 'minute')} is easier to start; lengthen it again once it happens.`,
+      why: `The monthly look-back was not ticked on ${niceDate(months[1])} or ${niceDate(months[0])}, though you ticked other steps on both days. ${plural(to, 'minute')} is easier to start; lengthen it again once it happens.`,
       ops: [{path: 'areas.direction.lookMinutes', to}],
     })
   }
   // 2. the weekly look not ticked four times running, with the app in use: drop it and keep the monthly one
-  const weeks = days.filter(k => nthOf(k) !== 1).slice(0, 4), active = weeks.filter(k => used(logs, k)).length
+  const weeks = days.filter(k => nthOf(k) !== 1).slice(0, 4), active = weeks.filter(k => ticked(logs, k)).length
   if (mine.weekly && weeks.length === 4 && active >= 2 && weeks.every(k => ticksOf(logs, k)['direction-week'] !== 'd')) {
     out.push({
       title: 'Drop the weekly look, keep the monthly one',
-      why: `The weekly look at your rules and goals was not ticked on any of the last 4 ${DAY_NAMES[mine.lookDay]}s, and you used the app on ${active} of them. The monthly look-back stays.`,
+      why: `The weekly look at your rules and goals was not ticked on any of the last 4 ${DAY_NAMES[mine.lookDay]}s, and you ticked other steps on ${active} of them. The monthly look-back stays.`,
       ops: [{path: 'areas.direction.weekly', to: false}],
     })
   }

@@ -21,7 +21,7 @@ import { FIRST } from './plays8.js'
 import {
   obj, isObj, fin, r1, r2, n3, hTxt, mTxt, plural, DAY_NAMES, part, isOn, turnOn, told, pick, isDow, inRange,
   bool, num, dow, dows, dayOptions, times, shift, afterWake, beforeBed, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
-  past, logOf, ticksOf, used, reviewDay, WEEKS_PER_MONTH,
+  past, logOf, ticksOf, used, ticked, reviewDay, WEEKS_PER_MONTH,
 } from './kit.js'
 import { coursesCheck, coursesOf, acceptedCourses, courseMinutes, worthIt, coursePlays, COURSE_BOUNDS } from './courses.js'
 
@@ -172,12 +172,12 @@ function goalRule(def, mine, logs, e) {
   if (to >= mine.goalHours) return null
   const op = [{path: 'areas.career.goalHours', to}]
   // 1. the goal step ticked on under half of the days it was planned, in two weeks
-  const planned = past(e, 14).filter(k => shareOn(total, mine.goalDays, dowOf(k)) > 0 && used(logs, k))
+  const planned = past(e, 14).filter(k => shareOn(total, mine.goalDays, dowOf(k)) > 0 && ticked(logs, k))
   const done = planned.filter(k => ticksOf(logs, k)['career-goal'] === 'd').length
   if (planned.length >= 3 && done * 2 < planned.length) {
     return {
       title: `${hTxt(to)} a week on your goal, not ${hTxt(mine.goalHours)}`,
-      why: `Your goal hours were ticked on ${done} of the last ${plural(planned.length, 'day')} they were planned and you used the app. Hours you keep count for more than hours you plan. Raise it again once these hold.`,
+      why: `Your goal hours were ticked on ${done} of the last ${plural(planned.length, 'day')} they were planned and you ticked other steps. Hours you keep count for more than hours you plan. Raise it again once these hold.`,
       ops: op,
     }
   }
