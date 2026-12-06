@@ -14,7 +14,7 @@ centre**. The Mentor is no longer the feature. The Engine is.
 > All capability lives in the engine. The **Mentor** is how a person talks to it: the place to tell
 > it who they are and what they want, and the only way to change how it runs.
 
-Six statements follow from that, and each one is a rule for the code.
+Seven statements follow from that, and each one is a rule for the code.
 
 1. **One engine, one definition.** Everything the app does for a person comes from a single
    definition held by the engine: targets, schedule, training program, rules, which screens show
@@ -38,6 +38,13 @@ Six statements follow from that, and each one is a rule for the code.
    compounding first, a few at a time. Sleep is part of the accounting, not outside it: the engine
    may trade it for time when the return beats the priced cost, it holds up in the person's own
    signals, and it stays above a floor (`high-performer.md` §5).
+
+7. **Mindset plus system.** The person brings the mission; the engine is the system
+   (`high-performer.md` §7). Direction holds the mission and goals, which may be far beyond the
+   current plan: rehearsal judges the week, never the size of a goal, and tuning never lowers one.
+   Each area offers lead measures; up to five become the daily KPI tracker on Today. Low-cost,
+   long-odds attempts are tracked as shots, by count. The Mentor can reverse-engineer a goal from
+   people who reached it, always with the survivorship caveat.
 
 ## 2. The engine's life cycle
 
@@ -134,6 +141,17 @@ budgeted first, fixed blocks (work, commute, appointments) next, then the rest i
 priorities. The total cannot exceed 168 hours; what is left is reported as free time, and Leisure has
 a protected minimum. A definition that does not fit fails rehearsal with a flag on the area that
 overflows.
+
+**KPIs.** An area's `kpis` face lists its lead measures: `[{id, t, unit, from: {field} | {step},
+target(def) → number | bool}]`, each a number the person controls today. `areas.direction.kpis`
+holds the chosen ids (up to five). `engine/kpi.js` gives `kpiModel(day)` (each KPI's value against
+target, and the last 14 days as a run) for the tracker card on Today (module id `kpi`) and
+`kpiWeekModel()` for the Week page and the weekly review.
+
+**Goals and shots.** `areas.direction.mission` and `areas.direction.goals` (`[{t, by, stretch,
+area?, measure?}]`). No remedy in `tune.js` may change either. Where a goal names a measure an area
+simulates, the simulation reports the gap and the changes that would close it. `areas.career.shots`
+is a weekly number; the `shots` signal is a stepper; a "no" is logged like any other attempt.
 
 **The playbook.** `engine/playbook.js` ranks every area's plays for this person (low cost, large
 benefit, early first benefit, compounding, firm evidence; multipliers such as sleep first) and

@@ -210,7 +210,8 @@ work; the focus block on the week's priority; a weekly review question. *Signals
 hours over; satisfaction, monthly. *Simulation:* work hours against everything else (overwork shows
 up as lost sleep or training); weeks of progress on the goal at the planned hours. *Plays:* specific
 courses, certificates and qualifications, named, when they pass the worth-it test
-(`high-performer.md` §6). *Limits:* every named recommendation says what to verify before paying;
+(`high-performer.md` §6); **shots** (`high-performer.md` §7): a weekly number of low-cost,
+long-odds attempts (applications, cold emails, pitches), counted as attempts whatever the answer. *Limits:* every named recommendation says what to verify before paying;
 no promised outcomes.
 
 **Money** ○ — *Model:* income, fixed costs, typical spending, savings, debts, one goal, all entered
@@ -241,12 +242,18 @@ purpose and optional.
 
 ### Self
 
-**Direction** ○ — *Model:* the identity the person chose, their values in their own words, a small
-number of goals with dates. *Definition:* the who-statement, the rules and won'ts, the season and its
-three priorities (all of which exist today), plus a monthly look-back. *Time:* minutes a week, an
-hour a month. *Signals:* rules kept (already tracked), a monthly rating of "is this the right
-direction". *Simulation:* rules kept, progress of each goal's own area. *Limits:* the engine holds the
-person's direction and reflects it back; it does not supply one.
+**Direction** ○ — *Model:* the mission in the person's own words; the identity they chose; their
+values; a small number of goals with dates, any of which may be marked a stretch goal that the
+current plan does not yet reach. *Definition:* the mission, the who-statement, the rules and won'ts,
+the season and its three priorities (the last four exist today); the daily KPIs, up to five, chosen
+from the lead measures the on areas offer; a monthly look-back. *Time:* minutes a week, an hour a
+month. *Steps:* the monthly look-back. *Signals:* the KPIs themselves (already logged by their own
+areas), rules kept, a monthly rating of "is this the right direction". *Simulation:* KPIs kept;
+for each goal, the gap between where the plan's arithmetic lands and the goal, and what would close
+it. A goal is never lowered by the engine. *Plays:* write the mission; pick the KPIs; reverse-engineer
+one goal with the Mentor. *Limits:* the engine holds the person's direction and reflects it back; it
+does not supply one. A path reverse-engineered from people who succeeded is shown with the warning
+that it leaves out those who did the same and did not.
 
 **Leisure** ○ — *Model:* what the person does for fun and for rest, and what they have stopped doing.
 *Definition:* protected time for at least one hobby and one full rest window a week. *Time:* whatever

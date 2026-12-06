@@ -138,7 +138,39 @@ its arithmetic on the numbers the person confirms. Where the server is set up to
 things up on the web, it checks those details itself and says where it found them. The engine takes
 no commission and has no preferred providers.
 
-## 7. What the person sees
+## 7. Mindset plus system
+
+A belief that you can do anything, with nothing underneath it, ends in overload and burnout. A set
+of habits with no aim is busywork. The engine is built on having both: the person supplies the aim,
+the engine is the system. Five things follow, and each is something the engine does.
+
+1. **A mission first.** The person says what they want, in their own words, and it is held in
+   Direction. Every area's goals hang from it, and the playbook is ranked by what serves it. The
+   engine asks for it at the start; it does not supply one.
+2. **A daily KPI tracker.** The system is habits plus accountability. Each area that is on offers its
+   lead measure: a number the person controls today (minutes studied, protein hit, in bed on time,
+   shots taken), not an outcome they hope for. The person keeps up to five. Today shows them as one
+   tracker, the week shows them as a run, and the weekly review is where they are answered for.
+   Accountability to another person is optional: the tracker can be shown to someone the person
+   names, by the person, never sent by the engine.
+3. **Reverse-engineer people who have done it.** For any goal the Mentor can lay out how people who
+   reached it got there: the usual path, the milestones, roughly how long each took, what they did
+   early. The engine turns that into milestones and plays. It says one thing plainly each time: a
+   path taken by those who made it does not show the people who took the same path and did not, so
+   this is a map of what is possible and a source of plays, not a guarantee.
+4. **Scary goals; the how comes later.** A goal and the way to it are kept apart. A goal may be far
+   beyond anything the current plan reaches. Rehearsal judges the *week* (does it fit, will it hold),
+   never the size of the goal, and tuning may change the path or the time estimate but never lowers
+   a goal. Where there is a gap the engine shows it as arithmetic ("at this rate, about three years;
+   these two changes would shorten it") instead of refusing.
+5. **Make failure free.** Some of the best returns come from attempts that cost little and
+   occasionally pay a great deal: a cold email, a pitch, an application for a job that looks out of
+   reach, asking. The engine treats these as **shots**. It counts attempts, not results, sets a
+   weekly number, logs a "no" as a completed repetition, and keeps the cost of each one low by
+   drafting with the person (Communication and AI leverage). It is honest that most shots miss;
+   that is why the count is what is tracked.
+
+## 8. What the person sees
 
 - **A playbook.** Across all areas, what the engine has put first for them and why: cost, first
   benefit, how long it lasts, how firm the evidence is.
@@ -149,8 +181,10 @@ no commission and has no preferred providers.
   shows hours and amounts, not invented income figures.
 - **A higher bar.** Targets sit above the average, inside the safety limits, and move up as the
   person keeps them.
+- **The mission and the tracker.** The mission at the top of the Mentor page, and on Today the day's
+  KPIs: at most five numbers, each one something the person does, with the week's run beside them.
 
-## 8. What it will not do
+## 9. What it will not do
 
 It will not promise outcomes: earnings, admissions, promotions. It will not recommend financial
 products or clothing brands. It will not name a course without saying what to verify first. It will
