@@ -459,6 +459,8 @@ export function discardWorkout() {
 // anything else counts when it is one of Peak's lifts, by name or by library id.
 function liftOf(e) {
   if (e.slot && e.ex && slotIds().includes(e.slot)) return {slot: e.slot, ex: e.ex}
+  // a program lift without a slot keeps its history in the workouts, and only there
+  if (e.lift) return null
   const ex = e.ex && slotOfName(e.ex) ? e.ex : nameOfEx(e.id) || (e.name && slotOfName(e.name) ? e.name : null)
   return ex ? {slot: slotOfName(ex), ex} : null
 }
