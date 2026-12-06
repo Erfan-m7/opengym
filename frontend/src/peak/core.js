@@ -552,10 +552,11 @@ export function ciSet(f, k, v) {
   const F = FIELDS[f], cur = L(k)[f]
   setL(k, f, F.multi ? (v === 0 ? (cur === 0 ? undefined : 0) : ((cur || 0) ^ v) || 0) : cur === v ? undefined : v)
 }
-// stepper fields (drinks, water): first tap gives 1 or 0, then 0..30
+// stepper fields (drinks, water): first tap gives 1 or 0, then 0..30. A field an area declares may
+// count in a larger step and to a higher top (FieldDef in engine/areas/base.js: step, max).
 export function ciStep(f, k, d) {
-  const cur = L(k)[f]
-  setL(k, f, cur === undefined ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(30, cur + d)))
+  const cur = L(k)[f], F = FIELDS[f] || {}, by = F.step > 1 ? F.step : 1, top = F.max > 0 ? F.max : 30
+  setL(k, f, cur === undefined ? (d > 0 ? by : 0) : Math.max(0, Math.min(top, cur + d * by)))
 }
 
 /* ---------- view models ---------- */

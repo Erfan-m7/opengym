@@ -10,6 +10,7 @@ import { pplStep } from './people.js'
 import { scheduleOn } from './engine/schedule.js'
 import { config as liveConfig, person as enginePerson, editAll, setPerson } from './engine/commands.js'
 import { SPLIT_FOR } from './engine/plan.js'
+import { STEP_ID, areasOnIn, stepArea } from './engine/areas/base.js'
 
 // The state-shape half of the character (defaults, repair, measure keys) and the clock maths live
 // below every module, in store.js and util.js; they are part of this module's surface too.
@@ -102,11 +103,19 @@ const MEAL_STEP = {
 }
 const MEAL_WHY = 'Hitting protein at each meal is how the daily target adds up.'
 
+// an area's steps on the timeline: at most this many a day each, as plain text of bounded length
+const AREA_STEPS_MAX = 6
+const REAL_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const stepText = (x, max) => (typeof x === 'string' ? x.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '')
+const hhmmOf = m => pad(Math.floor((((m % 1440) + 1440) % 1440) / 60)) + ':' + pad((((m % 1440) + 1440) % 1440) % 60)
+
 /* The day as steps. While the engine is in its default state the times are the fixed offsets
    below, exactly as they always were. With a live definition the day follows its schedule
    (engine/schedule.js) where the definition says something: the focus blocks at their planned
    times, the reading block, as many meals as food.meals, and a later bedtime while a sleep trade
-   runs. Everything else is unchanged. */
+   runs; and each area beyond the core eight that is on adds its own steps. An item is
+   {m, id, label, area, do, why, note, adj?, show?}: `show` is the area it is presented under when
+   that is not the one it belongs to (live only). Everything else is unchanged. */
 export function dayPlan(n, k) {
   const AD = adapt(k, n)
   const W = clock(state.profile.wake, -AD.wake).hhmm
@@ -151,11 +160,33 @@ export function dayPlan(n, k) {
     at(wm + 600, 'social', ps.label, 'people', ps.do, 'Regular contact with people is one of the strongest predictors of mood.')
   }
   if (on('limits')) at(wm + 660, 'drinks', 'Set your drink limit', 'limits', dow === 5 || dow === 6 ? '4 drinks at most tonight, water between each.' : 'If you drink tonight: 4 at most, water between each.', 'Choosing the number before you start works better than deciding after the third drink.')
-  if (dow === 0 && state.money) at(wm + 630, 'money', 'Money check', 'week', '10 minutes: what came in, what went out, one thing to change.', 'Added, not from your guide: a short weekly look stops small leaks becoming big ones.')
+  // the areas beyond the core eight that the live definition works on (their steps are added below).
+  // Money owns the weekly check once it is one of them, so the older Sunday step steps aside.
+  const more = cfg ? areasOnIn(cfg) : []
+  if (dow === 0 && state.money && !more.some(a => a.id === 'money')) at(wm + 630, 'money', 'Money check', 'week', '10 minutes: what came in, what went out, one thing to change.', 'Added, not from your guide: a short weekly look stops small leaks becoming big ones.')
   if (fed && has('dinner')) at(meal ? meal.dinner : wm + 690, 'dinner', 'Dinner', 'fuel', `About ${n.meal} g of protein, half the plate vegetables.`, MEAL_WHY)
   at(bedM - 60, 'wind', 'Wind down', 'sleep', 'Lights low, room cool and dark.', 'Dim light in the last hour lets melatonin rise on time.')
   at(bedM - 30, 'phone', 'Phone down', 'sleep', 'On the charger outside the bedroom.', 'A phone in bed is the most common reason bedtime slips.')
   at(bedM, 'bed', 'In bed', 'sleep', `${hm(win)} before your ${clock(W, 0).txt} wake-up.`, '7 to 9 hours at regular times is the base for training, mood and focus.')
+
+  // What each of those areas asks for today (its `steps` face, engine/areas/base.js). A step needs
+  // an id nothing else on the day has, a label and a real time; one without a time sits two hours
+  // before bed. A faulty area adds nothing rather than breaking the day.
+  if (cfg) {
+    const person = enginePerson(), ctx = {person, dow, wake: W, bed: hhmmOf(bedM)}
+    for (const a of more) {
+      let list = []
+      try { list = a.steps(cfg, k, ctx) } catch { /* nothing from this area today */ }
+      for (const x of (Array.isArray(list) ? list : []).slice(0, AREA_STEPS_MAX)) {
+        if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !STEP_ID.test(x.id) || it.some(y => y.id === x.id)) continue
+        const label = stepText(x.label, 40)
+        if (!label) continue
+        at(typeof x.at === 'string' && REAL_TIME.test(x.at) ? toMin(x.at) : bedM - 120, x.id, label, a.id, stepText(x.do, 200), stepText(x.why, 240))
+      }
+    }
+    // shown under another area than the one that stores it (the phone rule, under Limits)
+    for (const x of it) if (stepArea(x.id, x.area) !== x.area) x.show = stepArea(x.id, x.area)
+  }
 
   for (const a of AD.add) {
     const i = it.findIndex(x => x.id === a.id)

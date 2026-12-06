@@ -9,6 +9,7 @@ import { sessionOf, sessionFor, logPlanned, unlogPlanned } from './gym.js'
 import { capacity, MODES } from './cap.js'
 import { pplPick } from './people.js'
 import { linkStats, linkTxt, LEVERS, OUTCOMES } from './links.js'
+import { STEP_DONE } from './engine/areas/base.js'
 
 // the day you are living: before 4 am it is still yesterday
 export function runKey(now) {
@@ -37,9 +38,24 @@ export const DONEF = {
   social: ['social', l => Math.max(1, l.social || 0), () => 0],
 }
 
+// A step of one of the newer areas: the field its area mapped it to (the area's `done` face,
+// collected in STEP_DONE), unless it is one of the steps above. → {field, value, skip?} | null
+function areaDone(id) { return !Object.hasOwn(DONEF, id) && Object.hasOwn(STEP_DONE, id) ? STEP_DONE[id] : null }
+// how a logged value reads for such a step: a number at or above the done value (or the same
+// string) is done; a lower number, or the skip value, is skipped
+function areaDoneState(g, v) {
+  if (v === g.skip) return 's'
+  if (typeof g.value === 'number') return typeof v === 'number' ? (v >= g.value ? 'd' : 's') : ''
+  return v === g.value ? 'd' : ''
+}
+
 // "d" done, "s" skipped, "" open. The log wins over the tick where a step has a log field.
 export function stepState(k, id) {
-  const l = L(k), f = DONEF[id]
+  const l = L(k), f = DONEF[id], g = areaDone(id)
+  if (g && l[g.field] !== undefined) {
+    const st = areaDoneState(g, l[g.field])
+    if (st) return st
+  }
   if (id === 'wake') {
     const s = state.sleep[k]
     if (s && TIME.test(s.w || '')) return 'd'
@@ -64,7 +80,7 @@ function undoSnap(k, nk) {
 /* Tick a step: how is "d" (done), "s" (skipped) or "" (clear). Writes the matching log fields,
    keeps a snapshot for Undo and shows the undo toast. */
 export function doStep(k, id, how) {
-  const nk = nextK(k), l = L(k), f = DONEF[id], d0 = new Date()
+  const nk = nextK(k), l = L(k), f = DONEF[id], g = areaDone(id), d0 = new Date()
   const plan = dayPlan(nums(), k).items, stp = plan.find(x => x.id === id)
   const gap = stp ? Math.abs(((d0.getHours() * 60 + d0.getMinutes() - stp.m + 2160) % 1440) - 720) : 999
   const live = k === runKey() && gap <= 90   // a late tick records the planned time
@@ -90,6 +106,12 @@ export function doStep(k, id, how) {
     else if (how === 's') {
       if (id === 'train') setL(k, f[0], f[2](l))
     } else setL(k, f[0], undefined)
+  } else if (g) {
+    // a step of one of the newer areas: Done writes its field, Skip writes the skip value when
+    // the area gave one, and clearing the tick removes the answer the tick wrote
+    if (how === 'd') setL(k, g.field, g.value)
+    else if (how === 's') { if (g.skip !== undefined) setL(k, g.field, g.skip) }
+    else if (l[g.field] !== undefined && areaDoneState(g, l[g.field])) setL(k, g.field, undefined)
   }
   if (id === 'train') {
     if (how === 'd' && !state.lifts[k]) {
@@ -264,7 +286,7 @@ export function curStepModel(R, k, n) {
   const eb = R.mode === 'now' ? `Now · ${tclock(x.m)}` : R.mode === 'next' ? `Next · ${inTxt}` : `Still to do · ${tclock(x.m)}`
   const r = ruleFor(x.id, k)
   return {
-    kind: 'step', mode: R.mode, id: x.id, k, area: x.area,
+    kind: 'step', mode: R.mode, id: x.id, k, area: x.show || x.area,
     aria: `${R.mode === 'now' ? 'Now' : 'Next'}: ${x.label}`,
     eyebrow: eb,
     title: x.label,

@@ -84,7 +84,9 @@
  *                                                      number 0–99 or a short lower-case string
  *   {t: 'Label', multi: 1, o: [[0, 'None'], [1, 'A'], [2, 'B'], [4, 'C']]}
  *                                                      several at once: the values are bit flags and 0 means none
- *   {t: 'Label', step: 1, unit: 'page'}                a stepper counting up from 0 (unit: singular noun)
+ *   {t: 'Label', step: 1, unit: 'page', max?: 30}      a stepper counting up from 0 in steps of `step`
+ *                                                      (1 to 60) to `max` (30 unless given, at most 999);
+ *                                                      unit is a singular noun for the buttons' labels
  * A field id is /^[a-z][a-z0-9]{1,11}$/ and must not be an id FIELDS already has (mood, energy,
  * phone, train, steps, protein, veg, crea, caf, out, social, stress, drinks, water, vice, blocks,
  * sun, skin): a clash is ignored, the existing field stays. Labels are plain text, at most 40
@@ -232,7 +234,11 @@ export function cleanField(d) {
   if (!isObj(d)) return null
   const t = text(d.t, AREA_BOUNDS.fieldLabel)
   if (!t) return null
-  if (d.step) return {t, step: 1, unit: text(d.unit, 16) || 'time'}
+  if (d.step) {
+    const out = {t, step: Number.isInteger(d.step) && d.step >= 1 && d.step <= 60 ? d.step : 1, unit: text(d.unit, 16) || 'time'}
+    if (Number.isInteger(d.max) && d.max >= out.step && d.max <= 999) out.max = d.max
+    return out
+  }
   const o = (Array.isArray(d.o) ? d.o : [])
     .filter(x => Array.isArray(x) && optValue(x[0]) && text(x[1], AREA_BOUNDS.optionLabel))
     .slice(0, AREA_BOUNDS.options)
