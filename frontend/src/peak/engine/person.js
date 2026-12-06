@@ -389,7 +389,7 @@ const RUN_KINDS = ['rehearsal', 'change', 'review']
 const DAY_KEY = /^\d{4}-\d\d-\d\d$/
 const STEP_ID = /^[a-z][a-z0-9_-]{0,23}$/
 export const ENGINE_BOUNDS = {
-  changes: 60, ops: 80, runs: 10, chat: 30, tuning: 40,
+  changes: 60, ops: 120, runs: 10, chat: 30, tuning: 40,
   text: 4000, title: 120, why: 400, path: 60, value: 24000, config: 60000, sim: 80000,
 }
 // the older name; the same object
@@ -415,7 +415,8 @@ function normOps(x, field) {
   return (Array.isArray(x) ? x : [])
     .filter(c => c && typeof c === 'object' && typeof c.path === 'string' && c.path.length <= ENGINE_BOUNDS.path && c[field] !== undefined && size(c[field]) <= ENGINE_BOUNDS.value)
     .slice(0, ENGINE_BOUNDS.ops)
-    .map(c => ({path: c.path, [field]: c[field]}))
+    // a `before` entry may also carry the reason the value had (config.why), so a revert restores it
+    .map(c => (field === 'from' && typeof c.why === 'string' ? {path: c.path, from: c.from, why: c.why.slice(0, ENGINE_BOUNDS.why)} : {path: c.path, [field]: c[field]}))
 }
 // a definition is kept when it is a version-1 object of sane size; config.js normConfig() checks
 // its values on first use (this module cannot import the schema)

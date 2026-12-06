@@ -93,6 +93,20 @@ function recordRun(E, kind, {weeks = 0, readiness = null, flags = 0} = {}) {
   if (E.runs.length > ENGINE_BOUNDS.runs) E.runs = E.runs.slice(-ENGINE_BOUNDS.runs)
 }
 const blockFlags = sim => (isObj(sim) && Array.isArray(sim.flags) ? sim.flags.filter(f => f && f.level === 'block') : [])
+// the reason shown beside a value once a change has set it
+const whyOf = c => cleanText(c.why, 300) || (c.source === 'you' ? 'You set this.' : cleanText(c.title, 300))
+// [{path, from, why?}] for a change from one definition to the next: every path whose value moved,
+// with the reason it had when that changed too
+function beforeOf(prev, next) {
+  const pw = obj(prev.why), nw = obj(next.why), moved = diffPaths(prev, next), out = moved.map(({path, from}) => ({path, from}))
+  for (const b of out) if (pw[b.path] !== nw[b.path] && typeof pw[b.path] === 'string') b.why = pw[b.path]
+  for (const path of Object.keys(PATHS)) {
+    if (pw[path] === nw[path] || typeof pw[path] !== 'string' || out.some(b => b.path === path)) continue
+    const v = getPath(prev, path)
+    out.push({path, from: v === undefined ? null : clone(v), why: pw[path]})
+  }
+  return out.slice(0, ENGINE_BOUNDS.ops)
+}
 const labelOf = path => (Object.hasOwn(PATHS, path) ? PATHS[path].label : path)
 const fmtOf = (path, v) => (Object.hasOwn(PATHS, path) ? PATHS[path].fmt(v) : '')
 // a title for a change that came without one
@@ -152,13 +166,15 @@ export function draft({now = new Date()} = {}) {
   return {ok: true, draft: draftOf()}
 }
 
-// a patch without its blanks: null, '' and [] say nothing, so they must not overwrite an answer
-function prune(x) {
-  if (!isObj(x)) return x
+// what a seeded person says beyond the blank one: only that may overwrite an answer already given
+function beyond(x, base) {
   const out = {}
   for (const [k, v] of Object.entries(x)) {
-    if (v === null || v === '' || (Array.isArray(v) && !v.length)) continue
-    out[k] = isObj(v) ? prune(v) : v
+    const b = obj(base)[k]
+    if (isObj(v)) {
+      const sub = beyond(v, b)
+      if (Object.keys(sub).length) out[k] = sub
+    } else if (JSON.stringify(v) !== JSON.stringify(b === undefined ? null : b)) out[k] = v
   }
   return out
 }
@@ -169,7 +185,7 @@ function prune(x) {
     Age and sex are never in the state, so the first call usually reports them missing.
     → what draft() returns */
 export function draftFromApp({now = new Date()} = {}) {
-  setPerson(prune(profileFromState(state, {now})))
+  setPerson(beyond(profileFromState(state, {now}), profileDefaults()))
   return draft({now})
 }
 
@@ -220,7 +236,7 @@ export function goLive({now = new Date()} = {}) {
       E.changes.push({
         id: newId('c', E.changes), at: Date.now(), source: 'planner', title: 'A new plan from your answers', why: 'Built again from what you told the engine, and started.',
         ops: diff.slice(0, ENGINE_BOUNDS.ops).map(({path, to}) => ({path, to})), sim: null, status: 'accepted',
-        before: diff.slice(0, ENGINE_BOUNDS.ops).map(({path, from}) => ({path, from})),
+        before: beforeOf(prev, next),
       })
       trim(E)
     }
@@ -290,8 +306,10 @@ export function setChangeSim(id, sim) {
 }
 
 /** Apply an open change to the live definition. Its ops are checked again against the definition
-    as it is now; the ones that still pass are applied, and `before` records every path that moved
-    (the ops' own and whatever followed from them), so revert() can put each back exactly.
+    as it is now; the ones that still pass are applied, the reason shown beside each value it set
+    becomes the change's own (its why, else its title, else "You set this."), and `before` records
+    every path that moved (the ops' own and whatever followed from them) with the reason it had,
+    so revert() can put each back exactly.
     → {ok: true, dropped: [{path, why}]} | {error} */
 export function accept(id) {
   const E = eng(), c = find(id), cfg = config()
@@ -299,10 +317,14 @@ export function accept(id) {
   if (!cfg) return {error: NOT_LIVE}
   const r = checkChanges(c.ops, cfg, E.person)
   if (!r.changes.length) return {error: (r.dropped[0] && r.dropped[0].why) || 'That change no longer fits the plan.'}
+  // the reason beside each value it set is now the change's own
+  const next = r.config
+  next.why = Object.assign({}, obj(next.why))
+  for (const o of r.changes) next.why[o.path] = whyOf(c)
   c.ops = r.changes
-  c.before = diffPaths(cfg, r.config).slice(0, ENGINE_BOUNDS.ops).map(({path, from}) => ({path, from}))
+  c.before = beforeOf(cfg, next)
   c.status = 'accepted'
-  setLive(E, r.config)
+  setLive(E, next)
   project()
   save()
   return {ok: true, dropped: r.dropped}
@@ -336,6 +358,8 @@ export function revert(id) {
     const v = getPath(next, b.path), r = PATHS[b.path].check(v, next, E.person)
     if (!r.ok) return {error: `${labelOf(b.path)} cannot go back to what it was: ${r.why}`}
   }
+  next.why = Object.assign({}, obj(next.why))
+  for (const b of c.before) if (typeof b.why === 'string') next.why[b.path] = b.why
   c.status = 'reverted'
   setLive(E, next)
   project()

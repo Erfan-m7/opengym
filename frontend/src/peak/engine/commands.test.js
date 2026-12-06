@@ -217,13 +217,21 @@ describe('propose, accept, decline, revert', () => {
     expect(accept(id)).toEqual({ok: true, dropped: []})
     expect(config().sleep).toMatchObject({bed: '22:30', hours: 9, caffeine: '13:30'})
     expect(config().day.read).toEqual({at: '21:40', minutes: 20})       // moved with the bedtime
-    expect(config().food).toMatchObject({kcal: 2100, carbs: 260})
+    expect(config().food).toMatchObject({kcal: 2100, carbs: 259})
     expect(state.profile.bed).toBe('22:30')
-    expect(state.targets).toMatchObject({kcal: 2100, carbs: 260})
+    expect(state.targets).toMatchObject({kcal: 2100, carbs: 259})
     const c = state.engine.changes[0]
     expect(c.status).toBe('accepted')
     // before lists every path that moved, the side effect included
-    expect(c.before).toEqual([{path: 'food.kcal', from: 2030}, {path: 'sleep.bed', from: '23:30'}, {path: 'day.read', from: {at: '22:10', minutes: 20}}])
+    expect(c.before).toEqual([
+      {path: 'food.kcal', from: 2030, why: expect.stringMatching(/^About 17% under/)},
+      {path: 'sleep.bed', from: '23:30', why: expect.stringMatching(/^8 hours before your wake time/)},
+      {path: 'day.read', from: {at: '22:10', minutes: 20}},
+    ])
+    // the reason beside each value it set is now the change's
+    expect(config().why['sleep.bed']).toBe('You asked for more sleep.')
+    expect(config().why['food.kcal']).toBe('You asked for more sleep.')
+    expect(config().why['day.read']).toMatch(/^Ends as your wind-down starts/)
 
     expect(revert(id)).toEqual({ok: true})
     expect(state.engine.changes[0].status).toBe('reverted')
@@ -259,11 +267,11 @@ describe('propose, accept, decline, revert', () => {
   })
   it('accept checks again against the definition as it is now', () => {
     const a = propose({source: 'mentor', title: 'Train late', ops: [{path: 'train.at', to: '20:30'}]})        // ends 21:30, bed is 23:30
+    const b = propose({source: 'mentor', ops: [{path: 'train.at', to: '20:15'}, {path: 'train.steps', to: 10000}]})
     edit('sleep.bed', '22:30')
     expect(accept(a)).toEqual({error: 'That ends within 2 hours of bed, or during sleep.'})
     expect(state.engine.changes.find(c => c.id === a).status).toBe('open')
     expect(config().train.at).toBe('18:00')
-    const b = propose({source: 'mentor', ops: [{path: 'train.at', to: '20:45'}, {path: 'train.steps', to: 10000}]})
     expect(accept(b)).toEqual({ok: true, dropped: [{path: 'train.at', why: 'That ends within 2 hours of bed, or during sleep.'}]})
     expect(state.engine.changes.find(c => c.id === b).ops).toEqual([{path: 'train.steps', to: 10000}])
   })
@@ -331,8 +339,11 @@ describe('edit: a change by you, proposed and accepted in one step', () => {
     expect(r).toEqual({ok: true, id: expect.any(String)})
     expect(state.engine.changes).toEqual([{
       id: r.id, at: NOW.getTime(), source: 'you', title: 'Bed: 11:00 pm', why: 'Earlier start on Mondays.',
-      ops: [{path: 'sleep.bed', to: '23:00'}], sim: null, status: 'accepted', before: [{path: 'sleep.bed', from: '23:30'}],
+      ops: [{path: 'sleep.bed', to: '23:00'}], sim: null, status: 'accepted', before: [{path: 'sleep.bed', from: '23:30', why: expect.stringMatching(/^8 hours before your wake time/)}],
     }])
+    expect(config().why['sleep.bed']).toBe('Earlier start on Mondays.')
+    edit('train.steps', 10000)
+    expect(config().why['train.steps']).toBe('You set this.')
     expect(state.profile.bed).toBe('23:00')
   })
   it('a value that is already so is not a change', () => {
