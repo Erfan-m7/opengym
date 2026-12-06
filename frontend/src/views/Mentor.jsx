@@ -1,108 +1,125 @@
-// Mentor home, for now: a plain way into the engine so it can be used before the intake, the
-// rehearsal page and the conversation exist. Three controls wired to engine commands and the
-// definition as a list. The Mentor-interface stage replaces this page.
-import { useState } from 'react'
+// Mentor home: the interface to the engine. Top to bottom: the mission and the engine's state,
+// the conversation (components/peak/mentor/Ask.jsx), the proposals waiting for a decision, the
+// plan by section (editable while it runs), the history, and the ways on. With nothing started,
+// a first screen instead: what the Mentor is, Set up, and "Start from what the app already knows".
+// Everything shown is mentorHomeModel() (peak/mentor/home.js); every button is an engine command.
+import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import MentorNav from '../components/peak/mentor/MentorNav.jsx'
-import { Button, NumberField, Row, Section, Segmented } from '../components/ui.jsx'
-import { usePeak, toast } from '../peak/store.js'
-import {
-  engineHomeModel, definitionModel, changesModel, person,
-  setPerson, draftFromApp, rehearse, accept, decline, revert,
-} from '../peak/engine/index.js'
-import { go } from '../lib/nav.js'
-import { SEXES } from '../peak/engine/person.js'
+import Ask from '../components/peak/mentor/Ask.jsx'
+import Proposal from '../components/peak/mentor/Proposal.jsx'
+import PlanList from '../components/peak/mentor/PlanList.jsx'
+import { useArrive } from '../components/peak/Shared.jsx'
+import { Button, Row } from '../components/ui.jsx'
+import { usePeak } from '../peak/store.js'
+import { mentorHomeModel, actRevert, actFirstSeed } from '../peak/mentor/home.js'
+import { ROUTES, go } from '../lib/nav.js'
 import '../styles/mentor.css'
 
-// run a command; say why when it is refused
-const run = (fn, done) => () => {
-  const r = fn()
-  if (r && r.error) toast(r.missing && r.missing.length ? `${r.error} Missing: ${r.missing.map(m => m.t || m).join(', ').toLowerCase()}.` : r.error)
-  else if (done) toast(done)
-}
-
-// build the draft, rehearse it, and open the Rehearsal page: Start is pressed there, after reading it
-function build() {
-  const d = draftFromApp()
-  if (d.error) return toast(d.missing && d.missing.length ? `${d.error} Missing: ${d.missing.map(m => m.t || m).join(', ').toLowerCase()}.` : d.error)
-  const r = rehearse()
-  if (r.error) return toast(r.error)
-  go('simulate')
-}
-// a draft that was never rehearsed is rehearsed first; then the Rehearsal page, where Start is
-function toRehearsal(simulated) {
-  if (!simulated) {
-    const r = rehearse()
-    if (r.error) return toast(r.error)
-  }
-  go('simulate')
-}
-
-// the age is saved when focus leaves the field: "2" on the way to "22" is not an age
-function AgeField({ value }) {
-  const [v, setV] = useState(value)
-  const [shown, setShown] = useState(value)
-  if (shown !== value) { setShown(value); setV(value) }
-  const commit = () => { if (v !== value) { const r = setPerson({ body: { age: v } }); if (r.error) { setV(value); toast(r.error) } } }
+// Nothing started yet: what this is, and the two ways in.
+function First({ f }) {
+  const seed = () => { const r = actFirstSeed(); if (r.go) go(r.go) }
   return (
-    <span onBlur={commit}>
-      <NumberField className="timef" style={{ width: 76, textAlign: 'right' }} aria-label="Age, years" nullable decimal={false} value={v} onChange={setV} />
-    </span>
+    <section className="card mn-first" aria-labelledby="mn-first-h">
+      <h2 id="mn-first-h">Your mentor</h2>
+      {f.lead.map(t => <p key={t}>{t}</p>)}
+      <div className="mn-firsta">
+        <Link className="btn primary" to={ROUTES.profile}><span>{f.known ? 'Continue setting up' : 'Set up'}</span></Link>
+        {f.seed && <Button variant="tinted" type="button" onClick={seed}>Start from what the app already knows</Button>}
+      </div>
+      {f.known && f.missing.length > 0 && <p className="pk-tiny">Still needed: {f.missing.map(x => x.t.toLowerCase()).join(', ')}.</p>}
+      <p className="pk-tiny">Until a plan starts, the app runs exactly as it does now.</p>
+    </section>
+  )
+}
+
+// The mission, and the engine's state in one line.
+function Top({ m }) {
+  const s = m.state
+  return (
+    <section className="card mn-top" aria-label="Your mission and the engine">
+      <span className="pk-tiny">Your mission</span>
+      {m.mission.set
+        ? <p className="mn-mission">{m.mission.text}</p>
+        : <p className="mn-mission empty">{m.mission.prompt}</p>}
+      <button type="button" className="sy-link mn-toplink" onClick={() => go('profile', 'mission')}>{m.mission.set ? 'Change it' : 'Write it'}</button>
+      <div className="mn-state">
+        <div className="mn-stateh">
+          <span className={'tag nocap' + (m.live ? ' acc' : '')}>{m.statusTxt}</span>
+          <b>{s.line}</b>
+        </div>
+        {s.sub && <p className="small muted">{s.sub}</p>}
+        {m.learned && (m.learned.known ? (
+          <details className="mn-learned">
+            <summary>{m.learned.lines[0]} <span>What it has learned</span></summary>
+            <ul>{m.learned.lines.slice(1).map(t => <li key={t}>{t}</li>)}</ul>
+          </details>
+        ) : <p className="pk-tiny">{m.learned.lines[0]}</p>)}
+        {s.rehearsal && <Link className="sy-link" to={ROUTES.simulate}>{m.live ? 'Open the rehearsal' : s.stale ? 'See the rehearsal' : 'Open the rehearsal and start'}</Link>}
+        {s.stale && <Link className="sy-link" to={ROUTES.profile}>Open your profile</Link>}
+      </div>
+    </section>
+  )
+}
+
+function History({ h }) {
+  if (!h.rows.length) return null
+  const row = c => (
+    <Row key={c.id} title={c.title} subtitle={<><span className="mn-hmeta">{c.statusTxt} · {c.sourceTxt}{c.whenTxt ? ' · ' + c.whenTxt : ''}</span>{c.summary}</>} className={'mn-hrow ' + c.status}>
+      {c.canRevert && <Button size="sm" type="button" aria-label={`Revert: ${c.title}`} onClick={() => actRevert(c.id)}>Revert</Button>}
+    </Row>
+  )
+  return (
+    <section className="sect" id="history" aria-labelledby="mn-hist-h">
+      <h2 className="sect-t" id="mn-hist-h">History</h2>
+      <div className="sect-b">{h.first.map(row)}</div>
+      {h.rest.length > 0 && (
+        <details className="mn-more">
+          <summary>{h.rest.length} earlier {h.rest.length === 1 ? 'change' : 'changes'}</summary>
+          <div className="sect-b">{h.rest.map(row)}</div>
+        </details>
+      )}
+      <p className="sect-f">Every change to your plan, whoever proposed it. An accepted one can be reverted while no later change has moved the same value.</p>
+    </section>
   )
 }
 
 export default function Mentor() {
   usePeak()
-  const m = engineHomeModel(), who = person()
-  const def = definitionModel(m.status === 'live' ? 'live' : 'draft')
-  const ch = changesModel()
-  const body = (who && who.body) || {}
+  useArrive()
+  const m = mentorHomeModel()
   return (
     <>
-      <Header title="Mentor" subtitle="One person, one plan." />
+      <Header title="Mentor" subtitle="Tell it who you are. See what it decided. Change it." />
       <MentorNav cur="mentor" />
-      <p className="card mn-soon">A temporary page. The intake, the rehearsal and the conversation with your mentor are built next; until then this is the plain way in.</p>
 
-      <Section title="Engine" footer={m.blocked || (m.status === 'live' ? 'Every screen now follows this plan. Changes you make elsewhere are recorded below.' : 'Nothing changes in the app until you start a plan.')}>
-        <Row title="Status" value={m.statusTxt} />
-        <Row title="Age" subtitle="Needed to estimate what you use">
-          <AgeField value={body.age ?? null} />
-        </Row>
-        <Row title="Sex" subtitle="Used by the energy equation only">
-          <Segmented className="seg-inline" options={SEXES.map(s => ({ value: s.id, label: s.t }))} value={body.sex || ''} onChange={v => setPerson({ body: { sex: v } })} />
-        </Row>
-        <div className="lrow" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <Button variant="tinted" size="sm" onClick={build}>Build my plan from what the app knows</Button>
-          <Button variant="primary" size="sm" disabled={!m.draft} onClick={() => toRehearsal(m.draft && m.draft.simulated)}>Start this plan</Button>
+      {m.first ? <First f={m.first} /> : <Top m={m} />}
+
+      <Ask />
+
+      {(m.open.length > 0 || m.live) && (
+        <section className="sect" id="waiting" aria-labelledby="mn-wait-h">
+          <h2 className="sect-t" id="mn-wait-h">Waiting for you{m.open.length ? ` (${m.open.length})` : ''}</h2>
+          {m.open.length > 0
+            ? <div className="mn-props">{m.open.map(c => <Proposal key={c.id} c={c} />)}</div>
+            : <p className="pk-note">{m.openNote}</p>}
+        </section>
+      )}
+
+      {m.plan && (
+        <section id="plan" aria-labelledby="mn-plan-h">
+          <h2 className="mn-h" id="mn-plan-h">{m.plan.live ? 'Your plan' : 'The plan being rehearsed'}</h2>
+          <PlanList plan={m.plan} />
+        </section>
+      )}
+
+      <History h={m.history} />
+
+      <section className="sect" aria-label="More">
+        <div className="sect-b">
+          {m.links.map(l => <Row key={l.v} title={l.t} subtitle={l.sub} accessory="chevron" onClick={() => go(l.v)} />)}
         </div>
-      </Section>
-
-      {ch.open.length > 0 && (
-        <Section title="Proposed changes">
-          {ch.open.map(c => (
-            <Row key={c.id} title={c.title} subtitle={c.why || c.sourceTxt}>
-              <Button size="sm" onClick={run(() => decline(c.id))}>Decline</Button>
-              <Button variant="primary" size="sm" onClick={run(() => accept(c.id), 'Change accepted')}>Accept</Button>
-            </Row>
-          ))}
-        </Section>
-      )}
-
-      {def && def.sections.map(s => (
-        <Section key={s.id} title={`${s.t}${def.which === 'draft' ? ' (draft)' : ''}`}>
-          {s.rows.map(r => <Row key={r.path} title={r.label} subtitle={r.wide ? r.valueTxt : r.why} value={r.wide ? null : r.valueTxt} />)}
-        </Section>
-      ))}
-
-      {ch.history.length > 0 && (
-        <Section title="Changes so far">
-          {ch.history.slice(0, 12).map(c => (
-            <Row key={c.id} title={c.title} subtitle={`${c.sourceTxt} · ${c.status}`}>
-              {c.canRevert && <Button size="sm" onClick={run(() => revert(c.id), 'Reverted')}>Revert</Button>}
-            </Row>
-          ))}
-        </Section>
-      )}
+      </section>
     </>
   )
 }

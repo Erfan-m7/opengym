@@ -73,6 +73,11 @@ function ArrangeSheet({ lists, close }) {
   )
 }
 
+/** Open the sheet from anywhere (the Layout rows of the Mentor's plan). */
+export function openArrange(lists) {
+  return useUI.getState().openSheet(close => <ArrangeSheet lists={lists} close={close} />)
+}
+
 /** lists: which lists the sheet arranges, e.g. ['today'] or ['system', 'nav']. */
 export default function Arrange({ lists }) {
   const openSheet = useUI(s => s.openSheet)
