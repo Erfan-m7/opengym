@@ -460,7 +460,7 @@ export const PLAN_PATHS = PATHS
 const AREA_KEY = /^[a-z][A-Za-z0-9]{0,23}$/
 
 /** Add an area's own changeable values to the schema. paths = {[key]: {label, hint, fmt, check,
-    options?}}; each is registered as `areas.<areaId>.<key>` in the group 'areas', and its check
+    options?, why?}}; each is registered as `areas.<areaId>.<key>` in the group 'areas', and its check
     gets the same wrapping as every other (a copy of the value, never throws). 'on' is the engine's
     own key and cannot be registered. Registering a key again replaces it.
     → the full paths registered. Area modules normally do not call this: listing the values in the
@@ -474,6 +474,8 @@ export function registerPaths(areaId, paths) {
     PATHS[path] = Object.assign(
       P(String(d.label || k), 'areas', String(d.hint || ''), typeof d.fmt === 'function' ? d.fmt : v => (v == null ? '' : String(v)), d.check, typeof d.options === 'function' ? d.options : undefined),
       {area: a.id},
+      // the reason a new definition gives for this value: the area's own sentence or (value, person) → sentence
+      typeof d.why === 'string' || typeof d.why === 'function' ? {why: d.why} : null,
     )
     out.push(path)
   }
@@ -663,6 +665,14 @@ export function buildConfig(person, {now = new Date()} = {}) {
       const c = PATHS[path].check(v, cfg, p)
       if (c.ok) rawSet(cfg, path, c.value)
     }
+  }
+  // one plain reason for each of an area's own values: the area's (paths[key].why), else a default
+  for (const [path, d] of Object.entries(PATHS)) {
+    if (!d.area || typeof why[path] === 'string') continue
+    const v = getPath(cfg, path)
+    let t = ''
+    try { t = cleanText(typeof d.why === 'function' ? d.why(clone(v), p) : d.why, PB.text.why) } catch { /* a faulty area module: the default below */ }
+    why[path] = t && !/[<>]/.test(t) ? t : `${d.label} starts at its default${v === undefined || v === null ? '' : ` (${d.fmt(v)})`.slice(0, 80)}. Change it on the area’s page or through the Mentor.`
   }
   return cfg
 }

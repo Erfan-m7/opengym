@@ -720,7 +720,7 @@ describe('buildConfig: the whole definition', () => {
     const c = plan(A)
     expect(Object.keys(c.areas)).toEqual(AREAS.map(a => a.id))
     expect(c.identity.areas).toEqual(['fuel', 'train', 'sleep'])
-    for (const a of AREAS) expect(c.areas[a.id]).toEqual({on: ['fuel', 'train', 'sleep'].includes(a.id)})
+    for (const a of AREAS) expect(c.areas[a.id]).toMatchObject({on: ['fuel', 'train', 'sleep'].includes(a.id)})   // plus the area's own values
     expect(AREAS.filter(a => !a.core).every(a => c.areas[a.id].on === false)).toBe(true)
   })
 })

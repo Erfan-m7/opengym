@@ -32,9 +32,16 @@
  *           Definition: this area's part of a new definition, {on, ...values}. `on` says whether the
  *           engine works on (coaches) the area; for the core eight the planner's identity.areas
  *           decides it and the value here is ignored. Each other key must be a key of `paths`.
- * @property {Object<string, {label: string, hint: string, fmt: Function, check: Function, options?: Function}>} paths
+ * @property {Object<string, {label: string, hint: string, fmt: Function, check: Function, options?: Function, why?: string | Function}>} paths
  *           Its changeable values, by key. config.js registers them as `areas.<id>.<key>`;
  *           check(value, config, person) → {ok: true, value} | {ok: false, why}.
+ *           options() → [{id, t}] makes the value a choice on the area page. why is the reason a
+ *           new definition shows beside the value: one hedged sentence ending in a full stop, or
+ *           (value, person) → that sentence; without it a plain default is used.
+ *           The area page edits a value by what it holds: boolean → a switch, number → a number
+ *           field, 'HH:MM' → a time, a list of strings → lines, other text → a text field; give
+ *           `options` for a choice. Anything else (objects, lists of objects) is shown read-only
+ *           unless the page has an editor for it.
  * @property {(def: object, dow: number, person?: object, ctx?: {day?: string}) => Block[]} blocks
  *           Time: the hours it claims on weekday dow (0 = Sunday).
  *           Block = {id, kind, at: 'HH:MM' | null, minutes, fixed?, t?}; schedule.js adds `area`.

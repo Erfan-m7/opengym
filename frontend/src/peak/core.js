@@ -12,7 +12,7 @@ import { TIME, key, addDays, fromKey, monday, nice, sum, avg, sg, plural, days, 
 import { HABITS, AREAS, NUTRIENTS } from './data.js'
 import {
   state, ui, FIELDS, SLOTS, L, setL, prevL, series, cnt, wStats, slept, sleepStats, trainDays, liftHist,
-  nums, fill, weightTrend, weekNo, creaRecent, compare
+  nums, fill, weightTrend, weekNo, creaRecent, compare, extraFields
 } from './store.js'
 import { STATS, liftGoal, bedChartModel } from './vis.js'
 import { dayPlan, weakest, cfill, CM } from './char.js'
@@ -529,14 +529,17 @@ export function reviewCardModel(n) {
 }
 
 /* ---------- check-in ---------- */
+// the areas beyond the core eight add theirs while they are on, and a play started from the
+// playbook adds the field that tracks it (extraFields in store.js)
 export function ciFields() {
-  const f = ['mood', 'energy', 'water']
+  const f = ['mood', 'energy', 'water'], extra = extraFields()
   for (const id of state.areas) for (const x of AREA[id].fields) if (!f.includes(x)) f.push(x)
   for (const x of state.xf || []) if (FIELDS[x] && !f.includes(x)) f.push(x)
-  return ui.allf ? Object.keys(FIELDS) : f
+  for (const x of extra) if (!f.includes(x)) f.push(x)
+  return ui.allf ? Object.keys(FIELDS).concat(extra.filter(x => !Object.hasOwn(FIELDS, x))) : f
 }
 export function ciCount(k) {
-  const f = ['mood', 'energy'].concat(...state.areas.map(id => AREA[id].fields), state.xf || []).filter((x, i, a) => a.indexOf(x) === i)
+  const f = ['mood', 'energy'].concat(...state.areas.map(id => AREA[id].fields), state.xf || [], extraFields().filter(x => x !== 'water')).filter((x, i, a) => a.indexOf(x) === i)
   return {c: f.filter(x => L(k)[x] !== undefined).length + (slept(k) ? 1 : 0), n: f.length + 1}
 }
 // is option `val` of check-in field f selected on day k (vice is a bit set, 0 = none)

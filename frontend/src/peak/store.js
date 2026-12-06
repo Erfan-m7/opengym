@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
 import { engineDefaults, normEngine, engineFromMentor, mentorDefaults, normMentor, policyOf } from './engine/person.js'
-import { AREA_FIELDS } from './engine/areas/base.js'
+import { AREA_FIELDS, AREAS as REGISTRY, areasOnIn } from './engine/areas/base.js'
 
 export const LS = 'peak-system-v1'
 
@@ -361,6 +361,28 @@ export function nums() {
 }
 /** True while a definition is live: the engine owns the fields engine/project.js writes. */
 export function engineLive() { return !!state.engine && state.engine.status === 'live' && !!state.engine.config }
+/** The areas beyond the core eight that the live definition works on (registry entries, in
+    display order); [] while the engine is not live. The core eight are state.areas, as ever. */
+export function liveAreas() { return engineLive() ? areasOnIn(state.engine.config) : [] }
+/** The plays started from the playbook that changed nothing in the definition: {[playId]: day}. */
+export function startedPlays() {
+  const p = state.engine && state.engine.plays
+  return p && typeof p === 'object' && !Array.isArray(p) ? p : {}
+}
+/** Check-in fields asked for beyond the ones the core areas' LIFE entries list: with a live
+    definition the registry's fields for every area that is on (which adds the fields of the ten
+    newer areas, and the phone rule under Limits), and at any time the field of each play started
+    from the playbook. Known fields only, once each. */
+export function extraFields() {
+  const out = [], add = f => { if (typeof f === 'string' && FIELDS[f] && !out.includes(f)) out.push(f) }
+  if (engineLive()) {
+    const on = liveAreas()
+    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) a.fields.forEach(add)
+  }
+  const started = startedPlays()
+  for (const a of REGISTRY) for (const p of a.plays) if (p && started[p.id] && p.field) add(p.field)
+  return out
+}
 /** The engine's policy values (deload size, stall length, …): the live definition's, else the defaults. */
 export function policy() { return policyOf(state.engine) }
 export function fill(s, n) {
