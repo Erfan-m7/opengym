@@ -39,7 +39,7 @@ import { SIM, SIM_FOLLOW, SIM_ASSUMED, simAt } from '../sim.js'
 import { sleepPoints, CAP_RULES } from '../cap.js'
 import { MAJOR } from '../gymrec.js'
 import { AREAS, area } from './areas/index.js'
-import { normProfile, normPolicy, isTime, POLICY_BOUNDS } from './person.js'
+import { normProfile, normPolicy, isTime } from './person.js'
 import { PLAN_BOUNDS } from './bounds.js'
 import { energy, trainClash, geo } from './plan.js'
 import { PATHS, getPath, checkChanges } from './config.js'
@@ -271,17 +271,27 @@ function leverFirst(id, sel, B, opts) {
 
 /* ---------- plays ---------- */
 
-/** The plays in place in a definition, as far as a pure function can tell: every play of an area
-    that is on whose start() has ops and each of them already holds. (A play that is only a habit
-    to tick is in place when the playbook says so: pass those as opts.plays.) */
-export function playsInPlace(config, person) {
-  const cfg = obj(config), out = []
+/** The plays in place in a definition: the plays of the areas that are on which are already
+    running. A play recorded as started (opts.started: {[playId]: day}, the playbook's record) is;
+    otherwise the play's own on(def, state) test decides, asked of a state whose areas are the
+    definition's own (so a draft is judged as if it were running; opts.state supplies the logs,
+    and with none the logs are empty); a play without a test is in place when its start() has ops
+    and each already holds. Pure when no state is passed. */
+export function playsInPlace(config, person, {state = null, started = null} = {}) {
+  const cfg = obj(config), out = [], rec = obj(started)
+  const view = Object.assign({log: {}, done: {}}, obj(state), {areas: AREAS.filter(a => a.core && isOn(cfg, a.id)).map(a => a.id)})
   for (const a of AREAS) {
     if (!isOn(cfg, a.id)) continue
     for (const pl of Array.isArray(a.plays) ? a.plays : []) {
-      let ops = []
-      try { ops = pl.start(cfg, person) } catch { /* a play that cannot say what it starts is not in place */ }
-      if (Array.isArray(ops) && ops.length && ops.every(o => o && same(getPath(cfg, o.path), o.to))) out.push(pl)
+      let inPlace = !!rec[pl.id]
+      if (!inPlace && typeof pl.on === 'function') {
+        try { inPlace = !!pl.on(cfg, view) } catch { /* a test that cannot answer: not in place */ }
+      } else if (!inPlace) {
+        let ops = []
+        try { ops = pl.start(cfg, person) } catch { /* a play that cannot say what it starts is not in place */ }
+        inPlace = Array.isArray(ops) && ops.length > 0 && ops.every(o => o && same(getPath(cfg, o.path), o.to))
+      }
+      if (inPlace) out.push(pl)
     }
   }
   return out
@@ -616,9 +626,12 @@ export function simulate(config, person, model, opts = {}) {
   }
   // a play that counts the sessions' own time replaces the plain count of sessions
   if (returns.some(x => x.area === 'train' && x.id !== 'sessions')) returns.splice(returns.findIndex(x => x.id === 'sessions'), 1)
-  for (const l of levers) {
-    const day = leverFirst(l.id, sel, B, simOpts)
-    if (day !== null && day <= SIM_RULES.earlyDays) firstBenefits.push({id: l.id, t: l.t, day})
+  // the seam for a registry without plays: the levers' own curves say when each first pays
+  if (!Array.isArray(opts.plays) && !AREAS.some(a => Array.isArray(a.plays) && a.plays.length)) {
+    for (const l of levers) {
+      const day = leverFirst(l.id, sel, B, simOpts)
+      if (day !== null && day <= SIM_RULES.earlyDays) firstBenefits.push({id: l.id, t: l.t, day})
+    }
   }
 
   /* the areas' own simulations */

@@ -51,6 +51,8 @@ function read(def) {
 const workDays = def => { const w = obj(obj(def).day).work; return w && Array.isArray(w.days) ? w.days.filter(isDow) : [] }
 const commuteOf = p => (p.work.kind === 'none' ? 0 : p.work.commute)
 const half = h => Math.max(.5, Math.round(h) / 2)
+// a copy of the definition with another list of courses (the definition given is not touched)
+const withCourses = (def, courses) => Object.assign({}, obj(def), {areas: Object.assign({}, obj(obj(def).areas), {career: Object.assign({}, part(def, 'career'), {courses})})})
 
 function simulate(def, ctx) {
   const c = obj(ctx), p = personOf(c.person), mine = read(def), K = told(p, 'career'), e = today(c), flags = [], outcomes = []
@@ -123,7 +125,7 @@ function simulate(def, ctx) {
     if (x.status === 'done') return
     const is = x.status === 'accepted'
     // the free hours of the week without this course: a course being taken already holds its own
-    const without = is ? weekBudget(Object.assign({}, def, {areas: Object.assign({}, def.areas, {career: Object.assign({}, def.areas.career, {courses: coursesOf(def).filter(y => y !== x)})})}), p, from) : budget
+    const without = is ? weekBudget(withCourses(def, coursesOf(def).filter(y => y !== x)), p, from) : budget
     const others = taken.filter(y => y !== x).reduce((a, y) => a + share(y), 0)
     const wi = worthIt(x, {budget: hasSelf ? Math.max(0, r2(self - others)) : undefined, freeHoursPerWeek: fin(without.free) ? without.free : undefined})
     outcomes.push({id: `career.course${i + 1}`, label: x.name, status: x.status, value: wi.totalHours, unit: 'hours', worth: wi})
@@ -256,7 +258,7 @@ registerArea({
     if (g > 0) out.push({id: 'career-goal', at: spare, label: 'Goal hours', do: `${mTxt(g)} on your goal${K.goal ? ': ' + K.goal.slice(0, 120).replace(/[.\s]+$/, '') : ''}.`, why: 'Planned hours on the goal you set. The engine counts them; it does not promise where they lead.'})
     acceptedCourses(def).slice(0, 2).forEach((c, i) => {
       const m = courseMinutes(c, d)
-      if (m > 0) out.push({id: `career-course${i + 1}`, at: spare, label: c.name.slice(0, 40), do: `${mTxt(m)} of coursework.`, why: `Week by week: ${hTxt(c.hoursPerWeek)} a week for ${plural(c.weeks, 'week')}. You said it unlocks: ${c.unlocks.slice(0, 100)}`})
+      if (m > 0) out.push({id: `career-course${i + 1}`, at: spare, label: c.name.slice(0, 40), do: `${mTxt(m)} of coursework today.`, why: `${hTxt(c.hoursPerWeek)} a week for ${plural(c.weeks, 'week')}, as you planned it. The engine keeps the time; it promises nothing about the result.`})
     })
     return out
   },
