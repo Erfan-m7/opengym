@@ -133,7 +133,7 @@ describe('dayPlan', () => {
     startEngine()
     stop()
     flush()
-    expect(plan(K).map(x => x[0])).toEqual(['wake', 'out', 'breakfast', 'train', 'lunch', 'caf', 'dip', 'dinner', 'wind', 'phone', 'bed'].sort((a, b) => plan(K).findIndex(x => x[0] === a) - plan(K).findIndex(x => x[0] === b)))
+    expect(plan(K).map(x => x[0])).toEqual(['wake', 'out', 'breakfast', 'lunch', 'caf', 'dip', 'train', 'dinner', 'wind', 'phone', 'bed'])
     expect(plan(K).some(([id]) => id === 'read' || id === 'snack' || id === 'focus')).toBe(false)
   })
 })
