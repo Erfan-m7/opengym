@@ -571,7 +571,9 @@ export function engineFromMentor(old) {
   }
 }
 
-/** Any stored value → the state.mentor shape: the conversation, last 30 turns. Never throws.
+const CITE_URL = /^https:\/\/[^\s<>"'`\\]{4,490}$/
+/** Any stored value → the state.mentor shape: the conversation, last 30 turns, each
+    {role, text, at, changes?: [ids], cites?: [{url, title}]}. Never throws.
     (The older fields of state.mentor move to state.engine: see engineFromMentor.) */
 export function normMentor(raw) {
   try {
@@ -583,6 +585,12 @@ export function normMentor(raw) {
         const out = {role: c.role, text: c.text.slice(0, ENGINE_BOUNDS.text), at: stamp(c.at)}
         const ids = Array.isArray(c.changes) ? c.changes : c.proposals
         if (Array.isArray(ids)) out.changes = ids.map(idOf).filter(Boolean).slice(0, 10)
+        // where a looked-up fact came from (mentor/chat.js): https pages only, a few, short
+        if (c.role === 'mentor' && Array.isArray(c.cites)) {
+          const cites = c.cites.filter(x => isObj(x) && typeof x.url === 'string' && CITE_URL.test(x.url)).slice(0, 5)
+            .map(x => ({url: x.url, title: cleanText(x.title, 120) || x.url.slice(8, 60)}))
+          if (cites.length) out.cites = cites
+        }
         return out
       })
     return {chat}
