@@ -19,7 +19,7 @@
 // execute never throws (a failure comes back as {error}), takes any input, and returns compact
 // JSON far under the relay's 48 KB cap per tool result (TOOL_RESULT_MAX characters).
 import { state, L, FIELDS } from '../store.js'
-import { key, days, fromKey, TIME } from '../util.js'
+import { key, days, TIME } from '../util.js'
 import { runKey } from '../run.js'
 import { claimGuide } from '../claim.js'
 import { HABITS, LINES } from '../data.js'
@@ -257,7 +257,7 @@ function listOptions(i) {
     const last = path.split('.').pop().toLowerCase(), head = path.split('.').slice(0, 2).join('.')
     return {error: 'Not something a proposal can change.', closest: Object.keys(PATHS).filter(p => p.startsWith(head) || p.toLowerCase().includes(last)).slice(0, 16)}
   }
-  const p = PATHS[path], cfg = live() || (definitionModel('draft') ? null : null), v = cfg ? getPath(cfg, path) : undefined
+  const p = PATHS[path], cfg = live(), v = cfg ? getPath(cfg, path) : undefined
   const out = {path, label: p.label, group: p.group, accepts: p.hint || 'see the label'}
   if (p.area) out.area = p.area
   if (v !== undefined) {
@@ -295,7 +295,8 @@ function getArea(i) {
   const d = definitionModel(cfg ? 'live' : 'draft'), p = who()
   const rows = d ? d.sections.flatMap(s => s.rows).filter(r => r.area === a.id && !r.path.endsWith('.on')) : []
   let answers = []
-  try { answers = (typeof a.model === 'function' && Object.keys(a.modelDefs).length === 0 ? arr(a.model(p || {})) : modelRows(a.id, p)) } catch { /* a faulty area: no answers */ }
+  // an area's answers: its modelDefs rows where it declares them, else what its own model face gives
+  try { answers = Object.keys(a.modelDefs || {}).length ? modelRows(a.id, p) : arr(a.model(p || {})) } catch { /* a faulty area: no answers */ }
   const out = {
     id: a.id, t: a.t, group: a.group, sub: a.sub, on: isOn(a), running: !!cfg,
     limits: a.limits || 'None stated.',
