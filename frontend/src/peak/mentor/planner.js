@@ -191,10 +191,10 @@ export function kcalFloor(profile, en = energy(profile)) {
 
 // pct, rate, mode and carbohydrate follow from need, kcal, protein and fat
 function foodDerived(f) {
-  const pct = Math.round((f.kcal - f.need) / f.need * 1000) / 10
+  const pct = Math.round((f.kcal - f.need) / f.need * 1000) / 10 + 0   // + 0: never −0
   f.pct = pct
   f.mode = pct <= -PB.modeBand ? 'cut' : pct >= PB.modeBand ? 'gain' : 'maintain'
-  f.rate = Math.round((f.kcal - f.need) * 7 / PB.kcalPerKg * 100) / 100
+  f.rate = Math.round((f.kcal - f.need) * 7 / PB.kcalPerKg * 100) / 100 + 0
   f.carbs = Math.max(0, Math.round((f.kcal - 4 * f.protein - 9 * f.fat) / 4))
   return f
 }

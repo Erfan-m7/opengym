@@ -224,7 +224,7 @@ export function normProfile(raw) {
         equip: oneOf(t.equip, EQUIP_OPTS, d.training.equip),
         level: oneOf(t.level, LEVEL_OPTS, d.training.level),
         at: isTime(t.at) ? t.at : oneOf(t.at, TRAIN_TIMES, d.training.at),
-        avoid: pickIds(t.avoid, AVOID_OPTS),
+        avoid: ids(AVOID_OPTS).filter(id => pickIds(t.avoid, AVOID_OPTS).includes(id)),   // in slot order
         injuries: cleanText(t.injuries, B.text.injuries),
       },
       food: {
