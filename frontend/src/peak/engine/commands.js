@@ -23,6 +23,7 @@ import { normProfile, profileMissing, profileDefaults, profileFromState, PROFILE
 import { PATHS, CONFIG_GROUPS, getPath, checkChanges, diffPaths, restorePaths, buildConfig, normConfig } from './config.js'
 import { area } from './areas/index.js'
 import { project } from './project.js'
+import { isGoalPath } from './simulate.js'
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -395,6 +396,124 @@ export function editAll(ops, {title, why} = {}) {
 
 /** One value: edit('sleep.bed', '23:30', {why}). See editAll(). */
 export function edit(path, to, opts) { return editAll([{path, to}], opts) }
+
+/** Replace the ops of an open change before it is decided (the person corrects a proposal, or
+    confirms what it asked them to verify). The new ops go through the schema's check against the
+    live definition, all or nothing; the simulation attached to the old ops is dropped and worked
+    out again. → {ok: true} | {error, dropped} */
+export function amend(id, ops) {
+  const E = eng(), c = find(id), cfg = config()
+  if (!c || c.status !== 'open') return {error: 'That change is not open.'}
+  if (!cfg) return {error: NOT_LIVE}
+  const r = checkChanges(ops, cfg, E.person)
+  if (r.dropped.length || !r.changes.length) return {error: (r.dropped[0] && r.dropped[0].why) || 'Nothing to change.', dropped: r.dropped}
+  if (!diffPaths(cfg, r.config).length) return {error: 'That would leave the plan as it is.', dropped: []}
+  c.ops = r.changes.slice(0, ENGINE_BOUNDS.ops)
+  c.sim = null
+  save()
+  if (proposed) try { proposed(c.id) } catch { /* the change stands without its simulation */ }
+  return {ok: true}
+}
+
+/* ---------- re-plan ---------- */
+
+// What a re-plan never proposes to move, whatever the planner would start with today:
+//   · the aim (the mission, goals, KPIs, paths and shots: simulate.js isGoalPath);
+//   · a sleep trade, which starts and ends as a proposal of its own;
+//   · lists the person builds up over time (courses, the wardrobe);
+//   · which of the newer areas are on (a fresh plan starts each of them off, and switching one
+//     off is the person's call), and the program once it has been written by hand.
+const REPLAN_KEEP = ['sleep.trade', 'train.program', 'areas.career.courses', 'areas.looks.wardrobe']
+function replanKeeps(path) {
+  if (REPLAN_KEEP.includes(path) || isGoalPath(path)) return true
+  const m = /^areas\.([a-z]+)\.on$/.exec(path), a = m ? area(m[1]) : null
+  return !!a && !a.core
+}
+// the paths a person set by hand that are still in force: the last accepted change that set the
+// path was their own, and the value it set is still the live one
+function handSet(E, cfg) {
+  const last = {}
+  for (const c of E.changes) {
+    if (c.status !== 'accepted') continue
+    for (const o of c.ops) last[o.path] = {source: c.source, to: o.to}
+  }
+  const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b)
+  return Object.keys(last).filter(path => last[path].source === 'you' && same(getPath(cfg, path), last[path].to))
+}
+const REPLAN_WHY = 'Worked out again from your answers as they are now. Nothing moves until you accept it.'
+// "Food: calories, protein, fat", inside the title's length
+function replanTitle(g, ops) {
+  const names = [...new Set(ops.map(o => labelOf(o.path).toLowerCase()))]
+  let t = `${g.t}: `, n = 0
+  for (const name of names) {
+    const more = names.length - n - 1, next = t + (n ? ', ' : '') + name
+    if (next.length + (more ? ` and ${more} more`.length : 0) > ENGINE_BOUNDS.title) break
+    t = next
+    n++
+  }
+  return n < names.length ? `${t}${n ? ' and' : ''} ${names.length - n} more` : t
+}
+const sameOps = (a, b) => JSON.stringify(a.map(o => [o.path, o.to])) === JSON.stringify(b.map(o => [o.path, o.to]))
+const groupOf = path => (Object.hasOwn(PATHS, path) ? PATHS[path].group : '')
+
+/** Re-plan a running definition from the person as they are now. A fresh definition is built
+    (config.js buildConfig), compared with the live one, and the differences are filed as open
+    proposals from the planner, one per section of the schema ("Food: calories, protein", …), each
+    simulated like any other proposal. Nothing is applied: the person accepts or declines each.
+    Left alone: every value the person set by hand that is still in force (an accepted change with
+    source 'you'), the mission, the goals and every other aim (simulate.js isGoalPath), a running
+    sleep trade, the courses and the wardrobe, which of the newer areas are on, and the program.
+    An open planner proposal from an earlier re-plan is replaced by this one's for the same section
+    (and withdrawn when its section no longer differs); one with the same ops is kept, not filed twice.
+    → {ok: true, same: nothing differs, filed: [change ids, new and kept],
+       groups: [{id, t, change: id, n: values it moves}], kept: [{path, label}] hand-set values left alone,
+       withdrawn: n earlier re-plan proposals replaced}
+    | {error, missing?: [{id, t}]} */
+export function replan({now = new Date()} = {}) {
+  const E = eng(), cfg = config()
+  if (!cfg) return {error: NOT_LIVE}
+  const fresh = buildConfig(E.person, {now})
+  if (!fresh) {
+    const miss = profileMissing(E.person)
+    return {error: 'A few answers are missing before the plan can be built again.', missing: PROFILE_REQUIRED.filter(r => miss.includes(r.id))}
+  }
+  const mine = handSet(E, cfg)
+  const all = diffPaths(cfg, fresh).filter(d => !replanKeeps(d.path))
+  const diff = all.filter(d => !mine.includes(d.path))
+  const kept = all.filter(d => mine.includes(d.path)).map(d => ({path: d.path, label: labelOf(d.path)}))
+  // an earlier re-plan's open proposals: from the planner, every op inside one section
+  const earlier = E.changes.filter(c => c.status === 'open' && c.source === 'planner' && c.why === REPLAN_WHY && c.ops.length && c.ops.every(o => groupOf(o.path) === groupOf(c.ops[0].path)))
+  const groups = [], filed = [], stay = []
+  for (const g of CONFIG_GROUPS) {
+    const want = diff.filter(d => groupOf(d.path) === g.id).map(({path, to}) => ({path, to}))
+    if (!want.length) continue
+    // what the schema lets through against the live definition, as propose() will store it
+    const ops = checkChanges(want, cfg, E.person).changes.slice(0, ENGINE_BOUNDS.ops)
+    if (!ops.length) continue
+    const had = earlier.find(c => groupOf(c.ops[0].path) === g.id && sameOps(c.ops, ops))
+    if (had) {
+      stay.push(had)
+      filed.push(had.id)
+      groups.push({id: g.id, t: g.t, change: had.id, n: had.ops.length})
+    } else groups.push({id: g.id, t: g.t, change: null, n: ops.length, ops})
+  }
+  const gone = earlier.filter(c => !stay.includes(c))
+  if (gone.length) {
+    E.changes = E.changes.filter(c => !gone.includes(c))
+    save()
+  }
+  for (const g of groups) {
+    if (g.change) continue
+    const id = propose({source: 'planner', title: replanTitle(g, g.ops), why: REPLAN_WHY, ops: g.ops})
+    delete g.ops
+    if (id) {
+      g.change = id
+      filed.push(id)
+    }
+  }
+  const out = groups.filter(g => g.change)
+  return {ok: true, same: !out.length, filed, groups: out, kept, withdrawn: gone.length}
+}
 
 /* ---------- models for the views ---------- */
 
