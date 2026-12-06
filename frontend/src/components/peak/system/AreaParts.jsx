@@ -45,7 +45,7 @@ export function AreaSwitch({ m }) {
 
 // kind: 'number' | 'money' | 'text' | 'long' (several lines of text) | 'time' | 'list'. save(value) → {ok} | {error}; the sheet
 // closes on ok and stays open, with the engine's toast, when the value is refused.
-function EditSheet({ title, hint, kind, value, unit, maxLen, clearable, save, close }) {
+export function EditSheet({ title, hint, kind, value, unit, maxLen, clearable, save, close }) {
   const [v, setV] = useState(kind === 'list' ? (Array.isArray(value) ? value.join('\n') : '') : value ?? (kind === 'number' || kind === 'money' ? null : ''))
   const submit = e => {
     e.preventDefault()
@@ -82,7 +82,7 @@ function EditSheet({ title, hint, kind, value, unit, maxLen, clearable, save, cl
 }
 
 // several of a fixed set (movements to leave out): a tick list
-function PickSheet({ title, options, value, save, close }) {
+export function PickSheet({ title, options, value, save, close }) {
   const [v, setV] = useState(Array.isArray(value) ? value : [])
   const toggle = id => setV(v.includes(id) ? v.filter(x => x !== id) : v.concat(id))
   return (
@@ -107,7 +107,7 @@ function PickSheet({ title, options, value, save, close }) {
 const sheet = render => useUI.getState().openSheet(render)
 
 // One editable value as a list row: a switch for yes / no, a picker for a choice, a sheet for the rest.
-function ValueRow({ title, sub, r, save, clearable }) {
+export function ValueRow({ title, sub, r, save, clearable }) {
   if (!r.can) return <Row title={title} subtitle={sub} value={r.wide ? null : r.valueTxt} />
   if (r.kind === 'bool') {
     return (
