@@ -196,8 +196,23 @@ function beyond(x, base) {
     person.js profileFromState), keeping every answer already given, and a draft is built.
     Age and sex are never in the state, so the first call usually reports them missing.
     → what draft() returns */
+// the leaves of `seed` that `given` does not already hold: what the state can add without
+// overwriting an answer the person gave
+function unanswered(seed, given) {
+  const out = {}
+  for (const [k, v] of Object.entries(seed)) {
+    const g = obj(given)[k]
+    if (isObj(v) && isObj(g)) {
+      const sub = unanswered(v, g)
+      if (Object.keys(sub).length) out[k] = sub
+    } else if (g === undefined) out[k] = v
+  }
+  return out
+}
+
 export function draftFromApp({now = new Date()} = {}) {
-  setPerson(beyond(profileFromState(state, {now}), profileDefaults()))
+  const base = profileDefaults(), given = beyond(person() || base, base)
+  setPerson(unanswered(beyond(profileFromState(state, {now}), base), given))
   return draft({now})
 }
 

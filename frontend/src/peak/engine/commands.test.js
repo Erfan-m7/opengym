@@ -195,6 +195,12 @@ describe('draft, rehearsal and goLive', () => {
     expect([state.profile, state.char, state.areas, state.gym.program]).toEqual([s.profile, s.char, s.areas, s.gym.program])
     expect(edit('sleep.bed', '23:00').error).toMatch(/^No plan is running/)
   })
+  it('draftFromApp never overwrites an answer the person already gave', () => {
+    setPerson({body: {age: 24, sex: 'm', kg: 80}, training: {daysPerWeek: 4, minutes: 75}, objectives: ['lean']})
+    expect(draftFromApp().ok).toBe(true)
+    expect(person()).toMatchObject({body: {age: 24, sex: 'm', kg: 80, cm: 180}, training: {daysPerWeek: 4, minutes: 75}, objectives: ['lean']})
+    expect(draftOf().config.train.split).toBe('ul4')
+  })
   it('draftFromApp seeds the person from the state, keeping answers already given', () => {
     expect(draftFromApp().missing.map(m => m.id)).toEqual(['body.age', 'body.sex'])
     expect(person()).toMatchObject({body: {cm: 180}, training: {daysPerWeek: 3, days: [1, 3, 5], at: '17:30'}, objectives: ['strength', 'sleep'], sleep: {wake: '07:00', hours: 8}})
