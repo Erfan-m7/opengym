@@ -175,7 +175,7 @@ function FinishSheet({ close }) {
         </div>
         {p.next.length > 0
           ? <div className="wo-next">
-            <h4>Goes into your lift log, and what comes next</h4>
+            <h4>{p.nextTitle}</h4>
             <ul>
               {p.next.map(n => (
                 <li key={n.key}>

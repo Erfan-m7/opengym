@@ -564,7 +564,8 @@ function summary(w, lifts, next) {
 }
 
 /* What finishing now would save, without saving it: the same {workout, lifts, next, stats} that
-   finishWorkout() returns, plus what is still open. null when there is no workout. */
+   finishWorkout() returns, plus what is still open and the heading for the list of next targets.
+   null when there is no workout. */
 export function finishPreview(now = Date.now()) {
   const A = activeWorkout()
   if (!A) return null
@@ -582,7 +583,11 @@ export function finishPreview(now = Date.now()) {
     if (had) state.lifts[w.d] = old
     else delete state.lifts[w.d]
   }
-  return Object.assign(summary(w, rows.map(r => Object.assign({d: w.d}, r)), next), {left: p.left, empty: !p.done, all: p.all})
+  return Object.assign(summary(w, rows.map(r => Object.assign({d: w.d}, r)), next), {
+    left: p.left, empty: !p.done, all: p.all,
+    // a program lift without a slot is in the workout history, not in the lift log
+    nextTitle: next.some(n => n.lift) ? 'What you logged, and what comes next' : 'Goes into your lift log, and what comes next',
+  })
 }
 
 /* Finish the workout in progress: file it under state.gym.workouts, write the lift log, save.

@@ -377,6 +377,7 @@ describe('finishing', () => {
     const pre = finishPreview()
     const snap = JSON.stringify(state.lifts)
     expect(pre).toMatchObject({ left: 4, empty: false, all: false, stats: { sets: 11, exercises: 4, ms: 48 * 60000 } })
+    expect(pre.nextTitle).toBe('Goes into your lift log, and what comes next')
     expect(JSON.stringify(state.lifts)).toBe(snap)   // the preview leaves the lift log alone
     expect(state.gym.active).not.toBe(null)
 
@@ -680,6 +681,7 @@ describe('the guided workout on a generated program', () => {
     tickAll(3)
     const lifts = JSON.stringify(state.lifts)
     expect(finishPreview().next.map(n => n.key)).toEqual(['x-pull2'])
+    expect(finishPreview().nextTitle).toBe('What you logged, and what comes next')
     expect(state.gym.workouts).toEqual([])
     expect(JSON.stringify(state.lifts)).toBe(lifts)
     // only a lift without a slot was done: the day is still a lifting day, so the rotation moves
