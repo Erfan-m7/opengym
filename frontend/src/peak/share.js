@@ -19,8 +19,10 @@
    goal                   plan.lifting            the lifting goal text
    exps[].kept            plan.kept               ids of experiments kept as a rule (the rule lines
                                                   themselves are already in rules / wont)
-   gym.goal, .equip,      plan.gym                the Gym plan: goal, equipment, level and the
-     .level, .picks                               exercises added to session A and B
+   gym.goal, .equip,      plan.gym                the Gym plan: goal, equipment, level, the exercises
+     .level, .picks,                              added to each session, and the program itself
+     .program                                     (sessions, lifts, sets and rep ranges; no weights)
+                                                  when it is not the default A/B
 
    left out               why
    ---------------------  ---------------------------------------------------------------------
@@ -57,7 +59,7 @@ import {
 } from './core.js'
 import { runKey } from './run.js'
 import { dayPlan, cfill } from './char.js'
-import { PROG, programCardModel } from './gym.js'
+import { DEFAULT_PROGRAM, normProgram, program, programIsOwn, sessionOf, rotationTxt, programCardModel } from './gym.js'
 import { EXP } from './exp.js'
 import { GOALS, EQUIPS, LEVELS } from './gymrec.js'
 import { nameOfEx } from './gymmap.js'
@@ -68,7 +70,6 @@ export const PLAN_KIND = 'peak-plan'
 export const PLAN_MAX_BYTES = 200 * 1024
 
 const MAX_LINES = 40, MAX_PICKS = 30
-const SESSIONS = ['A', 'B']
 const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WEEK = [1, 2, 3, 4, 5, 6, 0]            // Monday first
 
@@ -126,10 +127,24 @@ function cleanPicks(list, known) {
   return {list: out, dropped}
 }
 
+// the program a plan's Gym part is about: its own, or the default A/B
+const progOf = gymPart => gymPart.program || DEFAULT_PROGRAM
+const sessionsOf = gymPart => progOf(gymPart).sessions
+const exCount = prog => (prog ? prog.sessions.reduce((n, s) => n + s.main.length + s.acc.reduce((m, a) => m + a.exIds.length, 0), 0) : 0)
+
 /* A plan with every field present and inside its bounds, whatever came in. `known(id)` (optional)
-   says whether an exercise id is in the library; picks it does not know are left out and counted. */
+   says whether an exercise id is in the library; picks and program exercises it does not know are
+   left out and counted. Picks are kept for the sessions of the plan's own program only. */
 function cleanPlan(raw, known) {
   const p = obj(raw), day = obj(p.day), gym = obj(p.gym), sea = obj(p.season), picksIn = obj(gym.picks)
+  const prog = gym.program ? normProgram(gym.program, {known}) : null
+  let dropped = prog && known ? Math.max(0, exCount(normProgram(gym.program)) - exCount(prog)) : 0
+  const picks = {}
+  for (const S of sessionsOf({program: prog})) {
+    const c = cleanPicks(picksIn[S.id], known)
+    picks[S.id] = c.list
+    dropped += c.dropped
+  }
   const areas = AREA_IDS.filter(id => arr(p.areas).includes(id))
   const goals = {}, plans = {}
   for (const a of LIFE) {
@@ -139,7 +154,6 @@ function cleanPlan(raw, known) {
     if (t) plans[a.id] = t
   }
   const prio = [0, 1, 2].map(i => str(arr(sea.prio)[i], 60)), name = str(sea.name, 40)
-  const A = cleanPicks(picksIn.A, known), B = cleanPicks(picksIn.B, known)
   const plan = {
     who: str(p.who, 160),
     rules: cleanLines(p.rules),
@@ -158,10 +172,12 @@ function cleanPlan(raw, known) {
     kept: [...new Set(arr(p.kept).filter(id => typeof id === 'string' && Object.hasOwn(EXP, id)))],
     gym: {
       goal: pickOne(GOALS, gym.goal), equip: pickOne(EQUIPS, gym.equip), level: pickOne(LEVELS, gym.level),
-      picks: {A: A.list, B: B.list},
+      picks,
     },
   }
-  return {plan, dropped: A.dropped + B.dropped}
+  // the default A/B is not written out: a plan without `program` means it
+  if (prog) plan.gym.program = prog
+  return {plan, dropped}
 }
 
 /* ---------- build ---------- */
@@ -181,7 +197,7 @@ function currentPlan() {
     money: !!state.money,
     lifting: state.goal,
     kept,
-    gym: {goal: g.goal, equip: g.equip, level: g.level, picks: g.picks},
+    gym: {goal: g.goal, equip: g.equip, level: g.level, picks: g.picks, program: programIsOwn() ? program() : null},
   }).plan
 }
 
@@ -251,8 +267,13 @@ function nextPlan(cur, inc, replace, fresh) {
   if (inc.money) n.money = true
   if (!n.lifting) n.lifting = inc.lifting
   for (const f of ['goal', 'equip', 'level']) if (!n.gym[f]) n.gym[f] = inc.gym[f]
-  for (const s of SESSIONS) {
-    for (const p of inc.gym.picks[s]) if (!n.gym.picks[s].some(x => x.id === p.id) && n.gym.picks[s].length < MAX_PICKS) n.gym.picks[s].push({...p})
+  // a program is taken only by someone still on the default A/B; their picks for sessions it does not have go
+  if (!n.gym.program && inc.gym.program) n.gym.program = JSON.parse(JSON.stringify(inc.gym.program))
+  const mine = n.gym.picks
+  n.gym.picks = {}
+  for (const {id} of sessionsOf(n.gym)) {
+    const list = n.gym.picks[id] = arr(mine[id])
+    for (const p of arr(inc.gym.picks[id])) if (!list.some(x => x.id === p.id) && list.length < MAX_PICKS) list.push({...p})
   }
   return n
 }
@@ -301,9 +322,15 @@ function planRows(cur, next, nameOf) {
     else gyDrop++
   }
   row('gym', 'Gym', gy, gyDrop)
-  for (const s of SESSIONS) {
-    const c = cur.gym.picks[s], x = next.gym.picks[s]
-    row('picks' + s, `Session ${s} extras`,
+  if (JSON.stringify(next.gym.program || null) !== JSON.stringify(cur.gym.program || null)) {
+    const P = progOf(next.gym)
+    row('program', 'Program', [`${P.name}: ${P.sessions.map(S => S.t).join(', ')}`])
+  }
+  // extras per session, for the sessions of the program that will be in force, then for those that go with the old one
+  const gone = sessionsOf(cur.gym).filter(S => !sessionsOf(next.gym).some(x => x.id === S.id))
+  for (const S of [...sessionsOf(next.gym), ...gone]) {
+    const c = arr(cur.gym.picks[S.id]), x = arr(next.gym.picks[S.id])
+    row('picks' + S.id, `${S.t} extras`,
       x.filter(p => !c.some(q => q.id === p.id)).map(p => `${name(p.id)}, ${pickTxt(p)}`),
       c.filter(p => !x.some(q => q.id === p.id)).length)
   }
@@ -327,8 +354,8 @@ export function previewPlanMerge(bundle, {replace = false, nameOf} = {}) {
  * Merge a shared plan into the state and save. By default nothing the person has is changed:
  * rules and won'ts they do not have yet are added (text compared without case), areas are added,
  * goals, if-then plans, the who-statement, season, week priority, lifting goal and Gym choices are
- * taken only where they have none, the day's times and training days only before setup, and picks
- * are merged per session without duplicates. With {replace: true} the shared plan replaces theirs
+ * taken only where they have none, the day's times and training days only before setup, a program
+ * only while theirs is the default A/B, and picks are merged per session without duplicates. With {replace: true} the shared plan replaces theirs
  * (logs, measurements and everything else outside the plan stay as they are).
  * → the same summary as previewPlanMerge(), for what was changed.
  */
@@ -377,19 +404,23 @@ export function mergePlan(bundle, {replace = false, nameOf} = {}) {
   }
   if (changed('money')) state.money = next.money
   if (changed('lifting')) state.goal = next.lifting
-  const picks = SESSIONS.some(s => changed('picks' + s))
-  if (changed('gym') || picks) {
+  const picks = out.rows.some(r => /^picks/.test(r.k))
+  if (changed('gym') || changed('program') || picks) {
     const g = state.gym && typeof state.gym === 'object' && !Array.isArray(state.gym) ? state.gym : (state.gym = {})
     for (const f of ['goal', 'equip', 'level']) {
       if (next.gym[f] === cur.gym[f]) continue
       if (next.gym[f]) g[f] = next.gym[f]
       else delete g[f]
     }
-    if (picks) {
+    if (changed('program')) {
+      if (next.gym.program) g.program = JSON.parse(JSON.stringify(next.gym.program))
+      else delete g.program
+    }
+    if (picks || changed('program')) {
       // rows the person already has keep every field they carry; only new ids are appended
       const old = obj(g.picks)
       g.picks = {}
-      for (const s of SESSIONS) {
+      for (const s of Object.keys(next.gym.picks)) {
         const have = arr(old[s])
         g.picks[s] = next.gym.picks[s].map(p => have.find(x => x && x.id === p.id) || {...p})
       }
@@ -438,7 +469,8 @@ export function planPrintModel({nameOf} = {}) {
   const days = []
   if (tk) days.push({k: 'train', title: 'Training day', sub: daysTxt(C.trainDays), items: timeline(tk, n)})
   if (rk) days.push({k: 'rest', title: tk ? 'Rest day' : 'Every day', sub: tk ? daysTxt(WEEK.filter(d => !C.trainDays.includes(d))) : '', items: timeline(rk, n)})
-  const cols = [prog.next, prog.then].sort((a, b) => (a.session < b.session ? -1 : 1))
+  // the sessions in the program's own order, not the order they come up in
+  const cols = program().sessions.map(S => prog.sessions.find(c => c.session === S.id))
   return {
     title: 'The plan',
     app: 'Peak System',
@@ -449,16 +481,17 @@ export function planPrintModel({nameOf} = {}) {
       days: WEEK.map(d => ({d, label: DN[d], train: trains && C.trainDays.includes(d)})),
       daysTxt: trains ? daysTxt(C.trainDays) : '',
       trainAt: trains ? clock(C.trainAt, 0).txt : '',
-      sub: trains ? `${daysTxt(C.trainDays)} at ${clock(C.trainAt, 0).txt} · A and B alternate` : 'A and B alternate',
+      sub: trains ? `${daysTxt(C.trainDays)} at ${clock(C.trainAt, 0).txt} · ${rotationTxt()}` : rotationTxt(),
+      program: prog.own ? prog.name : '',
       sessions: cols.map(c => ({
         session: c.session, title: c.title, sub: c.sub,
         // the program's own sets and range, not today's capacity-adjusted target, and no kg
         main: c.main.map(m => {
-          const p = PROG[c.session].main.find(x => x.id === m.id) || m.target
+          const p = sessionOf(c.session).main.find(x => x.id === m.id) || m.target
           return {slot: m.id, ex: m.ex, rx: `${p.sets} × ${p.lo}–${p.hi}`}
         }),
         acc: c.acc.map(a => ({name: a.name, rx: a.sr})),
-        picks: cur.gym.picks[c.session].map(p => ({id: p.id, name: name(p.id), rx: pickTxt(p)})),
+        picks: arr(cur.gym.picks[c.session]).map(p => ({id: p.id, name: name(p.id), rx: pickTxt(p)})),
       })),
       rulesTitle: prog.rulesTitle,
       rules: prog.rules,
