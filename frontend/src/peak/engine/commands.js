@@ -19,7 +19,7 @@
 // the caller decides what to show.
 import { state, save } from '../store.js'
 import { key } from '../util.js'
-import { normProfile, profileMissing, profileDefaults, PROFILE_REQUIRED, cleanText, ENGINE_BOUNDS } from './person.js'
+import { normProfile, profileMissing, profileDefaults, profileFromState, PROFILE_REQUIRED, cleanText, ENGINE_BOUNDS } from './person.js'
 import { PATHS, CONFIG_GROUPS, getPath, checkChanges, diffPaths, restorePaths, buildConfig, normConfig } from './config.js'
 import { area } from './areas/index.js'
 import { project } from './project.js'
@@ -150,6 +150,27 @@ export function draft({now = new Date()} = {}) {
   if (E.status !== 'live') E.status = 'rehearsal'
   save()
   return {ok: true, draft: draftOf()}
+}
+
+// a patch without its blanks: null, '' and [] say nothing, so they must not overwrite an answer
+function prune(x) {
+  if (!isObj(x)) return x
+  const out = {}
+  for (const [k, v] of Object.entries(x)) {
+    if (v === null || v === '' || (Array.isArray(v) && !v.length)) continue
+    out[k] = isObj(v) ? prune(v) : v
+  }
+  return out
+}
+
+/** Start from what the app already knows: the person is seeded from the state (weight, height,
+    sleep times, training days and time, the Gym choices, objectives suggested by the areas in use;
+    person.js profileFromState), keeping every answer already given, and a draft is built.
+    Age and sex are never in the state, so the first call usually reports them missing.
+    → what draft() returns */
+export function draftFromApp({now = new Date()} = {}) {
+  setPerson(prune(profileFromState(state, {now})))
+  return draft({now})
 }
 
 /** What rehearsal found, stored on the draft: the simulation result, the adjustments tuning made
