@@ -2,12 +2,12 @@
 import {
   state, ui, save, touch, toast, L,
   key, addDays, fromKey, monday, nice,
-  AREA, clock, nums, weekNo, reviewDue, reviewCardModel, toMin,
+  AREA, clock, nums, weekNo, reviewDue, reviewCardModel, toMin, liveAreas,
 } from './core.js'
 import { dayPlan } from './char.js'
 import { runKey, stepState, dayScore, tclock } from './run.js'
 
-export const AREA_STEPS = {sleep: ['wake', 'phone', 'bed'], train: ['train'], fuel: ['breakfast', 'lunch', 'dinner'], focus: ['focus', 'out', 'caf'], mood: ['out'], people: ['social'], limits: ['drinks'], looks: ['skin']}
+export const AREA_STEPS = {sleep: ['wake', 'phone', 'bed'], train: ['train'], fuel: ['breakfast', 'snack2', 'lunch', 'snack', 'dinner'], focus: ['focus', 'focus2', 'read', 'out', 'caf'], mood: ['out'], people: ['social'], limits: ['drinks'], looks: ['skin']}
 
 // how an area went on one day: null (nothing asked or in the future), else 0..1
 export function areaDay(id, dk, n) {
@@ -17,7 +17,9 @@ export function areaDay(id, dk, n) {
   if (id === 'limits') return l.drinks === undefined ? null : l.drinks <= 4 && !(l.vice > 0) ? 1 : 0
   if (id === 'fuel' && l.protein !== undefined) return l.protein === 2 ? 1 : l.protein === 1 ? .5 : 0
   if (id === 'people' && l.social !== undefined) return l.social >= 2 ? 1 : l.social === 1 ? .5 : 0
-  const ids = (AREA_STEPS[id] || []).filter(s => dayPlan(n, dk).items.some(x => x.id === s))
+  // the core eight by the table above; any other area by the steps the day plan holds for it
+  const items = dayPlan(n, dk).items
+  const ids = AREA_STEPS[id] ? AREA_STEPS[id].filter(s => items.some(x => x.id === s)) : items.filter(x => x.area === id).map(x => x.id)
   if (!ids.length) return null
   const st = ids.map(s => stepState(dk, s)), d = st.filter(x => x === 'd').length, any = st.some(x => x)
   return !any && dk < runKey() ? 0 : !any ? null : d / ids.length
@@ -43,7 +45,8 @@ export function vWeekModel() {
   const DN = ks.map(dk => nice(dk, {weekday: 'short'}).slice(0, 2)), pr = t ? c / t : 0
 
   // scorecard: one row per area, one column per day
-  const rows = state.areas.map(id => AREA[id]).filter(Boolean).map(a => ({
+  // (the core areas being worked on, then the newer areas the live definition has on)
+  const rows = state.areas.map(id => AREA[id]).filter(Boolean).concat(liveAreas()).map(a => ({
     id: a.id,
     label: SHORT[a.id] || a.t,
     cells: ks.map(dk => {

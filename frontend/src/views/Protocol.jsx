@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
 import { Button, Section } from '../components/ui.jsx'
 import { InsRow } from '../components/peak/Shared.jsx'
+import SysNav from '../components/peak/system/SysNav.jsx'
 import KnowNav from '../components/peak/agents/KnowNav.jsx'
 import { Acc, Pts } from '../components/peak/agents/Acc.jsx'
 import { usePeak } from '../peak/store.js'
 import { vProtocolModel, actAreaOn } from '../peak/lib.js'
+import { areaPath, ROUTES } from '../lib/nav.js'
 import '../styles/agents.css'
 
 // The protocol: the ranked habits, what sits outside the ranking, what to stop buying, more areas.
@@ -28,7 +30,12 @@ export default function Protocol() {
   return (
     <>
       <Header title="The protocol" subtitle="Highest return first." />
+      <SysNav cur="protocol" />
       <KnowNav cur="protocol" />
+      <p className="ag-fine">
+        The guide’s habits, with their evidence. <Link to={ROUTES.playbook}>The playbook</Link> prices the same habits and
+        every other area’s, and says what to start first.
+      </p>
       <div className="cols ag-know">
         <section className="sect" aria-label="Habits, highest return first">
           <div className="sect-b">
@@ -37,7 +44,7 @@ export default function Protocol() {
                 <p><b>Target:</b> {h.target}. {h.why}</p>
                 <Pts items={h.pts} />
                 {h.working ? (
-                  <p className="ag-fine">Part of <Link to={'/area/' + encodeURIComponent(h.area.id)}>{h.area.t}</Link>, which you are working on.</p>
+                  <p className="ag-fine">Part of <Link to={areaPath(h.area.id)}>{h.area.t}</Link>, which you are working on.</p>
                 ) : (
                   <div><Button variant="tinted" size="sm" className="ag-tap" onClick={() => actAreaOn(h.area.id)}>Work on {h.area.t}</Button></div>
                 )}

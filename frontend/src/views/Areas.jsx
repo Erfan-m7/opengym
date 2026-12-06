@@ -1,13 +1,20 @@
-// Areas (legacy vAreas): what he is working on, then every other life area by group.
+// Areas: the eighteen life areas in six groups. What is on comes first as tiles (the core eight
+// with the ring and status line they have always had), then every area by group with its state.
+// The model is peak/engine/areas/page.js areasModel().
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Header from '../components/Header.jsx'
-import { Tile, ARow } from '../components/peak/Vis.jsx'
+import Icon from '../components/Icon.jsx'
+import { Ring } from '../components/peak/Vis.jsx'
 import { useArrive } from '../components/peak/Shared.jsx'
 import SysNav from '../components/peak/system/SysNav.jsx'
 import { Sec } from '../components/peak/system/Parts.jsx'
-import { usePeak, vAreasModel } from '../peak/core.js'
+import { usePeak } from '../peak/core.js'
 import { actProfile } from '../peak/char.js'
+import { areasModel } from '../peak/engine/areas/page.js'
+import { ROUTES, areaPath } from '../lib/nav.js'
 import '../styles/system.css'
+import '../styles/areas.css'
 
 // "Your details": saves on every change, each field only once it holds a valid value (actProfile).
 // The inputs keep their own text while typing, so "7" on the way to "72" is not thrown away.
@@ -42,31 +49,65 @@ function Details({ profile, bed, note }) {
   )
 }
 
+// An area that is on, as a tile: a core area with its ring and status, a newer one with its icon.
+function OnTile({ r }) {
+  return (
+    <Link className="pk-tile" to={areaPath(r.id)}>
+      {r.tile
+        ? <Ring p={r.tile.p} c={r.tile.c}><Icon name={r.id} /></Ring>
+        : <span className="ar-tico"><Icon name={r.id} /></span>}
+      <span className="pk-tn">{r.t}</span>
+      <span className={'pk-ts ' + (r.tile ? r.tile.cls : 's')}>{r.line}</span>
+    </Link>
+  )
+}
+
+// Any area as a row of its group. A stub is listed, not linked into a page it does not have.
+function AreaRow({ r }) {
+  const body = (
+    <>
+      <span className={'ar-rico' + (r.on ? ' on' : '')}><Icon name={r.id} /></span>
+      <span className="ar-rm">
+        <span className="ar-rt">{r.t}</span>
+        <span className="ar-rs">{r.sub}</span>
+      </span>
+      <span className={'ar-state' + (r.on ? ' on' : '')}>{r.state}</span>
+      {r.built && <Icon name="chevronRight" className="pk-chev" />}
+    </>
+  )
+  return r.built
+    ? <Link className="ar-row" to={areaPath(r.id)}>{body}</Link>
+    : <div className="ar-row stub">{body}</div>
+}
+
 export default function Areas() {
   const state = usePeak()
   useArrive()
-  const m = vAreasModel()
+  const m = areasModel()
   return <>
-    <Header title="Areas" subtitle="Work on two or three at a time." />
+    <Header title="Areas" subtitle="Eighteen areas of a life. Work on a few at a time." />
     <SysNav cur="areas" />
 
-    <Sec title="Working on">
-      {m.on.length ? (
+    <Sec title="Working on" note={<Link className="sy-link" to={ROUTES.playbook}>What to do first</Link>}>
+      {m.working.length ? (
         <div className="tiles sy-tiles">
-          {m.on.map(a => <Tile key={a.id} a={a} e={m.e} n={m.n} />)}
+          {m.working.map(r => <OnTile key={r.id} r={r} />)}
         </div>
       ) : (
         <div className="card empty">Open an area below and choose Work on this.</div>
       )}
     </Sec>
 
-    {m.grp.map(([g, list]) => (
-      <Sec title={g} key={g}>
-        <div className="sect-b">
-          {list.map(a => <ARow key={a.id} a={a} e={m.e} n={m.n} />)}
-        </div>
-      </Sec>
-    ))}
+    <div className="cols sy-cols ar-groups">
+      {m.groups.map(g => (
+        <Sec title={g.t} key={g.id}>
+          <div className="sect-b">
+            {g.areas.map(r => <AreaRow key={r.id} r={r} />)}
+          </div>
+        </Sec>
+      ))}
+    </div>
+    {m.newer && <p className="pk-note">{m.newer} <Link to={ROUTES.mentor}>Open Mentor</Link></p>}
 
     <Details profile={state.profile} bed={m.n.bed} note={m.note} />
   </>

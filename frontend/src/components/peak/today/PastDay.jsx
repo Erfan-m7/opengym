@@ -11,6 +11,7 @@ import { TapList } from './CloseDay.jsx'
 import { state, AREA, nice, weekNo, ciFields, vTodayModel } from '../../../peak/core.js'
 import { liftGoal } from '../../../peak/vis.js'
 import { dayStripModel, actDay } from '../../../peak/log.js'
+import { ROUTES } from '../../../lib/nav.js'
 
 const FULL = {weekday: 'long', day: 'numeric', month: 'long'}
 
@@ -54,7 +55,7 @@ export default function PastDay({ n }) {
           {Array.from({length: 10}, (_, i) => <i key={i} className={i < wk ? 'on' : ''} />)}
         </span>
       </span>
-      {g && !g.miss && <Link className="tag acc nocap td-wk" to="/gym">{g.ex} goal {Math.round(g.p * 100)}%</Link>}
+      {g && !g.miss && <Link className="tag acc nocap td-wk" to={ROUTES.gym}>{g.ex} goal {Math.round(g.p * 100)}%</Link>}
       {m.sel !== m.today && <span>Editing a past day</span>}
     </span>
   )
@@ -91,12 +92,12 @@ export default function PastDay({ n }) {
       <section className="sect" aria-labelledby="td-areas-h">
         <div className="td-secth">
           <h2 className="sect-t" id="td-areas-h">Your areas</h2>
-          <Link className="td-link" to="/system/areas">All areas</Link>
+          <Link className="td-link" to={ROUTES.areas}>All areas</Link>
         </div>
         <div className="tiles">
           {state.areas.map(id => <Tile key={id} a={AREA[id]} e={m.today} n={n} />)}
           {state.areas.length < 3 && (
-            <Link className="pk-tile dim" to="/system/areas">
+            <Link className="pk-tile dim" to={ROUTES.areas}>
               <Ring p={0} c="s"><Icon name="plus" /></Ring>
               <span className="pk-tn">Add an area</span>
               <span className="pk-ts s">Two or three at a time</span>

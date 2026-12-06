@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
-import { AI_LIMITS, loadAIConfig, createLimiter, validateRequest, buildParams, shapeResponse, mapUpstreamError } from '../ai.js';
+import { AI_LIMITS, loadAIConfig, createLimiter, validateRequest, buildParams, shapeResponse, mapUpstreamError, CALL_DEADLINE_MS, RESUME_MIN_MS } from '../ai.js';
 import { startApp, stubAnthropic, message } from './helpers.js';
 
 const user = text => ({ role: 'user', content: text });
@@ -24,6 +24,9 @@ test('config: models, effort and budgets come from the environment with safe def
   assert.equal(off.dailyLimit, 200);
   assert.equal(off.dailyLimitTotal, 1000);
   assert.equal(off.fallback, true);
+  assert.equal(off.web, false, 'web search is off unless the owner switches it on');
+  for (const v of ['1', 'true', ' ON ', 'yes']) assert.equal(loadAIConfig({ AI_WEB_SEARCH: v }).web, true, v);
+  for (const v of ['0', 'false', '', 'web_search_20260318', '2']) assert.equal(loadAIConfig({ AI_WEB_SEARCH: v }).web, false, v);
 
   const on = loadAIConfig({ ANTHROPIC_API_KEY: ' sk-test ', AI_MODEL_FAST: 'claude-sonnet-5-5', AI_MODEL_COMPLEX: 'claude-fable-5-2', AI_EFFORT_COMPLEX: 'HIGH', AI_EFFORT_FAST: 'none', AI_DAILY_LIMIT: '20', AI_DAILY_LIMIT_TOTAL: '50', AI_REFUSAL_FALLBACK: '0' });
   assert.equal(on.enabled, true);
@@ -200,7 +203,7 @@ test('validate: tools are custom function schemas only', () => {
   rejects(tool({ input_schema: { type: 'object', properties: { q: { description: 'x'.repeat(AI_LIMITS.maxToolSchemaBytes) } } } }), 400, /over/);
   rejects(base({ tools: [lookup, lookup] }), 400, /twice/);
   rejects(base({ tools: [] }), 400);
-  rejects(base({ tools: Array.from({ length: AI_LIMITS.maxTools + 1 }, (_, i) => ({ ...lookup, name: 'tool_' + i })) }), 400, /at most 8 tools/);
+  rejects(base({ tools: Array.from({ length: AI_LIMITS.maxTools + 1 }, (_, i) => ({ ...lookup, name: 'tool_' + i })) }), 400, /at most 16 tools/);
 
   for (const tool_choice of [{ type: 'any' }, { type: 'tool', name: 'lookup_guide' }, 'none', null]) rejects(base({ tools: [lookup], tool_choice }), 400, /tool_choice/);
   rejects(base({ tool_choice: { type: 'none' } }), 400, /needs tools/);
@@ -270,6 +273,132 @@ test('shapeResponse: returns content, stop_reason and token counts only', () => 
   assert.deepEqual(validateRequest(next).messages[1].content, shaped.content);
 });
 
+/* ---------- web search: one switch, one tool, written by the server ---------- */
+const SEARCH = { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'course price' }, caller: { type: 'direct' } };
+const RESULT = { type: 'web_search_result', url: 'https://example.org/course', title: 'The course', encrypted_content: 'ENC1', page_age: '3 May 2026' };
+const RESULTS = { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [RESULT], caller: { type: 'direct' } };
+const CITE = { type: 'web_search_result_location', url: 'https://example.org/course', title: 'The course', encrypted_index: 'IDX1', cited_text: 'It costs 300.' };
+const CITED = { type: 'text', text: '{"reply":"It costs 300."}', citations: [CITE] };
+const WEB_TOOL = { type: 'web_search_20260318', name: 'web_search', max_uses: 3, allowed_callers: ['direct'] };
+
+test('web: while the switch is off the key is refused, and so is every way around it', () => {
+  rejects(base({ web: true }), 400, /web lookup is switched off/);
+  rejects(base({ web: false }), 400, /switched off/);
+  rejects(base({ web: true }), 400, /switched off/, { web: false });
+  // With the switch on it is a boolean and nothing else.
+  assert.equal(validateRequest(base({ web: true }), { web: true }).web, true);
+  assert.ok(!('web' in validateRequest(base({ web: false }), { web: true })));
+  assert.ok(!('web' in validateRequest(base(), { web: true })));
+  for (const web of [1, 'true', {}, { max_uses: 50 }, WEB_TOOL, [WEB_TOOL], null]) rejects(base({ web }), 400, /true or false/, { web: true });
+  // A client-supplied server tool is refused whether the switch is on or off, with or without `web`.
+  for (const opts of [undefined, { web: true }]) {
+    for (const extra of [{}, opts ? { web: true } : {}]) {
+      rejects(base({ ...extra, tools: [WEB_TOOL] }), 400, /is not accepted/, opts);
+      rejects(base({ ...extra, tools: [{ type: 'web_search_20260318', name: 'web_search' }] }), 400, /type is not accepted/, opts);
+      rejects(base({ ...extra, tools: [{ type: 'web_fetch_20260318', name: 'web_fetch' }] }), 400, /type is not accepted/, opts);
+      rejects(base({ ...extra, tools: [{ ...lookup, max_uses: 9 }] }), 400, /max_uses is not accepted/, opts);
+    }
+  }
+  // The name belongs to the server's tool while web is on, and a fixed output format cannot hold citations.
+  rejects(base({ web: true, tools: [{ ...lookup, name: 'web_search' }] }), 400, /cannot be named web_search/, { web: true });
+  assert.ok(validateRequest(base({ tools: [{ ...lookup, name: 'web_search' }] }), { web: true }));
+  rejects(base({ web: true, output_schema: { type: 'object' } }), 400, /cannot be combined with web/, { web: true });
+});
+
+test('web: the server adds the tool itself, with its own limits', () => {
+  const on = loadAIConfig({ ANTHROPIC_API_KEY: 'k', AI_WEB_SEARCH: '1' }), off = loadAIConfig({ ANTHROPIC_API_KEY: 'k' });
+  const alone = buildParams(validateRequest(base({ web: true }), { web: true }), on);
+  assert.deepEqual(alone.tools, [WEB_TOOL]);
+  const both = buildParams(validateRequest(base({ web: true, tools: [lookup] }), { web: true }), on);
+  assert.deepEqual(both.tools, [lookup, WEB_TOOL]);
+  assert.equal(AI_LIMITS.web.maxUses, 3);
+  // Not asked for, or asked for on a server where it is off: no server tool reaches Anthropic.
+  assert.deepEqual(buildParams(validateRequest(base({ tools: [lookup] }), { web: true }), on).tools, [lookup]);
+  assert.ok(!('tools' in buildParams(validateRequest(base(), { web: true }), on)));
+  assert.ok(!('tools' in buildParams({ tier: 'complex', messages: [user('x')], web: true }, off)));
+  // Each request gets its own copy: nothing a caller does to one can change the next.
+  alone.tools[0].allowed_callers.push('code_execution_20260120');
+  alone.tools[0].max_uses = 99;
+  assert.deepEqual(buildParams(validateRequest(base({ web: true }), { web: true }), on).tools, [WEB_TOOL]);
+});
+
+test('web: search blocks and citations come back bounded, with a plain list of sources', () => {
+  const upstream = {
+    stop_reason: 'tool_use', usage: { input_tokens: 9, output_tokens: 4, server_tool_use: { web_search_requests: 1 } },
+    content: [
+      { type: 'thinking', thinking: '', signature: 'sig' },
+      { ...SEARCH, extra: 'dropped' },
+      { ...RESULTS, content: [
+        { ...RESULT, extra: 'dropped' },
+        { type: 'web_search_result', url: 'http://insecure.example/x', title: 'Plain http', encrypted_content: 'ENC2', page_age: null },
+        { type: 'web_search_result', url: 'javascript:alert(1)', title: 'Not a page', encrypted_content: 'ENC3', page_age: null },
+        { type: 'web_search_result', url: 'https://user:pw@example.org/secret', title: 'With credentials', encrypted_content: 'ENC4', page_age: null },
+        { type: 'web_search_result', url: 'https://example.org/b', title: ' Second\n<b>page</b> ' + 't'.repeat(400), encrypted_content: 'ENC5', page_age: null },
+      ] },
+      { ...CITED, citations: [CITE, { type: 'char_location', cited_text: 'x', document_index: 0, start_char_index: 0, end_char_index: 1 }] },
+      { type: 'server_tool_use', id: 'srvtoolu_2', name: 'code_execution', input: {} },
+      { type: 'code_execution_tool_result', tool_use_id: 'srvtoolu_2', content: {} },
+      { type: 'tool_use', id: 'toolu_1', name: 'lookup_guide', input: { query: 'x' } },
+    ],
+  };
+  // Without `web` the reply is what it always was: no search blocks, no citations, no sources.
+  assert.deepEqual(shapeResponse(upstream).content.map(b => b.type), ['thinking', 'text', 'tool_use']);
+  assert.ok(!('citations' in shapeResponse(upstream).content[1]) && !('sources' in shapeResponse(upstream)));
+
+  const shaped = shapeResponse(upstream, { web: true });
+  assert.deepEqual(shaped.content.map(b => b.type), ['thinking', 'server_tool_use', 'web_search_tool_result', 'text', 'tool_use']);
+  assert.deepEqual(shaped.content[1], SEARCH);
+  assert.deepEqual(shaped.content[2].content[0], RESULT);
+  assert.equal(shaped.content[2].content.length, 5, 'the results go back to Claude whole: only it can read them');
+  assert.deepEqual(shaped.content[3], CITED);
+  // What a person is shown: https pages only, once each, cited ones first, short titles.
+  assert.deepEqual(shaped.sources.map(x => x.url), ['https://example.org/course', 'https://example.org/b']);
+  assert.deepEqual(shaped.sources[0], { url: 'https://example.org/course', title: 'The course', age: '3 May 2026' });
+  assert.equal(shaped.sources[1].title.length, 200);
+  assert.ok(!/[\n\r]/.test(shaped.sources[1].title));
+
+  // What comes out is accepted back in, unchanged, as the next round's assistant turn...
+  const next = over => base({ web: true, tools: [lookup], messages: [user('x'), { role: 'assistant', content: shaped.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: '[]' }] }], ...over });
+  assert.deepEqual(validateRequest(next(), { web: true }).messages[1].content, shaped.content);
+  // ...but only by a request that asks for web on a server that allows it.
+  rejects(next({ web: undefined }), 400, /server_tool_use/, { web: true });
+  rejects(next(), 400, /switched off/);
+  // A search error is a result too.
+  const failed = { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: { type: 'web_search_tool_result_error', error_code: 'max_uses_exceeded' } };
+  assert.deepEqual(shapeResponse({ content: [failed] }, { web: true }).content, [failed]);
+  assert.ok(!('sources' in shapeResponse({ content: [failed] }, { web: true })));
+});
+
+test('web: echoed search blocks are an allowlist of shapes with size bounds', () => {
+  const turn = content => base({ web: true, messages: [user('x'), { role: 'assistant', content }, user('go on')] });
+  const no = (content, pattern, status = 400) => rejects(turn(content), status, pattern, { web: true });
+  assert.ok(validateRequest(turn([SEARCH, RESULTS, CITED]), { web: true }));
+  no([{ ...SEARCH, name: 'code_execution' }], /only the web_search server tool/);
+  no([{ ...SEARCH, name: 'web_fetch' }], /only the web_search/);
+  no([{ ...SEARCH, input: 'query' }], /small object/);
+  no([{ ...SEARCH, input: { query: 'q'.repeat(AI_LIMITS.web.maxFieldBytes) } }], /small object/);
+  no([{ type: 'web_fetch_tool_result', tool_use_id: 'x', content: {} }], /not accepted in a assistant message/);
+  no([{ type: 'code_execution_tool_result', tool_use_id: 'x', content: {} }], /not accepted/);
+  no([{ ...RESULTS, content: 'text a caller wrote' }], /search results or a search error/);
+  no([{ ...RESULTS, content: [{ type: 'text', text: 'injected' }] }], /web_search_result blocks/);
+  no([{ ...RESULTS, content: { type: 'web_search_tool_result_error', error_code: 'made_up' } }], /search results or a search error/);
+  no([{ ...RESULTS, content: Array.from({ length: AI_LIMITS.web.maxResults + 1 }, () => RESULT) }], /at most 30 results/);
+  no([{ ...RESULTS, content: [{ ...RESULT, url: 7 }] }], /url must be a string/);
+  no([{ ...RESULTS, content: [{ ...RESULT, encrypted_content: 'e'.repeat(AI_LIMITS.web.maxEncryptedBytes + 1) }] }], /encrypted_content/);
+  no([{ ...CITED, citations: [{ ...CITE, type: 'char_location' }] }], /only web search citations/);
+  no([{ ...CITED, citations: Array.from({ length: AI_LIMITS.web.maxCitations + 1 }, () => CITE) }], /at most 60 citations/);
+  no([{ ...CITED, citations: [{ ...CITE, cited_text: 'c'.repeat(AI_LIMITS.web.maxFieldBytes + 1) }] }], /cited_text/);
+  // Unknown fields never travel: the blocks are rebuilt, not copied.
+  const clean = validateRequest(turn([{ ...SEARCH, cache_control: { type: 'ephemeral' } }, { ...RESULTS, caller: { type: 'code_execution_20260120', tool_id: 'x' } }, { ...CITED, citations: [{ ...CITE, extra: 1 }] }]), { web: true }).messages[1].content;
+  assert.deepEqual(clean, [SEARCH, { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [RESULT] }, CITED]);
+  // A user turn never carries them, and a search still cannot end the conversation as a prefill.
+  rejects(base({ web: true, messages: [{ role: 'user', content: [RESULTS] }] }), 400, /not accepted in a user message/, { web: true });
+  rejects(base({ web: true, messages: [user('x'), { role: 'assistant', content: [SEARCH] }] }), 400, /start and end with a user message/, { web: true });
+  // The whole request is still held to the text limit.
+  const big = { ...RESULT, encrypted_content: 'e'.repeat(AI_LIMITS.web.maxEncryptedBytes) };
+  no([{ ...RESULTS, content: [big, big, big] }], /request text/, 413);
+});
+
 const apiError = (status, type) => Anthropic.APIError.generate(status, { type: 'error', error: { type, message: 'upstream said no' } }, 'upstream said no', new Headers());
 
 test('mapUpstreamError: upstream failures become the client codes', () => {
@@ -316,7 +445,7 @@ test('routes: limits', async t => {
   const s = await startApp({ env: { ...AI_ON, AI_DAILY_LIMIT: '7' }, anthropic: stubAnthropic([message('{}')]) });
   t.after(s.close);
   const cookie = s.signIn();
-  const want = used => ({ tools: true, maxTools: 8, maxPromptBytes: 262144, images: { mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxInputBytes: 2097152, maxCount: 6 }, tiers: ['fast', 'complex'], daily: { limit: 7, used } });
+  const want = used => ({ tools: true, maxTools: 16, web: false, maxPromptBytes: 262144, images: { mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxInputBytes: 2097152, maxCount: 6 }, tiers: ['fast', 'complex'], daily: { limit: 7, used } });
   assert.deepEqual((await s.request('GET', '/api/ai/limits', { cookie })).body, want(0));
   await s.request('POST', '/api/ai/messages', { cookie, body: base() });
   assert.deepEqual((await s.request('GET', '/api/ai/limits', { cookie })).body, want(1));
@@ -343,6 +472,102 @@ test('routes: a valid request is relayed with server-chosen settings and a trimm
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^ai uid=u1 tier=complex model=claude-test stop=end_turn in=10 out=5 ms=\d+$/);
   assert.ok(!lines.join('\n').includes(secret) && !lines.join('\n').includes('sk-test-key'));
+});
+
+test('routes: web search is reported in the limits and relayed only when the switch is on', async t => {
+  const searched = message([{ ...SEARCH }, { ...RESULTS }, { ...CITED }], { usage: { input_tokens: 30, output_tokens: 12, server_tool_use: { web_search_requests: 1 } } });
+  const stub = stubAnthropic([searched]);
+  const lines = [];
+  const on = await startApp({ env: { ...AI_ON, AI_WEB_SEARCH: '1', AI_DAILY_LIMIT: '2' }, anthropic: stub, log: { log: l => lines.push(l), error: l => lines.push(l) } });
+  t.after(on.close);
+  const cookie = on.signIn('u1');
+  assert.equal((await on.request('GET', '/api/ai/limits', { cookie })).body.web, true);
+
+  const r = await on.request('POST', '/api/ai/messages', { cookie, body: base({ web: true, tools: [lookup] }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(stub.calls[0].params.tools, [lookup, WEB_TOOL]);
+  assert.deepEqual(r.body.content, [SEARCH, RESULTS, CITED]);
+  assert.deepEqual(r.body.sources, [{ url: 'https://example.org/course', title: 'The course', age: '3 May 2026' }]);
+  assert.match(lines[0], /^ai uid=u1 tier=complex model=claude-test stop=end_turn in=30 out=12 ms=\d+ web=1$/);
+  assert.ok(!lines.join('\n').includes('course price') && !lines.join('\n').includes('example.org'));
+
+  // A client-supplied server tool is refused before anything is spent, switch on or not.
+  for (const body of [base({ web: true, tools: [WEB_TOOL] }), base({ tools: [WEB_TOOL] }), base({ web: { type: 'web_search_20260318', max_uses: 50 } })]) {
+    const bad = await on.request('POST', '/api/ai/messages', { cookie, body });
+    assert.deepEqual([bad.status, bad.body.code], [400, 'invalid_request']);
+  }
+  assert.equal(stub.calls.length, 1);
+  // A web call counts against the same budget as any other.
+  assert.equal(on.app.ai.limiter.used('u1'), 1);
+  stub.replies.push(message('{}'));
+  assert.equal((await on.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) })).status, 200);
+  const over = await on.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) });
+  assert.deepEqual([over.status, over.body.reason], [429, 'daily_limit']);
+
+  // Switch off (the default): the limits say so and the key is a 400 that reaches neither Claude nor the budget.
+  const offStub = stubAnthropic();
+  const off = await startApp({ env: AI_ON, anthropic: offStub });
+  t.after(off.close);
+  const c2 = off.signIn('u2');
+  assert.equal((await off.request('GET', '/api/ai/limits', { cookie: c2 })).body.web, false);
+  const refused = await off.request('POST', '/api/ai/messages', { cookie: c2, body: base({ web: true }) });
+  assert.deepEqual([refused.status, refused.body.code], [400, 'invalid_request']);
+  assert.match(refused.body.error, /switched off/);
+  assert.equal(offStub.calls.length, 0);
+  assert.equal(off.app.ai.limiter.used('u2'), 0);
+});
+
+test('routes: a search the API paused is continued, a bounded number of times', async t => {
+  const paused = n => message([{ type: 'text', text: 'Looking. ' }, { ...SEARCH, id: 'srvtoolu_' + n }], { stop_reason: 'pause_turn', container: { id: 'container_' + n }, usage: { input_tokens: 5, output_tokens: 2, server_tool_use: { web_search_requests: 1 } } });
+  const stub = stubAnthropic([paused(1), message([{ ...RESULTS }, { ...CITED }], { usage: { input_tokens: 7, output_tokens: 3 } })]);
+  const s = await startApp({ env: { ...AI_ON, AI_WEB_SEARCH: '1' }, anthropic: stub });
+  t.after(s.close);
+  const cookie = s.signIn();
+  const post = body => s.request('POST', '/api/ai/messages', { cookie, body });
+
+  const r = await post(base({ web: true }));
+  assert.equal(r.status, 200);
+  // The paused reply went back unchanged as an assistant turn, with nothing added after it.
+  assert.equal(stub.calls.length, 2);
+  assert.deepEqual(stub.calls[1].params.messages, [user('Return JSON'), { role: 'assistant', content: [{ type: 'text', text: 'Looking. ' }, { ...SEARCH, id: 'srvtoolu_1' }] }]);
+  assert.equal(stub.calls[1].params.container, 'container_1');
+  assert.deepEqual(stub.calls[1].params.tools, [WEB_TOOL]);
+  // The browser gets one turn: both parts, and the tokens of both.
+  assert.deepEqual(r.body.content.map(b => b.type), ['text', 'server_tool_use', 'web_search_tool_result', 'text']);
+  assert.deepEqual([r.body.stop_reason, r.body.usage], ['end_turn', { input_tokens: 12, output_tokens: 5 }]);
+  assert.equal(s.app.ai.limiter.used('user1'), 1, 'one relay call, however many resumes');
+
+  // Still paused after two resumes: an error, not a half answer.
+  stub.replies.push(paused(1), paused(2), paused(3));
+  const stuck = await post(base({ web: true }));
+  assert.deepEqual([stuck.status, stuck.body.code], [504, 'unavailable']);
+  assert.equal(stub.calls.length, 5);
+
+  // Without `web` a pause is not resumed: nothing in such a call can pause.
+  stub.replies.push(message('{}', { stop_reason: 'pause_turn' }));
+  assert.equal((await post(base())).status, 504);
+  assert.equal(stub.calls.length, 6);
+});
+
+test('routes: resumed searches stay inside one deadline under the proxy timeout', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const paused = message([{ type: 'text', text: 'Looking. ' }, { ...SEARCH, id: 'srvtoolu_1' }], { stop_reason: 'pause_turn' });
+  // the first attempt takes 300 s: the resume may use only what is left of the call's budget, once
+  const slow = (ms, reply) => () => { t.mock.timers.tick(ms); return reply; };
+  const stub = stubAnthropic([slow(300_000, paused), message([{ ...RESULTS }, { ...CITED }])]);
+  const s = await startApp({ env: { ...AI_ON, AI_WEB_SEARCH: '1' }, anthropic: stub });
+  t.after(s.close);
+  const cookie = s.signIn();
+  const r = await s.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) });
+  assert.equal(r.status, 200);
+  assert.equal(stub.calls.length, 2);
+  assert.deepEqual([stub.calls[1].options.timeout, stub.calls[1].options.maxRetries], [CALL_DEADLINE_MS - 300_000, 0]);
+
+  // with less than a minute of the budget left, a paused search is not continued
+  stub.replies.push(slow(CALL_DEADLINE_MS - RESUME_MIN_MS + 1, paused));
+  const late = await s.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) });
+  assert.deepEqual([late.status, late.body.code], [504, 'unavailable']);
+  assert.equal(stub.calls.length, 3);
 });
 
 test('routes: without the fallback beta the plain Messages endpoint is used', async t => {

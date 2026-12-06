@@ -4,13 +4,23 @@
 // This module and util.js sit below every other engine module (they import nothing from them), so
 // the names here are always initialised before any other module's top-level code runs. That is why
 // the state-shape tables (FIELDS, SLOTS, character defaults) and the raw data readers live here.
+// The two exceptions are engine/person.js (the person model and the bounds of state.engine and
+// state.mentor), which imports util.js and areas/base.js only, and engine/areas/base.js (the area
+// registry), which imports nothing. They must stay that way, or normalize() would run before
+// their tables exist.
 import { useSyncExternalStore } from 'react'
 import { TIME, key, addDays, fromKey, avg, days, clock } from './util.js'
+import { engineDefaults, normEngine, engineFromMentor, mentorDefaults, normMentor, policyOf } from './engine/person.js'
+import { AREA_FIELDS, AREAS as REGISTRY, areasOnIn, shownFields } from './engine/areas/base.js'
 
 export const LS = 'peak-system-v1'
 
 /* ---------- check-in fields ---------- */
-export const FIELDS = {
+// The eighteen fields below are the table's own keys. Fields an area declares (its `fieldDefs`,
+// engine/areas/base.js) are reached through the prototype: FIELDS[id] finds them as soon as the
+// area has registered, whatever loaded first, while Object.keys(FIELDS) stays these eighteen.
+// areaFieldIds() lists the declared ones.
+export const FIELDS = Object.assign(Object.create(AREA_FIELDS), {
   mood:    {t: 'Mood', o: [[1, 'Low'], [2, 'Flat'], [3, 'OK'], [4, 'Good'], [5, 'Great']]},
   energy:  {t: 'Energy', o: [[1, 'Drained'], [2, 'Low'], [3, 'OK'], [4, 'Good'], [5, 'Sharp']]},
   phone:   {t: 'Phone down by {phone}', o: [[1, 'Yes'], [0, 'No']]},
@@ -29,7 +39,9 @@ export const FIELDS = {
   blocks:  {t: 'Focus blocks', o: [[0, 'None'], [1, 'One'], [2, 'Two+']]},
   sun:     {t: 'Sunscreen', o: [[0, 'UV under 3'], [1, 'SPF on'], [2, 'Skipped']]},
   skin:    {t: 'Cleanse and moisturise', o: [[1, 'Done'], [0, 'Skipped']]}
-}
+})
+/** The ids of the check-in fields areas have declared, in the order they registered. */
+export function areaFieldIds() { return Object.keys(AREA_FIELDS) }
 
 // Life-area ids in display order. core.js builds LIFE/AREA from the same list (a test keeps them in step).
 export const AREA_IDS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks']
@@ -120,8 +132,39 @@ export function fresh() {
     profile: {kg: 70, cm: 180, bed: '23:00', wake: '07:00'}, char: charDefaults(),
     areas: ['sleep'], goals: {}, plans: {}, log: {}, once: [], w: {}, waist: {}, sleep: {}, lifts: {}, ex: {},
     done: {}, moved: {}, dismiss: {}, week: {}, goal: '', reviewed: '',
-    prefs: {...PREFS}, gym: {}
+    prefs: {...PREFS}, gym: {},
+    // the engine (docs/ENGINE_PLAN.md section 5): the person, the definition and its history; the
+    // Mentor's conversation; and the targets and layout engine/project.js writes from the definition.
+    // null targets = derive from body weight (nums()); null layout = the default (engine/layout.js).
+    engine: engineDefaults(), mentor: mentorDefaults(), targets: null, layout: null
   }
+}
+
+/* ---------- the engine's projections: bounded here, read through their own modules ---------- */
+// [field, lowest, highest]. Wide sanity limits only: the planner's real bounds are PLAN_BOUNDS in engine/plan.js.
+const TARGET_FIELDS = [['kcal', 800, 6000], ['protein', 30, 450], ['fat', 15, 350], ['carbs', 0, 1000], ['water', 4, 20], ['steps', 1000, 30000], ['meals', 2, 5]]
+// state.targets: the numbers engine/project.js writes from the definition. A field that is not a number in range
+// is dropped (nums() then falls back for it); nothing usable gives null.
+export function normTargets(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return null
+  const out = {}
+  for (const [f, lo, hi] of TARGET_FIELDS) {
+    if (typeof t[f] === 'number' && Number.isFinite(t[f]) && t[f] >= lo && t[f] <= hi) out[f] = Math.round(t[f])
+  }
+  return Object.keys(out).length ? out : null
+}
+// state.layout: four lists of short ids. Which ids exist is layout.js's business (normLayout drops
+// unknown ones on every read); this module cannot import it, so only the shape is bounded here.
+function normLayoutShape(l) {
+  if (!l || typeof l !== 'object' || Array.isArray(l)) return null
+  const list = x => [...new Set((Array.isArray(x) ? x : []).filter(id => typeof id === 'string' && /^[a-z][a-z0-9_-]{0,23}$/.test(id)))].slice(0, 40)
+  return {today: list(l.today), system: list(l.system), nav: list(l.nav), hidden: list(l.hidden)}
+}
+// state.gym.program passes through when it has the version-1 shape (gym.js reads it); anything else is removed
+function programOk(p) {
+  return !!p && typeof p === 'object' && p.v === 1 && Array.isArray(p.sessions) && p.sessions.length > 0 && p.sessions.length <= 14
+    && p.sessions.every(x => x && typeof x === 'object' && typeof x.id === 'string' && Array.isArray(x.main))
+    && Array.isArray(p.order) && p.order.length > 0 && p.order.length <= 28 && p.order.every(id => p.sessions.some(x => x.id === id))
 }
 
 export function normalize(s) {
@@ -132,6 +175,15 @@ export function normalize(s) {
   for (const k of ['goals', 'plans', 'log', 'w', 'waist', 'sleep', 'lifts', 'ex', 'done', 'moved', 'dismiss', 'week']) o[k] = obj(s[k])
   o.prefs = Object.assign({...PREFS}, obj(s.prefs))
   o.gym = obj(s.gym)
+  if (o.gym.program !== undefined && !programOk(o.gym.program)) {
+    o.gym = {...o.gym}
+    delete o.gym.program
+  }
+  // state.engine; a state saved by stage 1 kept the person, the plan and its proposals in state.mentor
+  o.engine = normEngine(s.engine !== undefined ? s.engine : engineFromMentor(s.mentor))
+  o.mentor = normMentor(s.mentor)
+  o.targets = normTargets(s.targets)
+  o.layout = normLayoutShape(s.layout)
   o.xf = Array.isArray(s.xf) ? s.xf.filter(x => FIELDS[x]) : []
   o.once = Array.isArray(s.once) ? s.once : []
   o.exps = Array.isArray(s.exps) ? s.exps.filter(x => x && EXP_IDS.includes(x.id) && typeof x.start === 'string') : []
@@ -290,13 +342,57 @@ export function liftHist(id) {
 // the numbers every view derives from the profile: targets and clock cut-offs
 export function nums() {
   const p = state.profile, kg = wStats(key(new Date())).avg || +p.kg || 70, cm = +p.cm || 180, bed = TIME.test(p.bed) ? p.bed : '23:00'
-  return {
+  const n = {
     kg, cm, bed, bedTxt: clock(bed, 0).txt,
     protein: Math.round(kg * 1.6), proteinMax: Math.round(kg * 2.2), meal: Math.round(kg * 1.6 / 4),
     gainLo: Math.round(kg * 2.5), gainHi: Math.round(kg * 5),
     coffee: clock(bed, 540), pre: clock(bed, 780), phone: clock(bed, 30), train: clock(bed, 60)
   }
+  // The engine's targets win over the body-weight rule. With none, the object above is returned as it always was.
+  const t = normTargets(state.targets)
+  if (!t) return n
+  const E = state.engine, cfg = E && E.status === 'live' && E.config, pm = cfg && cfg.food && cfg.food.meals
+  n.meals = t.meals || (Number.isInteger(pm) && pm >= 2 && pm <= 5 ? pm : 4)
+  if (t.protein) n.protein = t.protein
+  n.meal = Math.round(n.protein / n.meals)
+  for (const f of ['kcal', 'fat', 'carbs', 'steps']) if (t[f] !== undefined) n[f] = t[f]
+  if (t.water) n.waterGlasses = t.water
+  return n
 }
+/** True while a definition is live: the engine owns the fields engine/project.js writes. */
+export function engineLive() { return !!state.engine && state.engine.status === 'live' && !!state.engine.config }
+/** The areas beyond the core eight that the live definition works on (registry entries, in
+    display order); [] while the engine is not live. The core eight are state.areas, as ever. */
+export function liveAreas() { return engineLive() ? areasOnIn(state.engine.config) : [] }
+/** The plays started from the playbook that changed nothing in the definition: {[playId]: day}. */
+export function startedPlays() {
+  const p = state.engine && state.engine.plays
+  return p && typeof p === 'object' && !Array.isArray(p) ? p : {}
+}
+/** Check-in fields asked for beyond the ones the core areas' LIFE entries list: with a live
+    definition the registry's fields for every area that is on (which adds the fields of the ten
+    newer areas), and at any time the field of each play started from the playbook. Known fields
+    only, once each. */
+export function extraFields() {
+  const out = [], add = f => { if (typeof f === 'string' && FIELDS[f] && !out.includes(f)) out.push(f) }
+  if (engineLive()) {
+    const on = liveAreas(), today = key(new Date())
+    // a field its area asks for weekly or monthly (`fieldEvery`) comes back once the last answer
+    // is that old: it stays out while one of the days before today in that span holds an answer
+    const due = (a, f) => {
+      const every = a.fieldEvery && typeof a.fieldEvery === 'object' ? a.fieldEvery[f] : '', span = every === 'week' ? 6 : every === 'month' ? 29 : 0
+      for (let i = 1; i <= span; i++) if ((state.log[key(addDays(fromKey(today), -i))] || {})[f] !== undefined) return false
+      return true
+    }
+    // (a core area by the fields shown under it, so the phone rule is asked while Limits is on even with Sleep off)
+    for (const a of REGISTRY) if (a.core ? state.areas.includes(a.id) : on.includes(a)) (a.core ? shownFields(a.id) : a.fields).filter(f => due(a, f)).forEach(add)
+  }
+  const started = startedPlays()
+  for (const a of REGISTRY) for (const p of a.plays) if (p && started[p.id] && p.field) add(p.field)
+  return out
+}
+/** The engine's policy values (deload size, stall length, …): the live definition's, else the defaults. */
+export function policy() { return policyOf(state.engine) }
 export function fill(s, n) {
   return s.replace(/\{train\}/g, state.char ? clock(state.char.trainAt, 0).txt : '')
     .replace('{p}', n.protein)

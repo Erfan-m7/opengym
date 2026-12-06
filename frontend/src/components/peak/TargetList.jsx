@@ -1,4 +1,5 @@
-// A day's session as a list of targets (legacy tgtList). Every lift opens its tutorial.
+// A day's session as a list of targets (legacy tgtList). Every lift opens its tutorial; the model
+// (tgtListModel) carries the library ids behind each row, whatever program is in force.
 //   k     the day
 //   fold  tucks the accessories, notes and warm-up behind "Warm-up, accessories and notes"
 //         (the opened-up Train step on Today)
@@ -8,7 +9,6 @@
 import Icon from '../Icon.jsx'
 import { usePeak } from '../../peak/store.js'
 import { tgtListModel } from '../../peak/gym.js'
-import { exIdOf, accIds } from '../../peak/gymmap.js'
 import '../../styles/gym.css'
 
 const watch = ids => import('../../lib/exercise-sheet.jsx').then(m => m.openExercise(ids[0], { also: ids.slice(1) }))
@@ -33,7 +33,7 @@ export function LiftRow({ ids, className = '', children }) {
 
 export function AccRows({ acc }) {
   return acc.map(a => (
-    <LiftRow key={a.name} ids={accIds(a.name)} className="acc">
+    <LiftRow key={a.name} ids={a.ids} className="acc">
       <span className="gy-tn">{a.name}</span>
       <span className="gy-num">{a.sr}</span>
     </LiftRow>
@@ -55,7 +55,7 @@ export default function TargetList({ k, fold }) {
       <p className="small gy-sess"><b>{m.title}</b> · {m.sub} · {m.about}</p>
       <ul className="gy-tgts">
         {m.targets.map(y => (
-          <LiftRow key={y.id} ids={[exIdOf(y.ex)]} className={y.start ? 'new' : ''}>
+          <LiftRow key={y.id} ids={y.ids} className={y.start ? 'new' : ''}>
             <span className="gy-tn">
               {y.ex}
               {y.up && <><span className="gy-up" aria-hidden="true"> ↑</span><span className="gy-sr"> (more weight than last time)</span></>}

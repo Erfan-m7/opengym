@@ -12,7 +12,7 @@ import { TIME, key, addDays, fromKey, monday, nice, sum, avg, sg, plural, days, 
 import { HABITS, AREAS, NUTRIENTS } from './data.js'
 import {
   state, ui, FIELDS, SLOTS, L, setL, prevL, series, cnt, wStats, slept, sleepStats, trainDays, liftHist,
-  nums, fill, weightTrend, weekNo, creaRecent, compare
+  nums, fill, weightTrend, weekNo, creaRecent, compare, extraFields
 } from './store.js'
 import { STATS, liftGoal, bedChartModel } from './vis.js'
 import { dayPlan, weakest, cfill, CM } from './char.js'
@@ -191,7 +191,7 @@ export const LIFE = [
       const wk = Object.keys(state.waist || {}).sort(), wl = wk.length ? state.waist[wk[wk.length - 1]] : null, wf = wk.length > 1 ? state.waist[wk[0]] : null
       return {
         kind: 'fuel',
-        facts: [['{p}', 'g', 'protein a day'], [String(n.meal), 'g', 'at each of 4 meals'], [n.gainLo + '–' + n.gainHi, 'g', 'gained a week']],
+        facts: [['{p}', 'g', 'protein a day'], [String(n.meal), 'g', `at each of ${n.meals || 4} meals`], [n.gainLo + '–' + n.gainHi, 'g', 'gained a week']],
         waist: {
           last: wl, first: wf,
           // shown beside the "Log waist" button, and under the form once it is open (ui.waist)
@@ -529,14 +529,17 @@ export function reviewCardModel(n) {
 }
 
 /* ---------- check-in ---------- */
+// the areas beyond the core eight add theirs while they are on, and a play started from the
+// playbook adds the field that tracks it (extraFields in store.js)
 export function ciFields() {
-  const f = ['mood', 'energy', 'water']
+  const f = ['mood', 'energy', 'water'], extra = extraFields()
   for (const id of state.areas) for (const x of AREA[id].fields) if (!f.includes(x)) f.push(x)
   for (const x of state.xf || []) if (FIELDS[x] && !f.includes(x)) f.push(x)
-  return ui.allf ? Object.keys(FIELDS) : f
+  for (const x of extra) if (!f.includes(x)) f.push(x)
+  return ui.allf ? Object.keys(FIELDS).concat(extra.filter(x => !Object.hasOwn(FIELDS, x))) : f
 }
 export function ciCount(k) {
-  const f = ['mood', 'energy'].concat(...state.areas.map(id => AREA[id].fields), state.xf || []).filter((x, i, a) => a.indexOf(x) === i)
+  const f = ['mood', 'energy'].concat(...state.areas.map(id => AREA[id].fields), state.xf || [], extraFields().filter(x => x !== 'water')).filter((x, i, a) => a.indexOf(x) === i)
   return {c: f.filter(x => L(k)[x] !== undefined).length + (slept(k) ? 1 : 0), n: f.length + 1}
 }
 // is option `val` of check-in field f selected on day k (vice is a bit set, 0 = none)
@@ -549,10 +552,11 @@ export function ciSet(f, k, v) {
   const F = FIELDS[f], cur = L(k)[f]
   setL(k, f, F.multi ? (v === 0 ? (cur === 0 ? undefined : 0) : ((cur || 0) ^ v) || 0) : cur === v ? undefined : v)
 }
-// stepper fields (drinks, water): first tap gives 1 or 0, then 0..30
+// stepper fields (drinks, water): first tap gives 1 or 0, then 0..30. A field an area declares may
+// count in a larger step and to a higher top (FieldDef in engine/areas/base.js: step, max).
 export function ciStep(f, k, d) {
-  const cur = L(k)[f]
-  setL(k, f, cur === undefined ? (d > 0 ? 1 : 0) : Math.max(0, Math.min(30, cur + d)))
+  const cur = L(k)[f], F = FIELDS[f] || {}, by = F.step > 1 ? F.step : 1, top = F.max > 0 ? F.max : 30
+  setL(k, f, cur === undefined ? (d > 0 ? by : 0) : Math.max(0, Math.min(top, cur + d * by)))
 }
 
 /* ---------- view models ---------- */

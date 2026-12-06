@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { EXIDX } from '../lib/exercises.js'
 import { SLOTS } from './store.js'
-import { PROG } from './gym.js'
+import { DEFAULT_PROGRAM } from './gym.js'
 import { LIFT_EX, ACC_EX, exIdOf, accIds, nameOfEx, slotOfEx, slotOfName } from './gymmap.js'
 
 describe('gymmap', () => {
@@ -16,10 +16,14 @@ describe('gymmap', () => {
   })
 
   it('maps every program lift and accessory', () => {
-    for (const S of Object.values(PROG)) {
-      for (const m of S.main) expect(EXIDX[exIdOf(m.ex)], m.ex).toBeTruthy()
-      for (const [name] of S.acc) {
+    for (const S of DEFAULT_PROGRAM.sessions) {
+      for (const m of S.main) {
+        expect(EXIDX[exIdOf(m.ex)], m.ex).toBeTruthy()
+        expect(m.exId, m.ex).toBe(exIdOf(m.ex))
+      }
+      for (const { name, exIds } of S.acc) {
         expect(accIds(name).length, name).toBeGreaterThan(0)
+        expect(exIds, name).toEqual(accIds(name))
         for (const id of accIds(name)) expect(EXIDX[id], name).toBeTruthy()
       }
     }

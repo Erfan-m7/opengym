@@ -5,7 +5,7 @@ import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { bindUI } from './components/ui.jsx'
 import { ACCENTS } from './lib/format.js'
-import { setNav, routeId } from './lib/nav.js'
+import { setNav, routeId, ROUTES, REDIRECTS } from './lib/nav.js'
 import { resetAI } from './lib/ai.js'
 import { useWakeLock } from './lib/wakelock.js'
 import { twinInit } from './peak/twin.js'
@@ -18,12 +18,14 @@ import Toast from './components/Toast.jsx'
 import RestTimer from './components/RestTimer.jsx'
 import Login from './views/Login.jsx'
 import Today from './views/Today.jsx'
+import Mentor from './views/Mentor.jsx'
 import Week from './views/Week.jsx'
 import System from './views/System.jsx'
 import Simulate from './views/Simulate.jsx'
 import Character from './views/Character.jsx'
 import Areas from './views/Areas.jsx'
 import Area from './views/Area.jsx'
+import Playbook from './views/Playbook.jsx'
 import Protocol from './views/Protocol.jsx'
 import Claims from './views/Claims.jsx'
 import Settings from './views/Settings.jsx'
@@ -33,7 +35,10 @@ const gymChunk = () => import('./views/gym-chunk.js')
 const Gym = lazy(() => gymChunk().then(m => ({ default: m.Gym })))
 const Workout = lazy(() => gymChunk().then(m => ({ default: m.Workout })))
 
-let voiceAsked = false   // StrictMode runs effects twice in dev; one dictation object is enough
+// The intake (the Mentor's profile page) is long and used a handful of times: it loads when opened.
+const MentorProfile = lazy(() => import('./views/MentorProfile.jsx'))
+
+let voiceAsked = false  // StrictMode runs effects twice in dev; one dictation object is enough
 
 bindUI(useUI)   // lets the shared controls open sheets without importing the store at module scope
 
@@ -92,19 +97,28 @@ function Shell() {
           {!authed ? <Login /> : (
             <Suspense fallback={<Splash />}>
               <Routes>
-                <Route path="/today" element={<Today />} />
-                <Route path="/week" element={<Week />} />
-                <Route path="/gym" element={<Gym />} />
-                <Route path="/gym/workout" element={<Workout />} />
-                <Route path="/system" element={<System />} />
-                <Route path="/system/simulate" element={<Simulate />} />
-                <Route path="/system/character" element={<Character />} />
-                <Route path="/system/areas" element={<Areas />} />
+                {/* three tabs: Today, Mentor (plan, profile, week) and System (overview, gym, areas,
+                    simulate, him, know); the paths are in lib/nav.js */}
+                <Route path={ROUTES.today} element={<Today />} />
+                <Route path={ROUTES.mentor} element={<Mentor />} />
+                <Route path={ROUTES.profile} element={<MentorProfile />} />
+                <Route path={ROUTES.week} element={<Week />} />
+                <Route path={ROUTES.system} element={<System />} />
+                <Route path={ROUTES.gym} element={<Gym />} />
+                <Route path={ROUTES.workout} element={<Workout />} />
+                <Route path={ROUTES.areas} element={<Areas />} />
+                <Route path={ROUTES.playbook} element={<Playbook />} />
+                <Route path={ROUTES.simulate} element={<Simulate />} />
+                <Route path={ROUTES.character} element={<Character />} />
                 <Route path="/area/:id" element={<Area />} />
-                <Route path="/know" element={<Protocol />} />
-                <Route path="/know/claims" element={<Claims />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="*" element={<Navigate to="/today" replace />} />
+                <Route path={ROUTES.protocol} element={<Protocol />} />
+                <Route path={ROUTES.verdicts} element={<Claims />} />
+                <Route path={ROUTES.settings} element={<Settings />} />
+                {/* where these pages lived before the three tabs */}
+                {Object.entries(REDIRECTS).map(([from, to]) => (
+                  <Route key={from} path={from} element={<Navigate to={to} replace />} />
+                ))}
+                <Route path="*" element={<Navigate to={ROUTES.today} replace />} />
               </Routes>
             </Suspense>
           )}

@@ -62,7 +62,8 @@ export function liftTxt(r, short) {
   return (r.kg ? r.kg + ' kg \u00d7 ' : '') + r.reps + (r.kg ? '' : ' reps') + (!short && r.sets ? ' \u00d7 ' + r.sets + ' sets' : '')
 }
 // three sessions of the latest exercise at one weight with no rep gain (deload sessions excepted)
-export function liftStalled(h) {
-  const ex = h.length && h[h.length - 1].ex, s = h.filter(x => x.ex === ex), l = s.slice(-3)
-  return l.length === 3 && !l.some(x => x.dl) && l.every(x => +x.kg === +l[0].kg) && +l[2].reps <= +l[0].reps
+// (n: how many sessions make a stall; 3 unless the engine's policy says otherwise)
+export function liftStalled(h, n = 3) {
+  const ex = h.length && h[h.length - 1].ex, s = h.filter(x => x.ex === ex), l = s.slice(-n)
+  return l.length === n && !l.some(x => x.dl) && l.every(x => +x.kg === +l[0].kg) && +l[n - 1].reps <= +l[0].reps
 }

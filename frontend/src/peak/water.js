@@ -8,11 +8,12 @@ import { runKey } from './run.js'
 
 export const WATER_ML = 250
 
-// glasses of 250 ml from drinks (food adds about a fifth more): ~30 ml/kg, +2 on training days, +1 after a night of 3+ drinks
+// glasses of 250 ml from drinks (food adds about a fifth more): ~30 ml/kg, +2 on training days, +1 after a night of 3+ drinks.
+// The rest-day figure is the engine's target when it has set one (state.targets.water, read through nums()).
 export function waterTarget(k) {
   const n = nums(), dow = fromKey(k).getDay()
   const tr = L(k).train ? L(k).train !== 'rest' : (state.char.trainDays || []).includes(dow) && !(state.moved || {})[k]
-  const g = Math.round(n.kg * 30 / WATER_ML) + (tr ? 2 : 0) + ((L(key(addDays(fromKey(k), -1))).drinks || 0) >= 3 ? 1 : 0)
+  const g = (n.waterGlasses || Math.round(n.kg * 30 / WATER_ML)) + (tr ? 2 : 0) + ((L(key(addDays(fromKey(k), -1))).drinks || 0) >= 3 ? 1 : 0)
   return Math.max(6, Math.min(14, g))
 }
 

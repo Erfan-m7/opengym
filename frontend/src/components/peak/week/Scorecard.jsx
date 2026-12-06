@@ -1,7 +1,7 @@
 // The week's scorecard (legacy .wgrid): one row per area, one column per day, as a real table.
 // Everything shown comes from vWeekModel().grid; the bottom row opens a day on Today.
 import Icon from '../../Icon.jsx'
-import { nav } from '../../../lib/nav.js'
+import { go } from '../../../lib/nav.js'
 import { actDay } from '../../../peak/log.js'
 
 // One mark of the grid or of its legend. With `label` it speaks for itself; without, it is decoration.
@@ -14,7 +14,7 @@ function Mark({ cls, label }) {
 export default function Scorecard({ grid }) {
   const openDay = d => {
     actDay(d.act.k)
-    nav('/today')
+    go('today')
   }
   return (
     <div className="wk-grid">

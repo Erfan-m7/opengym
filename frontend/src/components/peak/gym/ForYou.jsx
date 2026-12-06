@@ -1,7 +1,7 @@
 // For you: exercises recommended for the person's goal, equipment and level (peak/gymrec.js).
 // First visit asks for the three choices; after that they sit in one line that opens to change them.
 // Each group is a card: why it is there, the prescription, and two or three exercises to watch or
-// add to session A or B. The body map shows the last 7 days and names the muscles that got nothing.
+// add to a session of the program. The body map shows the last 7 days and names the muscles that got nothing.
 import { useState } from 'react'
 import Icon from '../../Icon.jsx'
 import BodyMap, { BodyMapLegend } from '../../BodyMap.jsx'
@@ -10,7 +10,7 @@ import { Button } from '../../ui.jsx'
 import PickButtons from './PickButtons.jsx'
 import { usePeak } from '../../../peak/store.js'
 import { runKey } from '../../../peak/run.js'
-import { GOALS, EQUIPS, LEVELS, gymPrefs, actGymPrefs, recommend } from '../../../peak/gymrec.js'
+import { GOALS, EQUIPS, LEVELS, gymPrefs, actGymPrefs, recommend, pickHow } from '../../../peak/gymrec.js'
 import { EXIDX } from '../../../lib/exercises.js'
 import { loadOf, MUSCLE_NAME } from '../../../lib/muscles.js'
 import { openExercise } from '../../../lib/exercise-sheet.jsx'
@@ -130,7 +130,7 @@ export default function ForYou() {
     <Prefs p={p} />
     {r.notes.map(n => <p className="pk-note" key={n.kind}>{n.text}</p>)}
     <WeekMap week={r.week} body={(state.prefs || {}).body} />
-    <p className="pk-tiny gy-how2">Tap an exercise to watch its demo. A and B add it to that session of your program.</p>
+    <p className="pk-tiny gy-how2">Tap an exercise to watch its demo. {pickHow()}</p>
     <div className="gy-groups">
       {r.groups.map(g => <Group key={g.id} g={g} recover={r.mode === 'recover'} />)}
     </div>

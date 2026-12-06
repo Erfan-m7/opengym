@@ -10,6 +10,12 @@ export const MODES = {
   push: {t: 'Push day', c: 'w'},
 }
 
+/* The points a night's sleep gives the day, and where the modes start. One table, read by
+   capacity() below and by the engine's simulation (engine/simulate.js), which asks what the
+   planned nights would make of the training days. */
+export const sleepPoints = sl => (sl >= 7.5 ? 2 : sl >= 7 ? 1 : sl >= 6.5 ? 0 : sl >= 5.5 ? -2 : -3)
+export const CAP_RULES = {recoverAt: -2, pushAt: 3, backToBack: -1}
+
 /* Scores last night's sleep, today's energy and mood, last night's drinks, yesterday's stress and
    back-to-back training. mode is null until sleep or energy is logged for day k. */
 export function capacity(k) {
@@ -20,7 +26,7 @@ export function capacity(k) {
   const sl = slept(k)
   if (sl) {
     inputs++
-    const p = sl >= 7.5 ? 2 : sl >= 7 ? 1 : sl >= 6.5 ? 0 : sl >= 5.5 ? -2 : -3
+    const p = sleepPoints(sl)
     s += p
     if (p !== 0 && p !== 1) why.push(`${hm(sl)} of sleep`)
   }
@@ -50,10 +56,10 @@ export function capacity(k) {
     return !!state.lifts[d] || (x !== undefined && x !== 'rest')
   }
   if (trained(prevK(k)) && trained(prevK(prevK(k)))) {
-    s -= 1
+    s += CAP_RULES.backToBack
     why.push('two training days in a row')
   }
-  const mode = !inputs ? null : s <= -2 ? 'recover' : s >= 3 ? 'push' : 'steady'
+  const mode = !inputs ? null : s <= CAP_RULES.recoverAt ? 'recover' : s >= CAP_RULES.pushAt ? 'push' : 'steady'
   return (CAP_CACHE[ck] = {mode, score: s, why, inputs})
 }
 

@@ -106,6 +106,7 @@ button.gy-tg:active{opacity:.55}
 .gy-pcol .gy-tgts{margin-top:8px}
 .gy-pcol .gy-tgts li:first-child::before{content:'';position:absolute;left:0;right:0;top:0;height:var(--hair);background:var(--sep)}
 .gy-pcol .gy-tg{font-size:15px;min-height:44px}
+.gy-pname{padding:0 2px 2px}
 .gy-pfold{padding-bottom:12px}
 .gy-pfold[open]{padding-bottom:4px}
 .gy-pfold>summary{
@@ -254,6 +255,9 @@ button.gy-tg:active{opacity:.55}
 .gy-picks.sm{flex:none;gap:6px}
 .gy-picks.sm .btn{flex:none;width:52px;padding:8px 0;gap:2px;font-weight:600}
 .gy-picks.sm .btn .icn{font-size:13px}
+/* a program with many sessions: the buttons wrap, three to a row */
+.gy-picks.many{flex-wrap:wrap}
+.gy-picks.many .btn{flex:1 1 calc(33.3% - 8px);white-space:nowrap}
 .gy-how2{padding:0 4px 10px}
 .gy-foot{padding:4px 4px 0;max-width:62ch}
 

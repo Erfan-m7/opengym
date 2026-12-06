@@ -2,10 +2,12 @@
 //
 // getAI() resolves to null (signed out, guest mode, or the server has no API key) or to an
 // object with the surface the prototype used from the Artifact runtime's `sample`:
-//   ai.limits()            → { tools, images: { mediaTypes, maxInputBytes, maxCount } | null, … }
+//   ai.limits()            → { tools, web, images: { mediaTypes, maxInputBytes, maxCount } | null, … }
 //   ai.json(prompt, opts)  → the JSON value Claude answered with
 // opts: { modelTier, images, tools: [{ name, description, inputSchema?, execute(input, ctx) }],
-//         signal, cache, schema }
+//         signal, cache, schema, web, onSources }
+// web: true lets Claude search the web during the call, where the server allows it (limits().web);
+// onSources(list) is then called with the pages each reply drew on: [{ url, title, age? }], https only.
 // Failures reject with an AIError carrying `.code`:
 //   not_granted | rate_limited | prompt_too_large | images_unavailable | cancelled | unavailable
 //   plus invalid_json (no usable JSON came back; raw reply on `.text`), refused, invalid_request.
@@ -88,6 +90,7 @@ async function load() {
   const limits = {
     ...server,
     tools: !!server.tools,
+    web: !!server.web,
     images: images && {
       mediaTypes: images.mediaTypes,
       maxCount: images.maxCount,
@@ -242,7 +245,8 @@ async function askJSON(limits, wireImages, input, opts = {}) {
   if (signal && signal.aborted) throw cancelled()
 
   // Replays an identical text-only question for five minutes, as the Artifact runtime did.
-  const key = opts.cache !== false && !tools && !images.length ? JSON.stringify([tier, messages, opts.schema || null]) : null
+  const web = !!opts.web && limits.web
+  const key = opts.cache !== false && !tools && !images.length && !web ? JSON.stringify([tier, messages, opts.schema || null]) : null
   if (key) {
     const hit = answers.get(key)
     if (hit && hit.expires > Date.now()) return structuredClone(hit.value)
@@ -255,6 +259,8 @@ async function askJSON(limits, wireImages, input, opts = {}) {
   const request = { tier, system: tools ? SYSTEM + SYSTEM_TOOLS : SYSTEM, messages }
   if (tools) request.tools = tools.map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }))
   if (opts.schema) request.output_schema = opts.schema
+  // The server adds the search tool itself; the request only says it is wanted.
+  if (web) request.web = true
 
   // Lets a running tool see the caller's Stop, and ends any tool still running once the call settles.
   const toolAbort = new AbortController()
@@ -266,6 +272,7 @@ async function askJSON(limits, wireImages, input, opts = {}) {
       const final = tools && round >= MAX_TOOL_ROUNDS
       const reply = await post(final ? { ...request, tool_choice: { type: 'none' } } : request, signal)
       if (reply.stop_reason === 'refusal') throw new AIError('refused', 'Claude declined this request')
+      if (web && typeof opts.onSources === 'function' && Array.isArray(reply.sources) && reply.sources.length) opts.onSources(reply.sources)
 
       const uses = reply.content.filter(b => b.type === 'tool_use')
       if (tools && !final && reply.stop_reason === 'tool_use' && uses.length) {

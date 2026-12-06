@@ -12,7 +12,7 @@ import '../../../styles/data.css'
 const toast = msg => useUI.getState().toast(msg)
 const changesTxt = c => `${c} ${c === 1 ? 'change' : 'changes'}`
 
-// exercise names for the "Session A extras" rows; the library loads only when a plan has picks
+// exercise names for the "Session A extras" rows (one per session of the plan's program); the library loads only when a plan has picks
 function useNames(need) {
   const [nameOf, setNameOf] = useState(null)
   useEffect(() => {
@@ -26,13 +26,20 @@ function useNames(need) {
 function PlanImport({ bundle, dropped, close }) {
   usePeak()
   const picks = bundle.plan.gym.picks
-  const nameOf = useNames(picks.A.length + picks.B.length > 0)
+  const nameOf = useNames(Object.values(picks).some(l => l.length > 0))
   const pv = previewPlanMerge(bundle, { nameOf })
+  // {msg, refused}: with a plan running, what the engine did not apply and why stays on screen
+  const [done, setDone] = useState(null)
 
+  // say what happened; when the engine refused something, keep the sheet open to say what and why
+  const finish = (r, msg) => {
+    const refused = !r.nothing && r.engine ? r.engine.refusedTxt : ''
+    if (refused) setDone({ msg, refused })
+    else { close(); toast(msg) }
+  }
   const merge = () => {
     const r = mergePlan(bundle, { nameOf })
-    close()
-    toast(r.nothing ? 'Nothing new in that plan' : `Plan merged: ${changesTxt(r.changes)}`)
+    finish(r, r.nothing ? 'Nothing new in that plan' : `Plan merged: ${changesTxt(r.changes)}`)
   }
   const replace = () => confirmSheet({
     title: 'Replace your plan?',
@@ -41,10 +48,22 @@ function PlanImport({ bundle, dropped, close }) {
     danger: true,
     onConfirm: () => {
       const r = mergePlan(bundle, { replace: true, nameOf })
-      close()
-      toast(r.nothing ? 'That plan is the one you have' : `Plan replaced: ${changesTxt(r.changes)}`)
+      finish(r, r.nothing ? 'That plan is the one you have' : `Plan replaced: ${changesTxt(r.changes)}`)
     },
   })
+
+  if (done) {
+    return (
+      <div className="da-sheet">
+        <h3>{done.msg}</h3>
+        <p className="da-warn" role="status">{done.refused}</p>
+        <p className="muted small da-lead">The rest is in your plan, recorded as one change in your Mentor’s history. It can be reverted there.</p>
+        <div className="da-actions">
+          <Button variant="primary" onClick={close}>Done</Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="da-sheet">
@@ -105,9 +124,9 @@ function ShareSheet({ onPrint, close }) {
       setError('That file could not be read.')
       return
     }
-    // picks name library exercises: ones this build does not have are left out, and said so
+    // picks and a program name library exercises: ones this build does not have are left out, and said so
     let known
-    if (/"picks"/.test(text)) {
+    if (/"picks"|"program"/.test(text)) {
       try { const nameOf = await loadExerciseNames(); known = id => !!nameOf(id) } catch { /* offline: keep them all */ }
     }
     const r = parsePlanBundle(text, { known })

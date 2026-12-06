@@ -1,5 +1,6 @@
 /* The protocol: the ranked habits, what sits outside the ranking, what to stop buying, more areas. */
-import { state, ui, save, touch, toast, HABITS, STOP, AREAS, AREA, LIFE, HAB_AREA, I, pad, nums, fill } from './core.js'
+import { state, ui, save, touch, toast, HABITS, STOP, AREAS, AREA, LIFE, HAB_AREA, I, pad, nums, fill, engineLive } from './core.js'
+import { edit } from './engine/commands.js'
 
 /* Everything the Protocol page shows.
    → {open,                                       the open accordion id (ui.acc), or null
@@ -45,10 +46,16 @@ export function actGoto(id) {
 }
 
 // "Work on <area>": adds a life area to the check-in, kept in LIFE order
+// (with a live definition both are engine edits of areas.<id>.on, written back by the projection)
 export function actAreaOn(id) {
-  if (!state.areas.includes(id)) state.areas.push(id)
-  state.areas.sort((x, y) => LIFE.indexOf(AREA[x]) - LIFE.indexOf(AREA[y]))
-  save()
+  if (engineLive()) {
+    const r = edit(`areas.${id}.on`, true)
+    if (r.error) return void toast(r.error)
+  } else {
+    if (!state.areas.includes(id)) state.areas.push(id)
+    state.areas.sort((x, y) => LIFE.indexOf(AREA[x]) - LIFE.indexOf(AREA[y]))
+    save()
+  }
   toast(state.areas.length > 3
     ? `Added ${AREA[id].t}. That is ${state.areas.length} areas; three at a time holds better`
     : `Added ${AREA[id].t} to your check-in`)
@@ -56,7 +63,12 @@ export function actAreaOn(id) {
 
 // "Stop working on <area>": drops it from the check-in; everything logged for it stays
 export function actAreaOff(id) {
-  state.areas = state.areas.filter(x => x !== id)
-  save()
+  if (engineLive()) {
+    const r = edit(`areas.${id}.on`, false)
+    if (r.error) return void toast(r.error)
+  } else {
+    state.areas = state.areas.filter(x => x !== id)
+    save()
+  }
   toast(`${AREA[id].t} removed from your check-in. Its data stays.`)
 }

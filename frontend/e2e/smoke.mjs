@@ -14,21 +14,31 @@ const val = (n, d) => { const i = a.indexOf('--' + n); return i >= 0 ? a[i + 1] 
 const out = val('out')
 if (out) mkdirSync(out, { recursive: true })
 
-const AREAS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks']
+// the eight core areas, then the ten newer ones (one page serves all eighteen)
+const AREAS = ['sleep', 'train', 'fuel', 'focus', 'mood', 'people', 'limits', 'looks',
+  'health', 'learning', 'comms', 'ai', 'career', 'money', 'home', 'community', 'direction', 'leisure']
 const ROUTES = [
-  '/today', '/week', '/gym', '/gym/workout',
-  '/system', '/system/simulate', '/system/character', '/system/areas',
+  '/today',
+  '/mentor', '/mentor/profile', '/mentor/week',
+  '/system', '/system/gym', '/system/gym/workout',
+  '/system/simulate', '/system/character', '/system/areas', '/system/playbook',
   ...AREAS.map(id => '/area/' + id),
-  '/know', '/know/claims', '/settings',
+  '/system/know', '/system/know/claims', '/settings',
 ]
+// Where the pages lived before the three tabs: each old path has to land on the new one.
+const MOVED = {
+  '/week': '/mentor/week', '/gym': '/system/gym', '/gym/workout': '/system/gym/workout',
+  '/know': '/system/know', '/know/claims': '/system/know/claims', '/nowhere': '/today',
+}
 // Each route in the common case, then the variations on a few routes that differ most.
 const CASES = [
   ...ROUTES.map(route => ({ route, seed: '3weeks' })),
   ...ROUTES.map(route => ({ route, seed: '3weeks', scheme: 'light', width: 1280, height: 900 })),
-  ...['/today', '/week', '/gym', '/system', '/system/simulate', '/area/looks', '/area/people', '/know/claims', '/settings']
+  ...['/today', '/mentor', '/mentor/week', '/system/gym', '/system', '/system/simulate', '/area/looks', '/area/people', '/system/know/claims', '/settings']
     .map(route => ({ route, seed: 'fresh' })),
-  ...['/today', '/system/simulate', '/area/looks', '/area/people', '/know/claims', '/settings']
+  ...['/today', '/mentor', '/system/simulate', '/area/looks', '/area/people', '/system/know/claims', '/settings']
     .map(route => ({ route, seed: '3weeks', signedIn: true })),
+  ...Object.entries(MOVED).map(([route, lands]) => ({ route, lands, seed: '3weeks' })),
 ]
 
 let server, port = +val('port', 0)
@@ -52,7 +62,7 @@ for (const c of CASES) {
       text: (document.querySelector('#app') || document.body).innerText.trim(),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
     }))
-    if (info.hash !== '#' + c.route) problems.push(`landed on ${info.hash}`)
+    if (info.hash !== '#' + (c.lands || c.route)) problems.push(`landed on ${info.hash}`)
     if (info.text.length < 40) problems.push('page is nearly empty')
     if (/Something went wrong/.test(info.text)) problems.push('error screen')
     if (info.overflow > 1) problems.push(`overflows sideways by ${info.overflow}px`)

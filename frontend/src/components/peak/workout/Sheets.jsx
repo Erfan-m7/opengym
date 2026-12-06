@@ -5,7 +5,7 @@ import { usePeak, toast } from '../../../peak/store.js'
 import { useUI, confirmSheet } from '../../../store/useUI.js'
 import { EXDB, BODYPARTS } from '../../../lib/exercises.js'
 import { fmtDur } from '../../../lib/format.js'
-import { nav } from '../../../lib/nav.js'
+import { go } from '../../../lib/nav.js'
 import { beep } from '../../../lib/sound.js'
 import { plural } from '../../../peak/util.js'
 import {
@@ -140,7 +140,7 @@ export function askDiscard({ title = 'Discard workout?', message = 'The sets you
     onConfirm: () => {
       discardWorkout()
       stopTimers()
-      nav('/gym')
+      go('gym')
       toast('Workout discarded')
     },
   })
@@ -157,7 +157,7 @@ function FinishSheet({ close }) {
     stopTimers()
     finishWorkout()
     beep(snd, 880, 0.15); beep(snd, 1100, 0.15, 0.18); beep(snd, 1320, 0.3, 0.36)
-    nav('/gym')
+    go('gym')
     toast('Session saved')
   }
   return (
@@ -175,10 +175,10 @@ function FinishSheet({ close }) {
         </div>
         {p.next.length > 0
           ? <div className="wo-next">
-            <h4>Goes into your lift log, and what comes next</h4>
+            <h4>{p.nextTitle}</h4>
             <ul>
               {p.next.map(n => (
-                <li key={n.slot}>
+                <li key={n.key}>
                   <div className="ex">{n.ex}</div>
                   <div className="was">Today: {n.logged}</div>
                   <div className="nx"><Icon name="arrowRight" /><span>Next time: <b>{n.txt}</b></span></div>

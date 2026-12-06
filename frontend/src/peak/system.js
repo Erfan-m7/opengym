@@ -2,10 +2,11 @@
    Scores are simple, stated rules (shown under "How scores work"), never wearable estimates. */
 import {
   state, ui, save, touch, toast, L, TIME, SLOTS, FIELDS, AREA, key, addDays, fromKey, monday, nice, sum, avg, plural, esc,
-  days, slept, hm, nums, fill, fmtTime, liftHist, score
+  days, slept, hm, nums, fill, fmtTime, liftHist, score, engineLive
 } from './core.js'
 import { dMin, toMin } from './char.js'
 import { runKey } from './run.js'
+import { edit } from './engine/commands.js'
 import { EXP, EXP_STATUS, expActive, expEnd, expResult, expDiffTxt } from './exp.js'
 import { LEVERS, OUTCOMES, linkStats, linkMapModel, linkRowsModel } from './links.js'
 
@@ -351,10 +352,23 @@ export function actSeasonCancel() {
 // season form: {name, p0, p1, p2}
 export function actSeason(v) {
   const txt = x => String(x || '').trim()
+  const name = txt(v.name).slice(0, 40) || 'Build momentum', prio = [v.p0, v.p1, v.p2].map(x => txt(x).slice(0, 60))
+  if (engineLive()) {
+    // the season belongs to the live definition: an engine edit, written back by the projection
+    const r = edit('identity.season', {name, prio})
+    if (r.error) {
+      toast(r.error)
+      return { error: r.error }
+    }
+    ui.seasonEdit = false
+    touch()
+    toast('Season saved')
+    return { ok: true }
+  }
   state.season = Object.assign(state.season || {}, {
-    name: txt(v.name).slice(0, 40) || 'Build momentum',
+    name,
     start: (state.season && state.season.start) || key(monday(new Date())),
-    prio: [v.p0, v.p1, v.p2].map(x => txt(x).slice(0, 60))
+    prio
   })
   ui.seasonEdit = false
   save()

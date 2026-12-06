@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 import Icon from './Icon.jsx'
+import { ROUTES } from '../lib/nav.js'
 
 /**
  * Page header shared by every view: large title, optional subtitle, optional back link
  * above the title, and the gear that opens Settings.
  *
- *   <Header title="Sleep" subtitle="7 h 40 average" back="/system/areas" backLabel="Areas" />
+ *   <Header title="Sleep" subtitle="7 h 40 average" back={ROUTES.areas} backLabel="Areas" />
  *
  * `back` is a route path; `onBack` (a function) renders the same control as a button instead,
  * for pages that return to wherever the person came from. `gear={false}` hides the Settings
@@ -25,7 +26,7 @@ export default function Header({ title, subtitle, back, onBack, backLabel = 'Bac
       {(children || gear) && (
         <div className="hdr-a">
           {children}
-          {gear && <Link className="iconbtn" to="/settings" aria-label="Settings"><Icon name="gear" /></Link>}
+          {gear && <Link className="iconbtn" to={ROUTES.settings} aria-label="Settings"><Icon name="gear" /></Link>}
         </div>
       )}
     </header>

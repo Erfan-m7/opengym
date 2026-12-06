@@ -9,7 +9,8 @@ import {
   AREA, TONE, barsModel, sparkModel, ciOn, ciSet, ciStep
 } from '../../peak/core.js'
 import { splitBody } from '../../peak/vis.js'
-import { go, takeArrive } from '../../lib/nav.js'
+import { actProfile } from '../../peak/char.js'
+import { go, takeArrive, areaPath } from '../../lib/nav.js'
 import { BedChart, Days14 } from './Vis.jsx'
 import '../../styles/peak.css'
 
@@ -27,9 +28,7 @@ export function runAct(desc) {
     go(id, 'plan-' + id)
     touch()
   } else if (act === 'bed') {
-    state.profile.bed = v
-    save()
-    toast('Bedtime set to ' + clock(v, 0).txt + '. Cut-offs moved with it')
+    if (!actProfile({bed: v}).error) toast('Bedtime set to ' + clock(v, 0).txt + '. Cut-offs moved with it')
   } else if (act === 'copy') {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject())
       .then(() => toast('Copied ' + v), () => toast('Select the number to copy it'))
@@ -96,7 +95,7 @@ export function InsRow({ x, showArea, noPlan }) {
         {(pill || (showArea && area)) && (
           <div className="pk-it">
             {pill && <span className={'pk-pill ' + c}>{label}</span>}
-            {showArea && area && <Link className="pk-tiny" to={'/area/' + encodeURIComponent(x.area)}>{area.t}</Link>}
+            {showArea && area && <Link className="pk-tiny" to={areaPath(x.area)}>{area.t}</Link>}
           </div>
         )}
         <b>{x.title}</b>

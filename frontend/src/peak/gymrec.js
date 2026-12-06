@@ -1,7 +1,7 @@
 /* Gym recommendations: which exercises to do for a goal, with the equipment at hand.
  *
  * Inputs live in state.gym: goal, equip, level (the chips on Gym › For you) and picks (what the
- * person added to session A or B). The output is a short list of movement groups, each with two or
+ * person added to a session of the program). The output is a short list of movement groups, each with two or
  * three library exercises, a prescription and a one-line reason.
  *
  * Three personal signals change the list: muscles with no sets in the last 7 days get their own
@@ -11,10 +11,15 @@
  * This module holds exercise ids only and never imports the exercise dataset, so it is safe in any
  * chunk. Where muscle data is needed the caller passes loadOf (lib/muscles.js). The ids are curated
  * by hand; gymrec.test.js checks every one against the library and the equipment it is listed for.
+ *
+ * The same tables feed the Mentor's program generator (peak/engine/program.js): GROUPS for the five
+ * movements, ISOLATION for the smaller work around them, PLAIN for what to call each exercise.
  */
-import { state, save, toast, days, SLOTS, liftHist, liftStalled, liftTxt } from './core.js'
+import { state, save, toast, days, SLOTS, liftHist, liftStalled, liftTxt, engineLive } from './core.js'
+import { editAll } from './engine/commands.js'
 import { capacity } from './cap.js'
-import { exIdOf } from './gymmap.js'
+import { exIdOf, nameOfEx } from './gymmap.js'
+import { sessionIds, sessionOf } from './gym.js'
 import { MUSCLE_NAME } from '../lib/muscle-map.js'
 
 /* ---------- the three choices ---------- */
@@ -55,11 +60,13 @@ const label = (list, v) => (list.find(x => x[0] === v) || [])[1] || ''
 /* ---------- curated exercises ----------
    c(id, flags): e = easier or lighter (first for beginners and on Recover days),
                  h = cannot be loaded heavy, so it keeps moderate reps under the strength goal,
+                 a = a small or single-joint move: fine as a recommendation, never a program's main lift,
                  t = timed hold, s = steady cardio, i = intervals, m = stretch. */
 const c = (id, f = '') => ({
   id,
   easy: f.includes('e'),
   high: f.includes('h'),
+  small: f.includes('a'),
   kind: f.includes('t') ? 'hold' : f.includes('s') ? 'steady' : f.includes('i') ? 'interval' : f.includes('m') ? 'stretch' : 'lift',
 })
 
@@ -76,7 +83,7 @@ export const GROUPS = {
   hinge: {
     t: 'Hinge', sub: 'Hamstrings, glutes and lower back', kind: 'lift', slot: 'hinge',
     ex: {
-      gym: [c('0085'), c('0032'), c('0586', 'eh'), c('1409', 'e'), c('0489', 'eh')],   // Romanian deadlift, deadlift, lying leg curl, barbell glute bridge, hyperextension
+      gym: [c('0085'), c('0032'), c('0586', 'eha'), c('1409', 'e'), c('0489', 'eha')],   // Romanian deadlift, deadlift, lying leg curl, barbell glute bridge, hyperextension
       dumbbells: [c('1459'), c('1757', 'h'), c('3013', 'eh'), c('3645', 'h')],          // dumbbell Romanian deadlift, single-leg deadlift, glute bridge, single-leg bridge
       home: [c('1009', 'h'), c('3645', 'h'), c('3013', 'eh'), c('0991', 'eh')],         // band stiff-leg deadlift, single-leg bridge, glute bridge, band pull-through
     },
@@ -100,9 +107,9 @@ export const GROUPS = {
   press: {
     t: 'Press', sub: 'Shoulders and triceps', kind: 'lift', slot: 'press',
     ex: {
-      gym: [c('0091'), c('0405'), c('0603', 'e'), c('0334', 'eh')],                // seated barbell press, seated dumbbell press, machine shoulder press, lateral raise
-      dumbbells: [c('0405'), c('0426'), c('2137'), c('0334', 'eh')],               // seated dumbbell press, standing dumbbell press, Arnold press, lateral raise
-      home: [c('0997', 'h'), c('3122', 'eh'), c('0977', 'eh')],                    // band shoulder press, seated band press, band front raise
+      gym: [c('0091'), c('0405'), c('0603', 'e'), c('0334', 'eha')],               // seated barbell press, seated dumbbell press, machine shoulder press, lateral raise
+      dumbbells: [c('0405'), c('0426'), c('2137'), c('0334', 'eha')],              // seated dumbbell press, standing dumbbell press, Arnold press, lateral raise
+      home: [c('0997', 'h'), c('3122', 'eh'), c('0977', 'eha')],                   // band shoulder press, seated band press, band front raise
     },
   },
   core: {
@@ -164,6 +171,98 @@ export const MUSCLE_EX = {
   triceps: { gym: [c('0201', 'eh'), c('0351', 'eh')], dumbbells: [c('0351', 'eh'), c('0129', 'eh')], home: [c('0129', 'eh'), c('0998', 'eh')] },
   calves: { gym: [c('0605', 'eh'), c('0417', 'eh')], dumbbells: [c('0417', 'eh'), c('1373', 'eh')], home: [c('1373', 'eh'), c('0999', 'eh')] },
 }
+
+/* The smaller work a program puts around the five movements: one muscle, one joint, or a lighter
+   single-leg version. Two or three per equipment choice, the first being the one to reach for. `muscle` is the
+   major muscle each of them trains (gymrec.test.js holds them to it). */
+export const ISOLATION = {
+  quads: {
+    t: 'Quads', muscle: 'quadriceps',
+    ex: {
+      gym: [c('0585', 'eh'), c('2368', 'eh')],            // leg extension, split squat
+      dumbbells: [c('0410', 'h'), c('2368', 'eh')],       // rear-foot split squat, split squat
+      home: [c('2368', 'eh'), c('1460', 'h'), c('1004', 'eh')],   // split squat, walking lunge, band squat
+    },
+  },
+  hams: {
+    t: 'Hamstrings', muscle: 'hamstring',
+    ex: {
+      gym: [c('0586', 'eh'), c('0599', 'eh')],            // lying leg curl, seated leg curl
+      dumbbells: [c('0696', 'h'), c('1757', 'h')],        // floor leg curl, single-leg deadlift
+      home: [c('0696', 'h'), c('3645', 'eh')],            // floor leg curl, single-leg bridge
+    },
+  },
+  calves: { t: 'Calves', muscle: 'calves', ex: MUSCLE_EX.calves },   // calf raises
+  chest: {
+    t: 'Chest', muscle: 'chest',
+    ex: {
+      gym: [c('0596', 'eh'), c('0227', 'eh')],            // machine fly, cable fly
+      dumbbells: [c('0308', 'eh'), c('0493', 'eh')],      // dumbbell fly, incline push-up
+      home: [c('1254', 'eh'), c('0279', 'h')],            // band chest press, decline push-up
+    },
+  },
+  side: {
+    t: 'Shoulders', muscle: 'deltoids',
+    ex: {
+      gym: [c('0334', 'eh'), c('0178', 'eh')],            // lateral raise, cable lateral raise
+      dumbbells: [c('0334', 'eh'), c('0396', 'eh')],      // lateral raise, seated lateral raise
+      home: [c('0977', 'eh'), c('1017', 'eh')],           // band lateral raise, band Y-raise
+    },
+  },
+  rear: {
+    t: 'Rear shoulders', muscle: 'deltoids',
+    ex: {
+      gym: [c('0203', 'eh'), c('0602', 'eh')],            // cable rear-delt row, reverse fly machine
+      dumbbells: [c('0380', 'eh'), c('0383', 'eh')],      // rear lateral raise, reverse fly
+      home: [c('0993', 'eh'), c('1022', 'eh')],           // band reverse fly, band rear-delt row
+    },
+  },
+  biceps: { t: 'Biceps', muscle: 'biceps', ex: MUSCLE_EX.biceps },    // curls
+  triceps: { t: 'Triceps', muscle: 'triceps', ex: MUSCLE_EX.triceps },   // pushdowns and extensions
+}
+
+/* What to call a curated exercise in a program. The library's own names are long and lower-case
+   ("lever lying leg curl"); Peak's five slots have their names in gymmap.js (LIFT_EX), and these are
+   the rest. gymrec.test.js checks that every curated id has one or the other. */
+export const PLAIN = {
+  // squat
+  '0743': 'Hack squat', '0410': 'Rear-foot split squat', '0336': 'Dumbbell lunge', '2368': 'Split squat',
+  '1460': 'Walking lunge', '1004': 'Band squat', '1685': 'Squat to overhead reach', '0585': 'Leg extension',
+  // hinge
+  '0586': 'Lying leg curl', '0599': 'Seated leg curl', '0489': 'Back extension', '1459': 'Dumbbell Romanian deadlift',
+  '1757': 'Single-leg deadlift', '3013': 'Glute bridge', '3645': 'Single-leg glute bridge',
+  '1009': 'Band stiff-leg deadlift', '0991': 'Band pull-through', '0196': 'Cable pull-through', '0696': 'Floor leg curl',
+  // push
+  '0577': 'Machine chest press', '0047': 'Incline bench press', '0251': 'Chest dip', '0314': 'Incline dumbbell press',
+  '0493': 'Incline push-up', '0279': 'Decline push-up', '1254': 'Band chest press',
+  '0308': 'Dumbbell fly', '0596': 'Machine fly', '0227': 'Cable fly',
+  // pull
+  '0861': 'Seated cable row', '0292': 'One-arm dumbbell row', '0293': 'Dumbbell bent-over row',
+  '0327': 'Incline dumbbell row', '0499': 'Inverted row', '0974': 'Band pulldown', '3144': 'Band seated row',
+  // press and shoulders
+  '0603': 'Machine shoulder press', '0426': 'Standing dumbbell press', '2137': 'Arnold press',
+  '0997': 'Band shoulder press', '3122': 'Seated band press',
+  '0334': 'Lateral raise', '0178': 'Cable lateral raise', '0396': 'Seated lateral raise',
+  '0977': 'Band lateral raise', '1017': 'Band Y-raise',
+  '0203': 'Cable rear-delt row', '0602': 'Reverse fly machine', '0380': 'Rear lateral raise',
+  '0383': 'Dumbbell reverse fly', '0993': 'Band reverse fly', '1022': 'Band rear-delt row',
+  // arms and calves
+  '0868': 'Cable curl', '0294': 'Dumbbell curl', '0313': 'Hammer curl', '0968': 'Band curl', '0976': 'Band concentration curl',
+  '0201': 'Triceps pushdown', '0351': 'Lying triceps extension', '0129': 'Bench dip', '0998': 'Band triceps extension',
+  '0605': 'Standing calf raise', '0417': 'Dumbbell calf raise', '1373': 'Calf raise', '0999': 'Single-leg band calf raise',
+  // core
+  '0472': 'Hanging leg raise', '0175': 'Cable crunch', '2135': 'Plank', '0276': 'Dead bug', '0872': 'Reverse crunch',
+  '0687': 'Russian twist', '3544': 'Side plank', '0979': 'Band Pallof press',
+  // conditioning
+  '2141': 'Elliptical', '2612': 'Jump rope', '3666': 'Incline treadmill walk', '0798': 'Stationary bike',
+  '0685': 'Run', '0630': 'Mountain climbers', '3672': 'Back and forth step', '1160': 'Burpees', '3224': 'Jumping jacks',
+  // stretches
+  '1604': 'World’s greatest stretch', '2571': 'Rocking frog stretch', '1511': 'Hamstring stretch',
+  '1424': 'Seated glute stretch', '1346': 'Kneeling lat stretch', '1271': 'Chest and shoulder stretch', '1365': 'Upper back stretch',
+}
+
+/** The plain name of a curated exercise: Peak's lift name when it is one of the slots' lifts, else PLAIN. '' when unknown. */
+export function plainName(id) { return nameOfEx(id) || PLAIN[id] || '' }
 
 /* ---------- prescriptions ---------- */
 
@@ -338,6 +437,17 @@ export function gymPrefs() {
 
 /** Store one or more of {goal, equip, level}. Unknown values are ignored. */
 export function actGymPrefs(patch = {}) {
+  if (engineLive()) {
+    // goal, equipment and level belong to the live definition: engine edits, and the program follows
+    const ops = []
+    if (has(GOALS, patch.goal)) ops.push({path: 'train.goal', to: patch.goal})
+    if (has(EQUIPS, patch.equip)) ops.push({path: 'train.equip', to: patch.equip})
+    if (has(LEVELS, patch.level)) ops.push({path: 'train.level', to: patch.level})
+    if (!ops.length) return { ok: true }
+    const r = editAll(ops)
+    if (r.error) toast(r.error)
+    return r.error ? { error: r.error } : { ok: true }
+  }
   const g = state.gym || (state.gym = {})
   if (has(GOALS, patch.goal)) g.goal = patch.goal
   if (has(EQUIPS, patch.equip)) g.equip = patch.equip
@@ -511,44 +621,74 @@ export function recommend(k, opts = {}) {
   return { ...p, mode: cap.mode, notes, week, groups }
 }
 
-/* ---------- picks: exercises added to session A or B ---------- */
+/* ---------- picks: exercises added to a session of the program ---------- */
 
-const SESSIONS = ['A', 'B']
-
-/** The picks for a session ('A' | 'B'), always an array. */
+/** The picks for a session (by its id in the program), always an array. */
 export function picksOf(session) {
   const p = state.gym && state.gym.picks
   return p && Array.isArray(p[session]) ? p[session] : []
 }
 
-/** Which sessions hold this exercise: [] | ['A'] | ['B'] | ['A', 'B']. */
-export function pickedIn(id) { return SESSIONS.filter(s => picksOf(s).some(x => x.id === id)) }
+/** Which sessions hold this exercise, in the program's order: [] | ['A'] | ['B'] | ['A', 'B']. */
+export function pickedIn(id) { return sessionIds().filter(s => picksOf(s).some(x => x.id === id)) }
+
+// "Session A" → "A"; any other title as it is
+const shortT = t => (/^Session \S+$/.test(t) ? t.slice(8) : t)
+
+/**
+ * The sessions an exercise can be added to, for the add-to-session buttons:
+ *   {sessions: [{id, title, short, on}], n: how many hold it, menu, many}
+ * `short` is what a small button shows ("A"). `menu`: more sessions than fit as small buttons beside
+ * an exercise's name, so one button opens the list instead. `many`: more than fit in one row of
+ * full-size buttons, so they wrap.
+ */
+export function pickSessions(id) {
+  const sessions = sessionIds().map(s => {
+    const t = sessionOf(s).t
+    return { id: s, title: t, short: shortT(t), on: picksOf(s).some(x => x.id === id) }
+  })
+  return { sessions, n: sessions.filter(x => x.on).length, menu: sessions.length > 2, many: sessions.length > 3 }
+}
+
+/** The sessions that hold this exercise, as a label: '' | 'Session A' | 'Session A and B' | 'Upper A, Legs B'. */
+export function pickedTxt(id) {
+  const t = pickedIn(id).map(s => sessionOf(s).t)
+  if (t.length > 1 && t.every(x => /^Session \S+$/.test(x))) return 'Session ' + t.map(shortT).join(' and ')
+  return t.join(', ')
+}
+
+/** One line on what the add-to-session buttons do, for the list they sit in. */
+export function pickHow() {
+  const m = pickSessions('')
+  return m.menu ? 'The plus button adds it to a session of your program.'
+    : `${andList(m.sessions.map(x => x.short))} add it to that session of your program.`
+}
 
 function setPicks(session, list) {
   const g = state.gym || (state.gym = {})
   if (!g.picks || typeof g.picks !== 'object' || Array.isArray(g.picks)) g.picks = {}
-  for (const s of SESSIONS) if (!Array.isArray(g.picks[s])) g.picks[s] = []
+  for (const s of sessionIds()) if (!Array.isArray(g.picks[s])) g.picks[s] = []
   g.picks[session] = list
 }
 
 /** Add an exercise to a session ({id, sets, reps, …} from pickOf). Adding it again updates the prescription. */
 export function actPick(session, pick) {
-  if (!SESSIONS.includes(session) || !pick || !pick.id) return { error: 'Pick a session.' }
+  if (!sessionIds().includes(session) || !pick || !pick.id) return { error: 'Pick a session.' }
   const before = picksOf(session).slice()
   const next = before.filter(x => x.id !== pick.id).concat([{ ...pick }])
   setPicks(session, next)
   save()
-  toast(`Added to Session ${session}`, { undo: () => { setPicks(session, before); save() } })
+  toast(`Added to ${sessionOf(session).t}`, { undo: () => { setPicks(session, before); save() } })
   return { ok: true }
 }
 
 /** Take an exercise out of a session. */
 export function actUnpick(session, id) {
-  if (!SESSIONS.includes(session)) return { error: 'Pick a session.' }
+  if (!sessionIds().includes(session)) return { error: 'Pick a session.' }
   const before = picksOf(session).slice()
   if (!before.some(x => x.id === id)) return { ok: true }
   setPicks(session, before.filter(x => x.id !== id))
   save()
-  toast(`Removed from Session ${session}`, { undo: () => { setPicks(session, before); save() } })
+  toast(`Removed from ${sessionOf(session).t}`, { undo: () => { setPicks(session, before); save() } })
   return { ok: true }
 }

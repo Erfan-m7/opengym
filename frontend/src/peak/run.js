@@ -2,13 +2,14 @@
 import {
   state, ui, save, touch, toast, L, setL,
   TIME, pad, key, addDays, fromKey, nice,
-  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel,
+  clock, nums, weekNo, ciFields, safety, todayNotes, coach, reviewCardModel, engineLive, liveAreas,
 } from './core.js'
 import { dayPlan, held, cfill } from './char.js'
-import { PROG, sessionFor, sessionTargets } from './gym.js'
+import { sessionOf, sessionFor, logPlanned, unlogPlanned } from './gym.js'
 import { capacity, MODES } from './cap.js'
 import { pplPick } from './people.js'
 import { linkStats, linkTxt, LEVERS, OUTCOMES } from './links.js'
+import { STEP_DONE } from './engine/areas/base.js'
 
 // the day you are living: before 4 am it is still yesterday
 export function runKey(now) {
@@ -24,6 +25,8 @@ export function nowHM() {
 export function tclock(m) { return clock(pad(Math.floor(m / 60)) + ':' + pad(m % 60), 0).txt }
 
 export const MEALS = ['breakfast', 'lunch', 'dinner']
+// every meal step a live definition can plan (food.meals of 2 to 5): the three above, a mid-morning and an afternoon one
+export const MEAL_STEPS = ['breakfast', 'snack2', 'lunch', 'snack', 'dinner']
 // step -> [log field, value when done, value when skipped]
 export const DONEF = {
   out: ['out', l => Math.max(1, l.out || 0), () => 0],
@@ -35,9 +38,29 @@ export const DONEF = {
   social: ['social', l => Math.max(1, l.social || 0), () => 0],
 }
 
+// A step of one of the newer areas: the field its area mapped it to (the area's `done` face,
+// collected in STEP_DONE), unless it is one of the steps above. → {field, value, skip?} | null
+// Only while that area is on: a step another area shares (the reading block) writes nothing for an area that is off.
+function areaDone(id) {
+  const g = !Object.hasOwn(DONEF, id) && Object.hasOwn(STEP_DONE, id) ? STEP_DONE[id] : null
+  return g && liveAreas().some(a => a.id === g.area) ? g : null
+}
+// how a logged value reads for such a step: a number at or above the done value (or the same
+// string) is done and the skip value is skipped. A lower number is skipped too when the area
+// gave no skip value; when it did, an answer in between ("part of it") leaves the tick to decide.
+function areaDoneState(g, v) {
+  if (v === g.skip) return 's'
+  if (typeof g.value === 'number') return typeof v !== 'number' ? '' : v >= g.value ? 'd' : g.skip === undefined ? 's' : ''
+  return v === g.value ? 'd' : ''
+}
+
 // "d" done, "s" skipped, "" open. The log wins over the tick where a step has a log field.
 export function stepState(k, id) {
-  const l = L(k), f = DONEF[id]
+  const l = L(k), f = DONEF[id], g = areaDone(id)
+  if (g && l[g.field] !== undefined) {
+    const st = areaDoneState(g, l[g.field])
+    if (st) return st
+  }
   if (id === 'wake') {
     const s = state.sleep[k]
     if (s && TIME.test(s.w || '')) return 'd'
@@ -62,8 +85,8 @@ function undoSnap(k, nk) {
 /* Tick a step: how is "d" (done), "s" (skipped) or "" (clear). Writes the matching log fields,
    keeps a snapshot for Undo and shows the undo toast. */
 export function doStep(k, id, how) {
-  const nk = nextK(k), l = L(k), f = DONEF[id], d0 = new Date()
-  const stp = dayPlan(nums(), k).items.find(x => x.id === id)
+  const nk = nextK(k), l = L(k), f = DONEF[id], g = areaDone(id), d0 = new Date()
+  const plan = dayPlan(nums(), k).items, stp = plan.find(x => x.id === id)
   const gap = stp ? Math.abs(((d0.getHours() * 60 + d0.getMinutes() - stp.m + 2160) % 1440) - 720) : 999
   const live = k === runKey() && gap <= 90   // a late tick records the planned time
   ui.undo = {k, nk, id, snap: undoSnap(k, nk)}
@@ -88,20 +111,28 @@ export function doStep(k, id, how) {
     else if (how === 's') {
       if (id === 'train') setL(k, f[0], f[2](l))
     } else setL(k, f[0], undefined)
+  } else if (g) {
+    // a step of one of the newer areas: Done writes its field, Skip writes the skip value when
+    // the area gave one, and clearing the tick removes the answer the tick wrote
+    if (how === 'd') setL(k, g.field, g.value)
+    else if (how === 's') { if (g.skip !== undefined) setL(k, g.field, g.skip) }
+    else if (l[g.field] !== undefined && areaDoneState(g, l[g.field])) setL(k, g.field, undefined)
   }
   if (id === 'train') {
     if (how === 'd' && !state.lifts[k]) {
       // "Done, as planned" logs today's targets as the session
-      const t = sessionTargets(k)
-      state.lifts[k] = {}
-      for (const x of t) {
-        state.lifts[k][x.id] = Object.assign({ex: x.ex, kg: x.kg || 0, reps: x.reps, sets: x.sets}, x.adj && /lighter/.test(x.adj) ? {dl: 1} : {})
-      }
+      logPlanned(k)
       D.trainAuto = 1
     } else if (how !== 'd' && D.trainAuto) {
-      delete state.lifts[k]
+      unlogPlanned(k)
       delete D.trainAuto
     }
+  }
+  if (id === 'focus2') {
+    // the second planned block: its own tick, and one more (or one fewer) focus block in the log
+    const was = D.focus2 === 'd', b = l.blocks || 0
+    if (how === 'd' && !was) setL(k, 'blocks', Math.min(2, b + 1))
+    else if (how !== 'd' && was) setL(k, 'blocks', b > 1 ? b - 1 : undefined)
   }
   if (how) D[id] = how
   else delete D[id]
@@ -110,8 +141,11 @@ export function doStep(k, id, how) {
     if (p) D.who = p.id
     else delete D.who
   }
-  if (MEALS.includes(id)) {
-    const c = MEALS.filter(x => D[x] === 'd').length, p = c >= 3 ? 2 : c === 2 ? 1 : undefined
+  // protein from the meals ticked: all of them is a hit, all but one is close. The meals are the
+  // fixed three, or with a live definition the ones it plans for the day (two at least).
+  const meals = engineLive() ? plan.filter(x => MEAL_STEPS.includes(x.id)).map(x => x.id) : MEALS
+  if (meals.includes(id) && meals.length >= 2) {
+    const c = meals.filter(x => D[x] === 'd').length, p = c >= meals.length ? 2 : c === meals.length - 1 ? 1 : undefined
     if (p !== undefined && (l.protein === undefined || l.protein < p)) setL(k, 'protein', p)
     if (id === 'breakfast' && how === 'd' && ciFields().includes('crea')) setL(k, 'crea', 1)
   }
@@ -246,7 +280,7 @@ export function curStepModel(R, k, n) {
       aria: 'Missed: training',
       eyebrow: `Missed · ${tclock(x.m)}`,
       title: 'Training',
-      do: `Still time for a short one: the first two lifts of ${PROG[sessionFor(k)].t}, 2 sets each. Or move it to tomorrow.`,
+      do: `Still time for a short one: the first two lifts of ${sessionOf(sessionFor(k)).t}, 2 sets each. Or move it to tomorrow.`,
       done: {label: 'Doing it now', act: {act: 'tick', id: 'train', k, how: 'd'}},
       move: {label: 'Move to tomorrow', act: {act: 'movetrain', k}},
       why: 'Three sessions a week is the target. A short session keeps the habit; moving it keeps the week.',
@@ -257,7 +291,7 @@ export function curStepModel(R, k, n) {
   const eb = R.mode === 'now' ? `Now · ${tclock(x.m)}` : R.mode === 'next' ? `Next · ${inTxt}` : `Still to do · ${tclock(x.m)}`
   const r = ruleFor(x.id, k)
   return {
-    kind: 'step', mode: R.mode, id: x.id, k, area: x.area,
+    kind: 'step', mode: R.mode, id: x.id, k, area: x.show || x.area,
     aria: `${R.mode === 'now' ? 'Now' : 'Next'}: ${x.label}`,
     eyebrow: eb,
     title: x.label,
@@ -374,7 +408,7 @@ export function areaToday(id, n) {
     }
     return 'Pick your training days'
   }
-  if (id === 'fuel') return `${n.meal} g protein, 4 meals`
+  if (id === 'fuel') return `${n.meal} g protein, ${n.meals || 4} meals`
   if (id === 'focus') return `Focus block ${at('focus')}`
   if (id === 'mood') return 'One word on how you feel, tonight'
   if (id === 'people') return 'Reach out to one person'

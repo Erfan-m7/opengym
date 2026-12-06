@@ -1,6 +1,7 @@
 // Seeded states for tests. Dates are relative to the (possibly faked) current day, so freeze the
 // clock first: vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 30, 12)).
 import { replaceState } from '../store.js'
+import { setPerson, draft, goLive } from '../engine/commands.js'
 import v14raw from './fixture-v14.json' with { type: 'json' }
 
 // A realistic, imperfect 22-year-old over the 21 days before today: weekend late nights, protein
@@ -40,3 +41,16 @@ export function v14() { return JSON.parse(JSON.stringify(v14raw)) }
 
 // Make raw the live state without touching localStorage. Returns the normalized state.
 export function seed(raw) { return replaceState(raw, {persist: false}) }
+
+// A complete person for engine tests: a 22-year-old 70 kg man leaning out, office hours 09:00 to
+// 17:00 with a 30-minute commute, three training days, 20 minutes of reading in the evening.
+export const PERSON = {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}}
+
+// Seed a state (default: three weeks of logs) and take the engine live for a person.
+// Returns the result of goLive().
+export function startEngine(person = {}, raw = threeWeeks()) {
+  seed(raw)
+  setPerson({...PERSON, ...person})
+  draft()
+  return goLive()
+}

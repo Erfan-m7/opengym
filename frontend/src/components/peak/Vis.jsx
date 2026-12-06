@@ -6,10 +6,10 @@ import Icon from '../Icon.jsx'
 import LineChart from '../LineChart.jsx'
 import { fromKey, nice, score, fill, tileModel, dots14Model } from '../../peak/core.js'
 import { bedChartModel, strengthChartModel, ifThenModel, rangeBarModel, flowMapModel } from '../../peak/vis.js'
+import { areaPath } from '../../lib/nav.js'
 import '../../styles/peak.css'
 
 const DAY_MONTH = {day: 'numeric', month: 'short'}
-const areaPath = id => '/area/' + encodeURIComponent(id)
 
 // Peak icon ids (area ids plus check, close, plus, arrow, week, scale, people) are names in the shared icon set.
 export function PIcon({ id, size, className }) {

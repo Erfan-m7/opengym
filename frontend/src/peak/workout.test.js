@@ -2,11 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { state, setL, setToast, L, exportState } from './core.js'
 import { threeWeeks, seed } from './testing/fixture.js'
 import { CAP_CACHE } from './cap.js'
-import { PROG, exTarget, sessionFor, sessionTargets, tgtTxt, actLift } from './gym.js'
-import { stepState } from './run.js'
+import { DEFAULT_PROGRAM, accTxt, exTarget, sessionFor, sessionTargets, tgtTxt, actLift, actProgram, sessionOf, gymTodayModel } from './gym.js'
+import { stepState, doStep } from './run.js'
+import { buildProgram } from './engine/program.js'
 import {
   REST_DEFAULT, restSec, setRestSec, isHold, parseRx, liftSpec, lastDone,
-  buildSession, estMinutes, workoutProgress, workoutStartModel, activeWorkout,
+  buildSession, rawMinutes, estMinutes, workoutProgress, workoutStartModel, activeWorkout,
   beginWorkout, updateSet, toggleSet, logHold, addSet, removeSet, setCur,
   addExercise, removeEntry, swapOptions, swapExercise, discardWorkout,
   liftRows, workoutToLifts, finishPreview, finishWorkout,
@@ -65,7 +66,7 @@ describe('parseRx', () => {
     expect(parseRx('to failure')).toBe(null)
   })
   it('covers every accessory in the program', () => {
-    for (const s of ['A', 'B']) for (const [, sr] of PROG[s].acc) expect(parseRx(sr)).not.toBe(null)
+    for (const S of DEFAULT_PROGRAM.sessions) for (const a of S.acc) expect(parseRx(accTxt(a))).not.toBe(null)
   })
 })
 
@@ -314,7 +315,7 @@ describe('the workout in progress', () => {
     // a dumbbell option starts at half the barbell estimate, a bodyweight one at no weight
     expect(liftSpec('push', 'Dumbbell press', 'A')).toMatchObject({ id: 'push', ex: 'Dumbbell press', lo: 6, hi: 10, inc: 2.5, bw: .2 })
     expect(liftSpec('push', 'Push-up', 'A').bw).toBe(0)
-    expect(liftSpec('pull', 'Barbell row', 'B')).toBe(PROG.A.main[2])
+    expect(liftSpec('pull', 'Barbell row', 'B')).toBe(DEFAULT_PROGRAM.sessions[0].main[2])
     expect(liftSpec('hinge', 'Deadlift', null)).toMatchObject({ lo: 6, hi: 10, inc: 5, bw: .5 })
   })
 
@@ -376,6 +377,7 @@ describe('finishing', () => {
     const pre = finishPreview()
     const snap = JSON.stringify(state.lifts)
     expect(pre).toMatchObject({ left: 4, empty: false, all: false, stats: { sets: 11, exercises: 4, ms: 48 * 60000 } })
+    expect(pre.nextTitle).toBe('Goes into your lift log, and what comes next')
     expect(JSON.stringify(state.lifts)).toBe(snap)   // the preview leaves the lift log alone
     expect(state.gym.active).not.toBe(null)
 
@@ -468,7 +470,7 @@ describe('finishing', () => {
     const r = finishWorkout()
     // 7 on one set: not the top of the range yet, so the weight stays and the target is 8 again
     expect(r.next.map(n => [n.txt, n.why.kind])).toEqual([['3 × 8 @ 60 kg', 'rep'], ['3 × 7 @ 42.5 kg', 'rep'], ['3 × 8 @ 42.5 kg', 'up']])
-    expect(exTarget(PROG.A.main[0], '2026-12-02', null)).toMatchObject({ kg: 60, reps: 8 })
+    expect(exTarget(DEFAULT_PROGRAM.sessions[0].main[0], '2026-12-02', null)).toMatchObject({ kg: 60, reps: 8 })
   })
 
   it('marks a session done at a 10%-lighter target as a deload', () => {
@@ -600,5 +602,170 @@ describe('workoutToLifts', () => {
     workoutToLifts(w, { overwrite: true })
     expect(state.lifts[K]).toEqual({ hinge: { ex: 'Romanian deadlift', kg: 40, reps: 6, sets: 1 } })
     expect(state.done[K]).toEqual({ train: 'd' })
+  })
+})
+
+/* ---------- a generated program ---------- */
+
+describe('the guided workout on a generated program', () => {
+  const UL4 = () => buildProgram({ days: [1, 2, 4, 5], split: 'ul4', goal: 'muscle', equip: 'gym', level: 'regular', minutes: 60, avoid: [], cardio: null })
+  beforeEach(() => {
+    state.log = {}
+    state.sleep = {}
+    state.char.trainDays = [1, 2, 4, 5]
+    flush()
+    actProgram(UL4())
+  })
+
+  it('builds the session of the day: slot lifts, a lift without a slot, accessories by id', () => {
+    // nine lifting days behind us: the rotation of four is on its second session
+    expect(sessionFor(K)).toBe('lowerA')
+    state.lifts = {}
+    const s = buildSession(K)
+    expect(s).toMatchObject({ session: 'upperA', name: 'Upper A', sub: 'Bench press, barbell row, overhead press' })
+    expect(s.entries.map(e => [e.kind, e.id, e.slot || '', e.lift || '', e.ex || e.label || '', e.target.txt])).toEqual([
+      ['main', '0025', 'push', '', 'Bench press', '3 × 8 @ 27.5 kg'],
+      ['main', '0027', 'pull', '', 'Barbell row', '3 × 8 @ 25 kg'],
+      ['main', '0091', 'press', '', 'Overhead press', '3 × 8 @ 20 kg'],
+      ['main', '0150', '', 'pull2', 'Lat pulldown', '3 × 8 @ 27.5 kg'],
+      ['acc', '0868', '', '', 'Cable curl', '3 × 8–12'],
+      ['acc', '0201', '', '', 'Triceps pushdown', '3 × 8–12'],
+    ])
+    expect(s.entries[3].target).toMatchObject({ start: true, bw: false, last: null, why: { kind: 'start' } })
+    expect(estMinutes(s.entries, 90)).toBe(sessionOf('upperA').min)
+    expect(workoutStartModel()).toMatchObject({ session: 'upperA', name: 'Upper A', todayName: 'Upper A', sets: 18 })
+  })
+
+  it('logs slot lifts in the lift log and moves the lift without a slot on from the workout', () => {
+    state.lifts = {}
+    const A = beginWorkout()
+    expect(A).toMatchObject({ name: 'Upper A', session: 'upperA' })
+    // the pulldown: every set at the top of the range. The bench: as prefilled.
+    A.entries[3].sets.forEach((_, si) => updateSet(3, si, { r: 12 }))
+    tickAll(0)
+    tickAll(3)
+    const pre = finishPreview()
+    const r = finishWorkout()
+    expect(state.lifts[K]).toEqual({ push: { ex: 'Bench press', kg: 27.5, reps: 8, sets: 3 } })
+    expect(r.lifts).toEqual([{ d: K, slot: 'push', ex: 'Bench press', kg: 27.5, reps: 8, sets: 3 }])
+    expect(r.workout.entries[1]).toEqual({
+      id: '0150', kind: 'main', lift: 'pull2', ex: 'Lat pulldown',
+      target: { sets: 3, lo: 8, hi: 12, reps: 8, kg: 27.5 },
+      sets: [{ w: 27.5, r: 12, done: true }, { w: 27.5, r: 12, done: true }, { w: 27.5, r: 12, done: true }],
+    })
+    expect(r.next.map(n => [n.key, n.slot, n.lift, n.ex, n.id, n.logged, n.txt, n.why.kind])).toEqual([
+      ['push', 'push', undefined, 'Bench press', '0025', '27.5 kg × 8 × 3 sets', '3 × 9 @ 27.5 kg', 'rep'],
+      ['x-pull2', undefined, 'pull2', 'Lat pulldown', '0150', '27.5 kg × 12 × 3 sets', '3 × 8 @ 30 kg', 'up'],
+    ])
+    expect(r.next[1].why.text).toBe('Every set at the top of the range last time, so 2.5 kg more and back to 8 reps.')
+    expect(r.next).toEqual(pre.next)
+    expect(pre.workout.entries).toEqual(r.workout.entries)
+    // the rotation moved on, and the next Upper A asks for the new numbers
+    expect(sessionFor('2026-12-01')).toBe('lowerA')
+    state.lifts['2026-12-01'] = { squat: { ex: 'Back squat', kg: 35, reps: 8, sets: 3 } }
+    state.lifts['2026-12-03'] = { press: { ex: 'Dumbbell shoulder press', kg: 10, reps: 8, sets: 3 } }
+    state.lifts['2026-12-04'] = { hinge: { ex: 'Deadlift', kg: 35, reps: 8, sets: 3 } }
+    flush()
+    const next = buildSession('2026-12-07')
+    expect(next.session).toBe('upperA')
+    expect(next.entries[0].target).toMatchObject({ kg: 27.5, reps: 9, why: { kind: 'rep' } })
+    expect(next.entries[3].target).toMatchObject({ kg: 30, reps: 8, up: true, last: { k: K, kg: 27.5, reps: 12, sets: 3, txt: '27.5 kg × 12 × 3 sets' } })
+    expect(next.entries[3].sets[0]).toEqual({ w: 30, r: 8, done: false })
+    // a lift never done stays on its estimate
+    expect(next.entries[1].target).toMatchObject({ kg: 25, reps: 8, start: true })
+  })
+
+  it('leaves the preview without a trace in the history', () => {
+    state.lifts = {}
+    beginWorkout()
+    tickAll(3)
+    const lifts = JSON.stringify(state.lifts)
+    expect(finishPreview().next.map(n => n.key)).toEqual(['x-pull2'])
+    expect(finishPreview().nextTitle).toBe('What you logged, and what comes next')
+    expect(state.gym.workouts).toEqual([])
+    expect(JSON.stringify(state.lifts)).toBe(lifts)
+    // only a lift without a slot was done: the day is still a lifting day, so the rotation moves
+    finishWorkout()
+    expect(state.lifts[K]).toEqual({})
+    expect(L(K).train).toBe('lift')
+    expect(sessionFor('2026-12-01')).toBe('lowerA')
+    expect(gymTodayModel()).toMatchObject({ logged: true, doneNote: 'Upper A is logged. Lower A is next, on Tuesday.' })
+  })
+
+  it('lets a real session replace one that was filed as "Done, as planned"', () => {
+    state.lifts = {}
+    doStep(K, 'train', 'd')
+    expect(state.done[K]).toMatchObject({ train: 'd', trainAuto: 1 })
+    expect(Object.keys(state.lifts[K])).toEqual(['push', 'pull', 'press'])
+    expect(state.gym.workouts.map(w => [w.id, w.auto, w.entries.length])).toEqual([['auto-' + K, 1, 4]])
+    expect(exTarget(sessionOf('upperA').main[3], '2026-12-07', null)).toMatchObject({ kg: 27.5, reps: 9 })
+    // undoing the step takes both away
+    doStep(K, 'train', '')
+    expect(state.lifts[K]).toBeUndefined()
+    expect(state.gym.workouts).toEqual([])
+    // and a guided workout the same day replaces the planned one
+    doStep(K, 'train', 'd')
+    beginWorkout()
+    tickAll(0)
+    const r = finishWorkout()
+    expect(state.gym.workouts).toEqual([r.workout])
+    expect(state.lifts[K]).toEqual({ push: { ex: 'Bench press', kg: 27.5, reps: 8, sets: 3 } })
+    expect(state.done[K].trainAuto).toBeUndefined()
+  })
+
+  it('swaps within a slot, offering the program’s own lifts first', () => {
+    actProgram(buildProgram({ split: 'full3', goal: 'muscle', equip: 'home', level: 'regular', minutes: 60 }))
+    state.lifts = {}
+    const A = beginWorkout()
+    expect(A.entries.slice(0, 3).map(e => [e.slot, e.ex, e.target.txt, e.target.bw])).toEqual([
+      ['squat', 'Split squat', '3 × 8', true], ['push', 'Push-up', '3 × 8', true], ['pull', 'Inverted row', '3 × 8', true],
+    ])
+    expect(swapOptions(0).map(o => [o.name, o.id, o.on])).toEqual([
+      ['Split squat', '2368', true], ['Walking lunge', '1460', false],
+      ['Back squat', '0043', false], ['Leg press', '0739', false], ['Goblet squat', '1760', false],
+    ])
+    // a lift Peak has no name for is still logged under its slot, by the name the program gives it
+    tickAll(0)
+    expect(liftRows(activeWorkout())).toEqual([{ slot: 'squat', ex: 'Split squat', kg: 0, reps: 8, sets: 3 }])
+    const e = swapExercise(0, 'Walking lunge')
+    expect(e).toMatchObject({ id: '1460', slot: 'squat', ex: 'Walking lunge' })
+    expect(swapExercise(0, 'Bench press')).toBe(null)
+    expect(swapExercise(0, 'Goblet squat')).toMatchObject({ id: '1760', ex: 'Goblet squat', target: { kg: 20, start: true } })
+    tickAll(1)
+    const r = finishWorkout()
+    expect(state.lifts[K]).toEqual({ push: { ex: 'Push-up', kg: 0, reps: 8, sets: 3 } })
+    expect(r.next.map(n => [n.ex, n.id, n.txt])).toEqual([['Push-up', '0662', '3 × 9']])
+    // the slot remembers a name outside Peak's own options
+    beginWorkout('2026-12-07')
+  })
+
+  it('finds a lift’s parameters whatever the program', () => {
+    // the program's own row for a lift it prescribes, from any session
+    expect(liftSpec('pull', 'Pull-up', 'upperA')).toBe(sessionOf('upperB').main[1])
+    // a swap takes the session's lift for the slot, and never the base lift's lightest start
+    expect(liftSpec('squat', 'Goblet squat', 'lowerB')).toMatchObject({ slot: 'squat', ex: 'Goblet squat', exId: '1760', inc: 5, bw: .25 })
+    expect(liftSpec('squat', 'Goblet squat', 'lowerB').min).toBeUndefined()
+    // a slot the program does not use falls back to the default program's lift
+    actProgram(buildProgram({ split: 'full2', avoid: ['hinge'] }))
+    expect(liftSpec('hinge', 'Deadlift', 'A')).toMatchObject({ ex: 'Deadlift', exId: '0032', lo: 6, hi: 10, inc: 5, bw: .5 })
+    expect(liftSpec('nope', 'Deadlift', 'A')).toBe(null)
+  })
+
+  it('keeps picks for the sessions the program has, and ignores the rest', () => {
+    state.lifts = {}
+    state.gym.picks = { upperA: [{ id: '0334', sets: 2, reps: '12–15' }, { id: '0868', sets: 3, reps: '8–12' }], A: [{ id: '0032', sets: 2, reps: '5–8' }], lowerA: 'x' }
+    const e = buildSession(K).entries
+    // the curl is already an accessory of Upper A
+    expect(e.slice(6).map(x => [x.kind, x.id, x.target.txt])).toEqual([['pick', '0334', '2 × 12–15']])
+    state.lifts[K] = { push: { ex: 'Bench press', kg: 27.5, reps: 8, sets: 3 } }
+    expect(buildSession('2026-12-01').entries.some(x => x.kind === 'pick')).toBe(false)
+  })
+
+  it('times a session with each exercise’s own rest when it has one', () => {
+    const sets = n => Array.from({ length: n }, () => ({}))
+    expect(rawMinutes([])).toBe(8)
+    expect(rawMinutes([{ sets: sets(3) }], 90)).toBeCloseTo(8 + 2 + 3 * 2.25)
+    expect(rawMinutes([{ sets: sets(4), rest: 150 }, { sets: sets(2) }], 90)).toBeCloseTo(8 + 4 + 4 * 3.25 + 2 * 2.25)
+    expect(rawMinutes([{ timed: true, sets: [{ sec: 30 }, { sec: 30 }], rest: 60 }], 90)).toBeCloseTo(8 + 2 + 2 * 1.5)
   })
 })

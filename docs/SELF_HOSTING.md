@@ -13,7 +13,7 @@ an issue.
 Requirements: [Docker](https://docs.docker.com/get-docker/) with the Compose plugin.
 
 ```bash
-git clone https://github.com/Erfan-m7/opengym peak-system
+git clone https://github.com/Erfan-m7/peak-system
 cd peak-system
 cp .env.example .env
 docker compose up -d --build
@@ -90,7 +90,10 @@ from the proxy:
 | `/api/ai/` | about 20 MB. Photos travel as base64 inside the request; the API itself refuses bodies over 18 MB. | 600 s. The API gives one attempt to Claude 280 s and retries once. |
 | everything else | 6 MB. The API refuses bodies over 5 MB on `/api/data`. | the proxy's default is fine |
 
-Without AI enabled only the second row applies. Check your proxy's own body-size and timeout
+Without AI enabled only the second row applies. With web lookup on (`AI_WEB_SEARCH`, section 5)
+one relay call can make up to three requests to Anthropic in a row (a search that pauses is
+continued twice at most), so such a call can run past the 600 s sized for one attempt and a retry;
+the request then fails at the proxy. Check your proxy's own body-size and timeout
 settings against this table; a hosted proxy or tunnel may enforce limits of its own that you
 cannot change.
 
@@ -112,12 +115,13 @@ Compose reads). Restart with `docker compose up -d` after a change.
 | `INVITE_CODE` | empty | The accepted code or codes, separated by commas. See section 4. |
 | `ANTHROPIC_API_KEY` | empty | Turns the AI features on. See section 5. |
 | `AI_MODEL_FAST` | `claude-haiku-5-5` | Model for the "fast" tier (day-note parsing). |
-| `AI_MODEL_COMPLEX` | `claude-opus-5-5` | Model for the "complex" tier (everything else). |
+| `AI_MODEL_COMPLEX` | `claude-opus-5-5` | Model for the "complex" tier (everything else, the Mentor's conversation included). |
 | `AI_DAILY_LIMIT` | `200` | Relay calls each user may make per day. |
 | `AI_DAILY_LIMIT_TOTAL` | 5 × `AI_DAILY_LIMIT` | Relay calls all users together may make per day. |
 | `AI_EFFORT_FAST` | `low` | Effort for the fast tier: `low`, `medium`, `high`, `xhigh`, `max`, or `none` to send no effort setting. |
 | `AI_EFFORT_COMPLEX` | `medium` | Effort for the complex tier, same values. |
 | `AI_REFUSAL_FALLBACK` | on | `0` (or `false`, `no`, `off`) stops the relay from asking Anthropic to retry a declined request on its fallback model. |
+| `AI_WEB_SEARCH` | off | `1` (or `true`, `yes`, `on`) lets the Mentor's course conversations use Anthropic's web search tool: at most 3 searches per relay call, billed by Anthropic per search on top of tokens. See section 5 for what it needs on the Anthropic side. |
 
 `PORT` (3000) and `DATA_DIR` (`/data`) are set by `docker-compose.yml`; leave them alone under
 Compose. A value that does not parse (a malformed model id, an unknown effort, a limit that is
@@ -156,9 +160,11 @@ To keep the whole app off the open internet, a VPN or an auth proxy in front als
 ANTHROPIC_API_KEY=sk-ant-…
 ```
 
-With a key set, signed-in users get the Claude features: day-note parsing, the AI twin and its
-simulations, the claim check, the skin check and the people planner. Without a key, and always in
-guest mode, the app works and those features fall back or show a "Needs Claude" note.
+With a key set, signed-in users get the Claude features: day-note parsing, the Mentor's
+conversation, the AI twin and its simulations, the claim check, the skin check and the people
+planner. Without a key, and always in guest mode, the app works and those features fall back or
+show a "Needs Claude" note. The engine itself (building, rehearsing and running a plan, the weekly
+review, proposals) never needs Claude; without it the Mentor works through its forms and buttons.
 `/api/config` reports `"ai": true` when a key is set, and Settings → Assistant in the app shows
 the same.
 
@@ -170,8 +176,10 @@ What to know before turning it on:
   can create a profile and spend your key, up to the instance-wide daily limit. The API prints a
   warning at startup in that configuration.
 - **Budgets count relay calls, not uses.** `AI_DAILY_LIMIT` is per user and
-  `AI_DAILY_LIMIT_TOTAL` is for the whole server. A feature that uses tools (the claim check and
-  the skin check) makes several calls for one use: one per tool round, up to seven. A call that
+  `AI_DAILY_LIMIT_TOTAL` is for the whole server. A feature that uses tools (the Mentor's
+  conversation, the claim check and the skin check) makes several calls for one use: one per tool
+  round, up to seven. A Mentor reply that reads the plan, simulates and proposes typically takes
+  several rounds. A call that
   fails upstream is not counted. Each user can have two calls in flight at once. The counters
   are held in memory: they reset at 00:00 UTC and whenever the API restarts.
 - **Budgets are not a spending cap.** They limit the number of calls, not tokens. The relay
@@ -184,11 +192,22 @@ What to know before turning it on:
   server-side fallback option, so a request the model declines is retried on the fallback model
   Anthropic chooses. `AI_REFUSAL_FALLBACK=0` switches this off and uses the plain Messages
   endpoint.
+- **Web lookup is a separate switch.** `AI_WEB_SEARCH=1` lets a call that asks for it use
+  Anthropic's web search tool (`web_search_20260318`). Only the Mentor's course conversations ask,
+  to check a current price, dates and accreditation; the relay writes the tool definition itself
+  (three searches at most per call, called directly) and a search tool sent by a browser is refused
+  whatever this is set to. Each search is billed by Anthropic on top of tokens, and a web call
+  counts against the same daily budgets as any other. With the switch off, which is the default,
+  nothing is looked up and those details stay with the person as "what to verify before paying".
+  On the Anthropic side, web search may have to be enabled for your organisation in the Claude
+  Console, and this tool version may need a recent model on the complex tier; neither has been
+  checked against the live API (see below), and neither has what the Mentor does when the tool is
+  not available to your key.
 - **Nothing here has been run against the real API.** The relay is tested with a stubbed client
   only. If the first real request fails, `docker compose logs api` shows an `ai uid=… failed: …` line that
   names the error class, status and (for a rejected request) the start of Anthropic's message, which is enough to tell a bad key from a bad model id. A successful call
-  logs the user id, tier, model, stop reason, token counts and duration. Prompts and answers are
-  never logged.
+  logs the user id, tier, model, stop reason, token counts and duration, and with web lookup the
+  number of searches. Prompts and answers are never logged.
 - **The reverse proxy matters.** See the table in section 2.
 
 What is sent to Claude by each feature is listed in the README under "Data and privacy".

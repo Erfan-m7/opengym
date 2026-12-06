@@ -13,11 +13,12 @@ import ProgramCard, { PickRows } from '../components/peak/gym/ProgramCard.jsx'
 import LiftLog from '../components/peak/gym/LiftLog.jsx'
 import ForYou from '../components/peak/gym/ForYou.jsx'
 import History from '../components/peak/gym/History.jsx'
+import SysNav from '../components/peak/system/SysNav.jsx'
 import Library from './Library.jsx'
 import { usePeak, key } from '../peak/core.js'
 import { gymTodayModel } from '../peak/gym.js'
 import { picksOf, gymPrefs } from '../peak/gymrec.js'
-import { nav } from '../lib/nav.js'
+import { go } from '../lib/nav.js'
 import { EXDB } from '../lib/exercises.js'
 import '../styles/gym.css'
 
@@ -42,11 +43,11 @@ function TodayCard({ onForYou }) {
         ? <p className="gy-done">{m.doneNote}</p>
         : <>
           <TargetList k={m.k} fold />
-          {picks.length > 0 && <ul className="gy-tgts gy-mine"><PickRows session={m.session} /></ul>}
+          {picks.length > 0 && <ul className="gy-tgts gy-mine"><PickRows session={m.session} title={m.title} /></ul>}
         </>}
       {m.restNote && <p className="small muted gy-rest">{m.restNote}</p>}
       {m.cap && <p className="small gy-cap"><b>{m.cap.do}</b> <span className="muted">{m.cap.why}</span></p>}
-      <Button variant={m.logged && !m.active ? 'tinted' : 'primary'} icon="play" onClick={() => nav('/gym/workout')}>{m.startLabel}</Button>
+      <Button variant={m.logged && !m.active ? 'tinted' : 'primary'} icon="play" onClick={() => go('workout')}>{m.startLabel}</Button>
       {!gymPrefs().set && (
         <button type="button" className="gy-link gy-nudge" onClick={onForYou}>Get exercises picked for your goal</button>
       )}
@@ -60,6 +61,7 @@ export default function Gym() {
   const [tab, setTab] = useState('today')
   return <>
     <Header title="Gym" />
+    <SysNav cur="gym" />
     <div className="gy-tabs"><Segmented options={TABS} value={tab} onChange={setTab} /></div>
     {tab === 'today' && (
       <div className="cols gy-cols">

@@ -6,24 +6,30 @@
                {sec, done}                      a timed hold, seconds
      entry     {id, kind, sets, target,         id: library exercise id, or null
                 slot?, ex?,                     Peak slot + lift name: this entry feeds state.lifts
+                lift?,                          a program lift without a slot (its id in the session):
+                                                its history is this entry, found again by library id
                 label?, timed?, note?}          kind: 'main' | 'acc' | 'pick' | 'extra'
-     active    {id, d, k, start, name, session, mode, cur, entries}
+     active    {id, d, k, start, name, session, mode, cur, entries}     session: a program session id
      finished  {id, d, start, end, name, session, entries}   only entries with a done set are kept
 
    No React and no DOM here, and no exercise dataset: the importer loads this module in the first chunk. */
 import {
   state, ui, save, L, setL,
-  SLOTS, key, addDays, fromKey, liftHist, liftTxt,
+  SLOTS, key, addDays, fromKey, liftTxt,
 } from './core.js'
-import { PROG, sessionFor, sessionTargets, exTarget, tgtTxt, tgtListModel } from './gym.js'
+import {
+  DEFAULT_PROGRAM, program, sessionOf, sessionFor, sessionTargets, exTarget, tgtTxt, tgtListModel,
+  liftLast, workSet, rxTxt, accRx, unlogPlanned,
+} from './gym.js'
 import { capacity, MODES } from './cap.js'
 import { runKey } from './run.js'
-import { exIdOf, accIds, nameOfEx, slotOfName } from './gymmap.js'
+import { exIdOf, nameOfEx, slotOfName } from './gymmap.js'
 
 export const REST_DEFAULT = 90
 const REST_MIN = 15, REST_MAX = 600
 
 // lifts logged as reps, with kg meaning weight added on top of body weight
+// (and any program lift that starts without weight: bw 0)
 const BODYWEIGHT = /Pull-up|Push-up/
 // First-session estimate (× body weight) for a slot option the program does not prescribe.
 // Dumbbell lifts are per hand: half the barbell estimate. Lat pulldown is the engine's own
@@ -42,6 +48,7 @@ const kgOf = v => Math.max(0, Math.round((+v || 0) * 100) / 100)
 // A set counts unless it is explicitly not done: imported sets may leave `done` out.
 const isDone = s => !!s && s.done !== false
 const doneSets = e => (e.sets || []).filter(isDone)
+const slotIds = () => SLOTS.map(s => s[0])
 
 /* ---------- state access ---------- */
 
@@ -80,29 +87,24 @@ export function parseRx(sr) {
   return {sets: Math.max(1, +m[1]), lo, hi, timed, each: timed ? tail.replace(/^\S+\s*/, '') : tail}
 }
 
-function rxTxt(rx) {
-  // long timed work (steady cardio) reads in minutes
-  const min = rx.timed && rx.lo >= 120 && rx.lo % 60 === 0 && rx.hi % 60 === 0
-  const n = v => (min ? v / 60 : v)
-  return `${rx.sets} × ${n(rx.lo)}${rx.hi > rx.lo ? '–' + n(rx.hi) : ''}${min ? ' min' : rx.timed ? ' s' : ''}${rx.each ? ' ' + rx.each : ''}`
-}
+// every main lift of the program that is logged under `slot`
+const slotLifts = slot => program().sessions.flatMap(S => S.main).filter(m => m.slot === slot)
 
-/** The program parameters ({id, ex, sets, lo, hi, inc, bw}) for lift `ex` in `slot`: the program's own
-    row when it prescribes that lift, else the session's lift for the slot with the name swapped in. */
+/** The program parameters ({id, slot, ex, exId, sets, lo, hi, inc, bw}) for lift `ex` in `slot`: the
+    program's own row when it prescribes that lift, else the session's lift for the slot (or the
+    program's, or the default program's) with the name swapped in. */
 export function liftSpec(slot, ex, session) {
-  const all = [...PROG.A.main, ...PROG.B.main]
-  const exact = all.find(m => m.ex === ex && m.id === slot)
+  const all = slotLifts(slot)
+  const exact = all.find(m => m.ex === ex)
   if (exact) return exact
-  const base = (PROG[session] && PROG[session].main.find(m => m.id === slot)) || all.find(m => m.id === slot)
+  const S = sessionOf(session)
+  const base = (S && S.main.find(m => m.slot === slot)) || all[0]
+    || DEFAULT_PROGRAM.sessions.flatMap(x => x.main).find(m => m.slot === slot)
   if (!base) return null
-  const bw = Object.hasOwn(SWAP_BW, ex) ? SWAP_BW[ex] : base.bw || (all.find(m => m.id === slot && m.bw) || {bw: .3}).bw
-  return Object.assign({}, base, {ex, bw})
-}
-
-// the last logged row of this exact lift before day k
-function lastRow(slot, ex, k) {
-  const h = liftHist(slot).filter(r => r.k < k && (r.ex || '') === ex)
-  return h[h.length - 1] || null
+  const bw = Object.hasOwn(SWAP_BW, ex) ? SWAP_BW[ex] : base.bw || (all.find(m => m.bw) || {bw: .3}).bw
+  const spec = Object.assign({}, base, {ex, exId: exIdOf(ex), bw, inc: base.inc || (slot === 'squat' || slot === 'hinge' ? 5 : 2.5)})
+  delete spec.min   // the lightest start belongs to the base lift (a dumbbell's is not a barbell's)
+  return spec
 }
 
 /* Why the target is what it is, in the program's own words.
@@ -118,11 +120,11 @@ function whyOf(t, m, last) {
 // an engine target (exTarget / sessionTargets row) → the target an entry carries
 // (`base` is the target before a Push day's extra rep: the reason is about the progression, not the day)
 function mainTarget(t, m, k, cap, base) {
-  const last = lastRow(m.id, m.ex, k)
+  const last = liftLast(m, k)
   return {
     sets: t.sets, reps: t.reps, kg: t.kg || 0, lo: t.lo, hi: t.hi,
     start: !!t.start, up: !!t.up, adj: t.adj || '', note: t.note || '',
-    txt: tgtTxt(t), range: `${t.lo}–${t.hi} reps`, bw: BODYWEIGHT.test(m.ex),
+    txt: tgtTxt(t), range: `${t.lo}–${t.hi} reps`, bw: BODYWEIGHT.test(m.ex) || m.bw === 0,
     why: whyOf(base || t, m, last), cap: cap || '',
     last: last ? {k: last.k, kg: +last.kg || 0, reps: +last.reps, sets: +last.sets || 0, txt: liftTxt(last)} : null,
   }
@@ -132,11 +134,11 @@ const repSets = (n, w, r) => Array.from({length: n}, () => ({w: kgOf(w), r: int(
 const holdSets = (n, sec) => Array.from({length: n}, () => ({sec: int(sec), done: false}))
 
 function mainEntry(t, m, k, cap, base) {
-  return {
-    id: exIdOf(m.ex), kind: 'main', slot: m.id, ex: m.ex,
-    target: mainTarget(t, m, k, cap, base),
-    sets: repSets(t.sets, t.kg || 0, t.reps),
-  }
+  return Object.assign(
+    {id: m.exId || exIdOf(m.ex), kind: 'main'},
+    m.slot ? {slot: m.slot} : {lift: m.id},
+    {ex: m.ex, target: mainTarget(t, m, k, cap, base), sets: repSets(t.sets, t.kg || 0, t.reps)},
+  )
 }
 
 /* What was done the last time exercise `id` shows up in a finished workout:
@@ -147,11 +149,8 @@ export function lastDone(id) {
   for (let i = ws.length - 1; i >= 0; i--) {
     for (const e of ws[i].entries || []) {
       if (e.id !== id) continue
-      const done = doneSets(e)
-      if (!done.length) continue
-      const w = Math.max(0, ...done.map(s => +s.w || 0))
-      const atW = done.filter(s => (+s.w || 0) === w && +s.r > 0).map(s => +s.r)
-      return {d: ws[i].d, w, r: atW.length ? Math.min(...atW) : 0, sec: Math.max(0, ...done.map(s => +s.sec || 0))}
+      const s = workSet(e.sets)
+      if (s) return {d: ws[i].d, w: s.kg, r: s.reps, sec: s.sec}
     }
   }
   return null
@@ -174,7 +173,7 @@ function plainEntry(id, kind, rx, k, taken, more) {
     e.slot = slot
     e.ex = ex
     if (taken) taken[slot] = 1
-    const row = lastRow(slot, ex, k)
+    const row = liftLast({slot, ex}, k)
     if (!last && row) w = +row.kg || 0
   }
   e.target = {sets: rx.sets, lo: rx.lo, hi: rx.hi, reps: rx.lo, txt: rxTxt(rx), bw: !!ex && BODYWEIGHT.test(ex)}
@@ -210,19 +209,18 @@ function capNote(k) {
 
 /** Day k's session as workout entries: the main lifts with their targets, the accessories, the user's picks. */
 export function buildSession(k = runKey()) {
-  const session = sessionFor(k), S = PROG[session], mode = capacity(k).mode
+  const session = sessionFor(k), S = sessionOf(session), mode = capacity(k).mode
   const targets = sessionTargets(k), taken = {}, seen = new Set()
   const entries = S.main.map((m, i) => {
     const t = targets[i], base = exTarget(m, k, mode)
     const cap = t.reps > base.reps ? 'Push day: one rep higher on this lift.'
       : mode === 'recover' && t.sets < m.sets ? 'Recover day: one set fewer.' : ''
-    taken[m.id] = 1
+    if (m.slot) taken[m.slot] = 1
     return mainEntry(t, m, k, cap, base)
   })
   entries.forEach(e => { if (e.id) seen.add(e.id) })
-  for (const [name, sr] of S.acc) {
-    const rx = parseRx(sr), ids = accIds(name)
-    if (!rx) continue
+  for (const a of S.acc) {
+    const rx = accRx(a), ids = a.exIds, name = a.name
     const more = Object.assign({acc: name}, ids.length === 1 ? {label: name} : null, ACC_NOTE[name] ? {note: ACC_NOTE[name]} : null)
     if (!ids.length) entries.push(plainEntry(null, 'acc', rx, k, taken, Object.assign(more, {label: name, name})))
     for (const id of ids) {
@@ -240,14 +238,21 @@ export function buildSession(k = runKey()) {
   return {k, session, name: S.t, sub: S.sub, mode, entries}
 }
 
-/** Rough length of a session in minutes, to the nearest 5: warm-up, sets with rest, changeovers. */
-export function estMinutes(entries, rest = restSec()) {
+/* The time model, in minutes and unrounded: 8 for the warm-up, 2 per exercise to change over, and for
+   every set its work (45 s, or the seconds of a hold) plus the rest after it. An entry may carry its
+   own `rest` in seconds (the program generator's heavy lifts do); otherwise `rest` applies. */
+export function rawMinutes(entries, rest = restSec()) {
   let min = 8
   for (const e of entries || []) {
     min += 2
-    for (const s of e.sets || []) min += ((e.timed ? +s.sec || 30 : 45) + rest) / 60
+    for (const s of e.sets || []) min += ((e.timed ? +s.sec || 30 : 45) + (+e.rest || rest)) / 60
   }
-  return Math.max(5, Math.round(min / 5) * 5)
+  return min
+}
+
+/** Rough length of a session in minutes, to the nearest 5: warm-up, sets with rest, changeovers. */
+export function estMinutes(entries, rest = restSec()) {
+  return Math.max(5, Math.round(rawMinutes(entries, rest) / 5) * 5)
 }
 
 /** Sets and exercises ticked off in a workout (the active one by default). */
@@ -280,7 +285,7 @@ export function workoutStartModel(now) {
       const r = state.lifts[k][id]
       return {slot: id, ex: r.ex || label, txt: liftTxt(r)}
     }) : [],
-    todaySession: sessionFor(k), todayName: PROG[sessionFor(k)].t,
+    todaySession: sessionFor(k), todayName: sessionOf(sessionFor(k)).t,
     session: s.session, name: s.name, sub: s.sub, entries: s.entries,
     minutes, about: `about ${minutes} minutes`,
     sets: s.entries.reduce((n, e) => n + e.sets.length, 0),
@@ -407,21 +412,28 @@ export function removeEntry(ei) {
   return A
 }
 
+// the names a slot's entry can hold: Peak's options for the slot, and before them any lift the
+// program itself logs under that slot (a dumbbell or bodyweight program has its own)
+function swapNames(slot) {
+  const std = (SLOTS.find(s => s[0] === slot) || [0, 0, []])[2]
+  const own = slotLifts(slot).map(m => m.ex).filter(n => !std.includes(n))
+  return [...new Set([...own, ...std])]
+}
+
 /** The lifts entry `ei` can be swapped for: the options of its slot, with the target each would get. */
 export function swapOptions(ei) {
   const A = activeWorkout(), e = entryAt(ei)
   if (!e || !e.slot) return []
-  const slot = SLOTS.find(s => s[0] === e.slot)
-  return (slot ? slot[2] : []).map(name => {
+  return swapNames(e.slot).map(name => {
     const m = liftSpec(e.slot, name, A.session), t = exTarget(m, A.k || A.d, A.mode)
-    return {name, id: exIdOf(name), on: name === e.ex, txt: tgtTxt(t), start: !!t.start}
+    return {name, id: m.exId || exIdOf(name), on: name === e.ex, txt: tgtTxt(t), start: !!t.start}
   })
 }
 
 /** Swap a slot's lift for another option of the same slot. Its sets start over from the new target. */
 export function swapExercise(ei, name) {
   const A = activeWorkout(), e = entryAt(ei)
-  if (!e || !e.slot || slotOfName(name) !== e.slot) return null
+  if (!e || !e.slot || !swapNames(e.slot).includes(name)) return null
   if (name === e.ex) return e
   const m = liftSpec(e.slot, name, A.session), k = A.k || A.d
   const t = exTarget(m, k, A.mode)
@@ -442,10 +454,15 @@ export function discardWorkout() {
 
 /* ---------- the bridge to the lift log ---------- */
 
-// the Peak lift an entry stands for, or null
-function liftNameOf(e) {
-  if (e.ex && slotOfName(e.ex)) return e.ex
-  return nameOfEx(e.id) || (e.name && slotOfName(e.name) ? e.name : null)
+// the lift-log row an entry stands for, as {slot, ex}, or null. A program lift carries its slot and
+// name itself (the name need not be one of Peak's: "Split squat" can be a home program's squat);
+// anything else counts when it is one of Peak's lifts, by name or by library id.
+function liftOf(e) {
+  if (e.slot && e.ex && slotIds().includes(e.slot)) return {slot: e.slot, ex: e.ex}
+  // a program lift without a slot keeps its history in the workouts, and only there
+  if (e.lift) return null
+  const ex = e.ex && slotOfName(e.ex) ? e.ex : nameOfEx(e.id) || (e.name && slotOfName(e.name) ? e.name : null)
+  return ex ? {slot: slotOfName(ex), ex} : null
 }
 
 /* The lift-log rows a workout stands for, one per slot (the first entry of a slot wins):
@@ -455,16 +472,14 @@ export function liftRows(workout) {
   const out = [], seen = {}
   for (const e of (workout && workout.entries) || []) {
     if (e.timed) continue
-    const ex = liftNameOf(e), slot = ex && slotOfName(ex)
-    if (!slot || seen[slot]) continue
-    const done = doneSets(e).filter(s => +s.r > 0)
-    if (!done.length) continue
-    const kg = Math.max(0, ...done.map(s => kgOf(s.w)))
-    const reps = Math.min(...done.filter(s => kgOf(s.w) === kg).map(s => int(s.r)))
-    seen[slot] = 1
+    const l = liftOf(e)
+    if (!l || seen[l.slot]) continue
+    const s = workSet(e.sets)
+    if (!s || !s.sets) continue
+    seen[l.slot] = 1
     // a session done at a 10%-lighter target is a deload: the stall check skips it, as on Today
     const dl = e.target && e.target.adj && /lighter/.test(e.target.adj)
-    out.push(Object.assign({slot, ex, kg, reps, sets: done.length}, dl ? {dl: 1} : null))
+    out.push(Object.assign({slot: l.slot, ex: l.ex, kg: s.kg, reps: s.reps, sets: s.sets}, dl ? {dl: 1} : null))
   }
   return out
 }
@@ -500,23 +515,39 @@ export function workoutToLifts(workout, {overwrite = false} = {}) {
   return written
 }
 
-// Peak's next target for each row, read from the lift log as it stands (the rows must be in it)
+// the program lift a slot-less main entry stands for: this session's first, else any session's
+function liftOfEntry(e, session) {
+  const S = sessionOf(session), is = m => !m.slot && m.exId === e.id
+  return (S && S.main.find(m => is(m) && m.id === e.lift)) || program().sessions.flatMap(x => x.main).find(is) || null
+}
+
+/* Peak's next target for each lift just done. Lift-log rows are read from the lift log as it stands
+   (the rows must be in it); the program's lifts without a slot are read from the workout itself
+   (it must be in state.gym.workouts). `key` tells the rows apart in a list. */
 function nextTargets(workout, rows) {
   const nk = key(addDays(fromKey(workout.d), 1))
-  return rows.map(r => {
+  const out = rows.map(r => {
     const m = liftSpec(r.slot, r.ex, workout.session), t = exTarget(m, nk, null)
     return {
-      slot: r.slot, ex: r.ex, id: exIdOf(r.ex), logged: liftTxt(r),
+      key: r.slot, slot: r.slot, ex: r.ex, id: m.exId || exIdOf(r.ex), logged: liftTxt(r),
       target: t, txt: tgtTxt(t), why: whyOf(t, m, r),
     }
   })
+  for (const e of workout.entries || []) {
+    if (e.kind !== 'main' || !e.lift || e.slot || e.timed) continue
+    const m = liftOfEntry(e, workout.session), s = workSet(e.sets)
+    if (!m || !s || !s.sets || out.some(x => x.key === 'x-' + m.id)) continue
+    const r = {ex: m.ex, kg: s.kg, reps: s.reps, sets: s.sets}, t = exTarget(m, nk, null)
+    out.push({key: 'x-' + m.id, lift: m.id, ex: m.ex, id: m.exId, logged: liftTxt(r), target: t, txt: tgtTxt(t), why: whyOf(t, m, r)})
+  }
+  return out
 }
 
 // the finished form of a workout in progress
 function finished(A, end) {
   const entries = A.entries.filter(e => e.sets.some(s => s.done)).map(e => {
     const o = {id: e.id, kind: e.kind}
-    for (const f of ['slot', 'ex', 'label', 'name', 'timed']) if (e[f]) o[f] = e[f]
+    for (const f of ['slot', 'lift', 'ex', 'label', 'name', 'timed']) if (e[f]) o[f] = e[f]
     if (e.target) {
       const t = e.target
       o.target = Object.assign({sets: t.sets, lo: t.lo, hi: t.hi}, t.sec ? {sec: t.sec} : {reps: t.reps}, t.kg ? {kg: t.kg} : null, t.adj ? {adj: t.adj} : null)
@@ -533,22 +564,30 @@ function summary(w, lifts, next) {
 }
 
 /* What finishing now would save, without saving it: the same {workout, lifts, next, stats} that
-   finishWorkout() returns, plus what is still open. null when there is no workout. */
+   finishWorkout() returns, plus what is still open and the heading for the list of next targets.
+   null when there is no workout. */
 export function finishPreview(now = Date.now()) {
   const A = activeWorkout()
   if (!A) return null
   const w = finished(A, now), rows = liftRows(w), p = workoutProgress(A)
-  // next targets come from the lift log, so the rows go in for the length of this call
-  const had = Object.hasOwn(state.lifts, w.d), old = state.lifts[w.d]
+  // next targets come from the lift log and the workout history, so the rows and the workout go in
+  // for the length of this call
+  const had = Object.hasOwn(state.lifts, w.d), old = state.lifts[w.d], ws = G().workouts
   let next = []
   try {
     state.lifts[w.d] = Object.assign({}, old, Object.fromEntries(rows.map(r => [r.slot, r])))
+    ws.push(w)
     next = nextTargets(w, rows)
   } finally {
+    if (ws[ws.length - 1] === w) ws.pop()
     if (had) state.lifts[w.d] = old
     else delete state.lifts[w.d]
   }
-  return Object.assign(summary(w, rows.map(r => Object.assign({d: w.d}, r)), next), {left: p.left, empty: !p.done, all: p.all})
+  return Object.assign(summary(w, rows.map(r => Object.assign({d: w.d}, r)), next), {
+    left: p.left, empty: !p.done, all: p.all,
+    // a program lift without a slot is in the workout history, not in the lift log
+    nextTitle: next.some(n => n.lift) ? 'What you logged, and what comes next' : 'Goes into your lift log, and what comes next',
+  })
 }
 
 /* Finish the workout in progress: file it under state.gym.workouts, write the lift log, save.
@@ -563,8 +602,13 @@ export function finishWorkout() {
     save()
     return {workout: null, lifts: [], next: [], stats: {sets: 0, exercises: 0, ms: 0}}
   }
+  // what really happened replaces a "Done, as planned" session filed for the day
+  unlogPlanned(w.d, {keepLifts: true})
   g.workouts.push(w)
   const lifts = workoutToLifts(w, {overwrite: true})
+  // a session whose lifts all keep their history in the workout still counts as a lifting day:
+  // the rotation (sessionFor) and "logged today" read the lift log
+  if (!state.lifts[w.d] && w.entries.some(e => e.kind === 'main' && e.lift && (workSet(e.sets) || {}).sets)) state.lifts[w.d] = {}
   const next = nextTargets(w, lifts)
   save()
   return summary(w, lifts, next)
