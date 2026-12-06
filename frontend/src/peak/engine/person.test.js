@@ -277,13 +277,14 @@ describe('normEngine', () => {
     for (const v of [null, undefined, 'x', 4, [], {person: 'x', status: 'on', config: [1], draft: 'x', model: 3, changes: 'x', runs: {}}]) expect(normEngine(v)).toEqual(engineDefaults())
   })
   it('normalizes the person and keeps a version-1 definition while live', () => {
-    const e = normEngine({person: {body: {age: 22, sex: 'm', cm: 180, kg: 70, x: 1}, objectives: ['lean', 'nope']}, status: 'live', config})
-    expect(e.person).toEqual(normProfile({body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean']}))
+    const e = normEngine({person: {body: {age: 22, sex: 'm', cm: 180, kg: 70, x: 1}, objectives: ['lean', 'nope'], training: {daysPerWeek: 3}}, status: 'live', config})
+    expect(e.person).toEqual(normProfile({body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}}))
     expect(e.status).toBe('live')
     expect(e.config).toEqual(config)
   })
   it('a status the rest does not support falls back', () => {
     expect(normEngine({status: 'live', config}).status).toBe('default')                          // no person
+    expect(normEngine({status: 'live', person: {body: {age: 22}}, config}).status).toBe('default')   // a person a plan cannot be built for
     expect(normEngine({status: 'live', person: full(), config: {v: 2}})).toMatchObject({status: 'default', config: null})
     expect(normEngine({status: 'live', person: full(), config: {v: 1, why: {x: 'y'.repeat(ENGINE_BOUNDS.config)}}}).status).toBe('default')
     expect(normEngine({status: 'rehearsal'}).status).toBe('default')                             // no draft

@@ -5,9 +5,12 @@ import {
   L, setL, prevL, series, cnt, wStats, slept, sleepStats, trainDays, liftHist, nums, fill, weightTrend, weekNo, creaRecent, compare,
   FIELDS, SLOTS, AREA_IDS, charDefaults, normChar, CMKEYS_, normTargets
 } from './store.js'
-import { mentorDefaults, normProfile } from './engine/person.js'
+import { mentorDefaults, engineDefaults, normProfile } from './engine/person.js'
 import { liftStalled } from './util.js'
 import { threeWeeks, v14, seed } from './testing/fixture.js'
+
+// every engine module (not the tests, not the fixtures)
+const ENTRY_MODULES = Object.keys(import.meta.glob(['./*.js', './engine/**/*.js', '!./**/*.test.js']))
 
 // Monday. The three-week fixture then covers Mon 9 Nov to Sun 29 Nov 2026, as fixture-v14.json does.
 const NOW = new Date(2026, 10, 30, 12, 0, 0)
@@ -287,19 +290,30 @@ describe('first load', () => {
     expect(m.ui.day).toBe(TODAY)
   })
 
-  it('loads a saved Mentor profile and targets, whichever module is imported first', async () => {
-    const saved = {...v14(), mentor: {profile: {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean', 'bogus']}}, targets: {kcal: 2030, protein: 140}}
-    vi.stubGlobal('localStorage', fakeStorage({[LS]: JSON.stringify(saved)}))
-    for (const first of ['./store.js', './engine/person.js', './mentor/planner.js', './mentor/weekly.js']) {
-      vi.resetModules()
-      await import(first)
-      const m = await import('./store.js')
-      expect(m.state.setup).toBe(true)                       // not a fresh state: normalize() did not throw on load
-      expect(m.state.mentor.profile.body).toEqual({age: 22, sex: 'm', cm: 180, kg: 70, bf: null})
-      expect(m.state.mentor.profile.objectives).toEqual(['lean'])
-      expect(m.state.targets).toEqual({kcal: 2030, protein: 140})
+  it('loads a saved person and targets, whichever module is imported first', async () => {
+    // saved by stage 1 (the person under state.mentor.profile) and by the engine (state.engine.person)
+    const person = {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean', 'bogus']}
+    const cases = [
+      [{...v14(), mentor: {profile: person}, targets: {kcal: 2030, protein: 140}}, ['./store.js', './engine/person.js', './engine/plan.js', './engine/review.js']],
+      // every engine module, and every module beside this file, as the first one loaded: the import
+      // cycles between them are safe only while nothing is called across them at load time
+      [{...v14(), engine: {v: 1, person}, targets: {kcal: 2030, protein: 140}}, ENTRY_MODULES],
+    ]
+    expect(ENTRY_MODULES.length).toBeGreaterThan(50)
+    for (const [saved, entries] of cases) {
+      vi.stubGlobal('localStorage', fakeStorage({[LS]: JSON.stringify(saved)}))
+      for (const first of entries) {
+        vi.resetModules()
+        await import(/* @vite-ignore */ first)
+        const m = await import('./store.js')
+        expect(m.state.setup, first).toBe(true)                // not a fresh state: normalize() did not throw on load
+        expect(m.state.engine.person.body).toEqual({age: 22, sex: 'm', cm: 180, kg: 70, bf: null})
+        expect(m.state.engine.person.objectives).toEqual(['lean'])
+        expect(m.state.mentor).toEqual({chat: []})
+        expect(m.state.targets).toEqual({kcal: 2030, protein: 140})
+      }
     }
-  })
+  }, 120000)
 
   it('starts fresh on corrupt data, or with no localStorage', async () => {
     vi.stubGlobal('localStorage', fakeStorage({[LS]: '{not json'}))
@@ -433,26 +447,29 @@ describe('data helpers on the three-week fixture', () => {
   })
 })
 
-/* ---------- the Mentor's keys (docs/MENTOR_PLAN.md 11.1) ---------- */
+/* ---------- the engine's keys (docs/ENGINE_PLAN.md section 5) ---------- */
 
-describe('mentor, targets, layout and gym.program in the state', () => {
+describe('engine, mentor, targets, layout and gym.program in the state', () => {
   const profile = {body: {age: 22, sex: 'm', cm: 180, kg: 70}, objectives: ['lean'], training: {daysPerWeek: 3}}
   const program = {v: 1, split: 'full2', name: 'Full body', sessions: [{id: 'A', t: 'Session A', sub: '', main: [], acc: []}, {id: 'B', t: 'Session B', sub: '', main: [], acc: []}], order: ['A', 'B']}
 
-  it('fresh() starts with an empty mentor, no targets and the default layout', () => {
+  it('fresh() starts with an engine in its default state, no conversation, no targets and the default layout', () => {
     const s = fresh()
-    expect(s.mentor).toEqual({profile: null, plan: null, proposals: [], chat: [], weekly: ''})
+    expect(s.engine).toEqual({v: 1, person: null, status: 'default', config: null, draft: null, model: {n: 0, at: '', adherence: {}, bedDrift: 0, trainRate: null, needAdj: 0}, changes: [], runs: []})
+    expect(s.engine).toEqual(engineDefaults())
+    expect(s.mentor).toEqual({chat: []})
     expect(s.mentor).toEqual(mentorDefaults())
     expect(s.targets).toBeNull()
     expect(s.layout).toBeNull()
     expect(s.gym).toEqual({})
-    s.mentor.proposals.push(1)
-    expect(fresh().mentor.proposals).toEqual([])
+    s.engine.changes.push(1)
+    expect(fresh().engine.changes).toEqual([])
   })
 
-  it('a state saved before the Mentor existed gets the empty shape', () => {
+  it('a state saved before the engine existed gets the empty shape', () => {
     for (const raw of [threeWeeks(), v14()]) {
       const n = normalize(raw)
+      expect(n.engine).toEqual(engineDefaults())
       expect(n.mentor).toEqual(mentorDefaults())
       expect(n.targets).toBeNull()
       expect(n.layout).toBeNull()
@@ -460,7 +477,7 @@ describe('mentor, targets, layout and gym.program in the state', () => {
     }
   })
 
-  it('all four survive normalize() and a JSON round trip', () => {
+  it('a state saved by stage 1 is migrated: state.mentor’s profile, plan and proposals move into state.engine', () => {
     const plan = {v: 1, built: '2026-11-30', food: {kcal: 2030}, why: {'food.kcal': 'About 18% under.'}}
     const raw = {
       ...threeWeeks(),
@@ -475,11 +492,15 @@ describe('mentor, targets, layout and gym.program in the state', () => {
       gym: {goal: 'lean', program},
     }
     const n = normalize(JSON.parse(JSON.stringify(raw)))
-    expect(n.mentor.profile).toEqual(normProfile(profile))
-    expect(n.mentor.plan).toEqual(plan)
-    expect(n.mentor.proposals).toEqual(raw.mentor.proposals)
-    expect(n.mentor.chat).toEqual(raw.mentor.chat)
-    expect(n.mentor.weekly).toBe('2026-11-23')
+    expect(n.engine.person).toEqual(normProfile(profile))
+    // the plan was never applied to the rest of the app, so it waits as the draft: nothing is live
+    expect(n.engine.status).toBe('rehearsal')
+    expect(n.engine.config).toBeNull()
+    expect(n.engine.draft).toEqual({config: plan, sim: null, tuning: [], readiness: null})
+    expect(n.engine.changes).toEqual([{id: 'p1', at: 5, source: 'review', title: 'Eat 120 kcal less', why: 'Flat.', ops: [{path: 'food.kcal', to: 1910}], sim: null, status: 'open'}])
+    expect(n.engine.runs).toEqual([{id: 'review-2026-11-23', at: '2026-11-23', kind: 'review', weeks: 0, readiness: null, flags: 0}])
+    expect(n.engine.model).toEqual(engineDefaults().model)
+    expect(n.mentor).toEqual({chat: [{role: 'you', text: 'Why 2,030 kcal?', at: 6}, {role: 'mentor', text: 'It is 18% under your need.', at: 7, changes: ['p1']}]})
     expect(n.targets).toEqual(raw.targets)
     expect(n.layout).toEqual(raw.layout)
     expect(n.gym).toEqual({goal: 'lean', program})
@@ -487,8 +508,31 @@ describe('mentor, targets, layout and gym.program in the state', () => {
     expect({...normalize(JSON.parse(JSON.stringify(n))), char: null}).toEqual({...n, char: null})
     // and through the live state: replaceState, exportState
     seed(raw)
+    expect(exportState().engine).toEqual(n.engine)
     expect(exportState().mentor).toEqual(n.mentor)
     expect(exportState().targets).toEqual(raw.targets)
+  })
+
+  it('state.engine survives normalize() and a JSON round trip, and an engine value wins over old mentor fields', () => {
+    const config = {v: 1, built: '2026-11-30', food: {kcal: 2030, meals: 3}, policy: {deloadPct: 15}}
+    const person = {...profile, body: {...profile.body}}
+    const engine = {
+      v: 1, person, status: 'live', config, draft: {config, sim: {weeks: 12, flags: []}, tuning: [{path: 'train.at', from: '18:00', to: '17:30', why: 'Clear of work.'}], readiness: 82},
+      model: {n: 21, at: '2026-11-30', adherence: {wake: .9}, bedDrift: 20, trainRate: .8, needAdj: -100},
+      changes: [{id: 'c1', at: 5, source: 'you', title: 'Bed: 11:30 pm', why: '', ops: [{path: 'sleep.bed', to: '23:30'}], sim: null, status: 'accepted', before: [{path: 'sleep.bed', from: '23:00'}]}],
+      runs: [{id: 'r1', at: 4, kind: 'rehearsal', weeks: 12, readiness: 82, flags: 0}],
+    }
+    const n = normalize(JSON.parse(JSON.stringify({...threeWeeks(), engine, mentor: {profile: {body: {age: 50}}, plan: {v: 1}, chat: [{role: 'you', text: 'hi', at: 1}]}})))
+    expect(n.engine).toEqual({...engine, person: normProfile(person)})
+    expect(n.mentor).toEqual({chat: [{role: 'you', text: 'hi', at: 1}]})
+    expect(normalize(JSON.parse(JSON.stringify(n))).engine).toEqual(n.engine)
+    seed({...threeWeeks(), engine})
+    expect(exportState().engine).toEqual(n.engine)
+    expect(store.engineLive()).toBe(true)
+    expect(store.policy()).toEqual({deloadPct: 15, stallSessions: 3, adherence: .8, newPerWeek: 2, sleepFloor: {week: 6, night: 5}})
+    seed(threeWeeks())
+    expect(store.engineLive()).toBe(false)
+    expect(store.policy()).toEqual({deloadPct: 10, stallSessions: 3, adherence: .8, newPerWeek: 2, sleepFloor: {week: 6, night: 5}})
   })
 
   it('bounds what it is given: garbage in, the empty shape out', () => {
@@ -499,15 +543,17 @@ describe('mentor, targets, layout and gym.program in the state', () => {
       layout: {today: ['timeline', 'timeline', 5, 'NOT AN ID', '<b>', 'x'.repeat(40)], system: 'score', hidden: [null]},
       gym: {goal: 'lean', program: {v: 1, sessions: [], order: []}},
     })
-    expect(n.mentor.profile.body).toEqual({age: null, sex: '', cm: null, kg: 70, bf: null})
-    expect(n.mentor.profile.objectives).toEqual(['lean'])
-    expect(n.mentor.profile.pace).toBe('steady')
-    expect(n.mentor).toMatchObject({plan: null, proposals: [], chat: [], weekly: ''})
+    expect(n.engine.person.body).toEqual({age: null, sex: '', cm: null, kg: 70, bf: null})
+    expect(n.engine.person.objectives).toEqual(['lean'])
+    expect(n.engine.person.pace).toBe('steady')
+    expect(n.engine).toMatchObject({status: 'default', config: null, draft: null, changes: [], runs: []})
+    expect(n.mentor).toEqual({chat: []})
     expect(n.targets).toEqual({protein: 140, carbs: 0, steps: 9000, meals: 3})
     expect(n.layout).toEqual({today: ['timeline'], system: [], nav: [], hidden: []})
     expect(n.gym).toEqual({goal: 'lean'})
     for (const v of [null, 'x', 5, [], [1]]) {
-      const m = normalize({...threeWeeks(), mentor: v, targets: v, layout: v, gym: {program: v}})
+      const m = normalize({...threeWeeks(), engine: v, mentor: v, targets: v, layout: v, gym: {program: v}})
+      expect(m.engine).toEqual(engineDefaults())
       expect(m.mentor).toEqual(mentorDefaults())
       expect(m.targets).toBeNull()
       expect(m.layout).toBeNull()
@@ -562,13 +608,13 @@ describe('nums with the Mentor’s targets', () => {
     expect(fill('Protein, about {p} g', n)).toBe('Protein, about 140 g')
   })
 
-  it('protein a meal follows the meals in the plan, or in the targets', () => {
+  it('protein a meal follows the meals in the live definition, or in the targets', () => {
     store.state.targets = {...targets}
-    store.state.mentor.plan = {v: 1, food: {meals: 3}}
+    store.state.engine = {...store.state.engine, status: 'live', config: {v: 1, food: {meals: 3}}}
     expect(nums()).toMatchObject({meals: 3, meal: 47})
     store.state.targets.meals = 5
     expect(nums()).toMatchObject({meals: 5, meal: 28})
-    store.state.mentor.plan = {v: 1, food: {meals: 40}}
+    store.state.engine.config = {v: 1, food: {meals: 40}}
     delete store.state.targets.meals
     expect(nums()).toMatchObject({meals: 4, meal: 35})
   })
