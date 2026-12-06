@@ -301,3 +301,10 @@ button.td-pill:active{background:var(--surface-3)}
   .td-due::before{content:'· '}
   .td-setup,.td-setup-lead{max-width:640px}
 }
+
+/* --------------------------------------------------------------- targets -- */
+.td-tg{margin-bottom:12px}
+.td-tg .pk-facts{margin-bottom:0}
+.td-tg .pk-fact{padding:11px 14px;gap:3px}
+.td-tgn{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;padding:7px 4px 0}
+.td-tgn .pk-pill{margin-left:auto}

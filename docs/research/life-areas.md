@@ -1,0 +1,248 @@
+# Life areas: what "all aspects of life" means for the engine
+
+The engine's job is to run a person's whole life, not their training. This note works out which
+areas that covers, checks the list against established frameworks so nothing important is missing,
+and defines each area in the terms the engine needs: what it holds, what it controls, what time it
+claims, what it watches, how it is simulated and where it must not go.
+
+## 1. Frameworks used
+
+No single framework is "the" list of life areas, so the engine's list is built from five that
+approach the question from different sides, and then checked against each.
+
+| Framework | What it is | Its areas |
+| --- | --- | --- |
+| **WHOQOL-BREF** (World Health Organization) | Quality-of-life instrument, 24 facets in four domains | Physical health (sleep and rest, energy, mobility, daily activities, pain, work capacity) · Psychological (feelings, self-esteem, body image, thinking and learning, personal beliefs) · Social relationships (relationships, support, sex life) · Environment (money, home, safety, health care, information and skills, leisure, physical surroundings, transport) |
+| **OECD Better Life Index** | What matters for a good life, 11 topics | Housing · Income · Jobs · Community · Education · Environment · Civic engagement · Health · Life satisfaction · Safety · Work-life balance |
+| **Gallup's five elements of wellbeing** | Five factors from a global study | Career · Social · Financial · Physical · Community |
+| **PERMA** (Seligman) | Elements of psychological wellbeing | Positive emotion · Engagement · Relationships · Meaning · Accomplishment |
+| **American Time Use Survey** (US Bureau of Labor Statistics) | Where the hours of a day actually go, 17 major categories | Personal care (sleep, grooming, health self-care) · Household activities · Caring for others · Work · Education · Purchases · Eating and drinking · Socialising, relaxing and leisure · Sports and exercise · Religious and spiritual · Volunteering · Calls and mail · Travel |
+
+The first four say what a good life consists of. The fifth is different and matters more to an
+engine: it is an accounting of time. A person has 168 hours a week, and an engine that schedules
+some of them has to know what the rest are for.
+
+Facets of WHOQOL beyond those returned by the search (the psychological and social lists, and part
+of the environment list) are given from general knowledge of the instrument and should be checked
+against the WHOQOL-BREF manual before being quoted anywhere user-facing.
+
+## 2. The engine's areas
+
+Sixteen areas in five groups. Eight exist in the app today (marked ●); eight are new (○).
+
+| Group | Area | In one line |
+| --- | --- | --- |
+| **Body** | ● Sleep | Enough sleep at regular times |
+| | ● Training | Strength, conditioning, sport and daily movement |
+| | ● Food | Enough energy and protein, mostly real food |
+| | ○ Health | Looking after the body beyond training: check-ups, teeth, eyes, injuries, medication routines |
+| | ● Looks | Skin, grooming, how you present |
+| **Mind** | ● Focus | Attention, deep work, energy through the day |
+| | ○ Learning | Reading, study and building skills |
+| | ● Mood | How you feel, stress, and what to do when it dips |
+| **Work** | ○ Career | Your job, studies or business: the work itself and where it is going |
+| | ○ Money | Earning, spending, saving, and the safety margin |
+| | ○ Home | Where you live and the admin of a life: chores, cooking, errands, paperwork |
+| **People** | ● People | Friends, family and a partner |
+| | ○ Community | Belonging to and giving to something beyond your own circle |
+| **Self** | ○ Direction | What you are aiming at and who you are becoming: values, goals, identity |
+| | ○ Leisure | Play, hobbies, rest that actually restores |
+| | ● Limits | Alcohol, vices, and the phone |
+
+Two design choices worth stating:
+
+- **Partner stays inside People**, as it is today, with partner as one of the roles. Splitting it out
+  would make the engine plan a relationship as if it were a project.
+- **The phone moves into Limits.** Today the phone rule lives under Sleep. Treated as a limit it also
+  covers daytime attention, which Focus then relies on.
+
+### Coverage check
+
+Every area of every framework lands somewhere:
+
+| Framework area | Engine area |
+| --- | --- |
+| WHOQOL physical | Sleep, Training, Health, Career (work capacity) |
+| WHOQOL psychological | Mood, Looks (body image), Learning, Direction (beliefs) |
+| WHOQOL social | People |
+| WHOQOL environment | Money, Home, Health (care), Learning (skills), Leisure |
+| OECD housing, environment, safety | Home |
+| OECD income | Money |
+| OECD jobs, work-life balance | Career, Leisure |
+| OECD education | Learning |
+| OECD community, civic engagement | People, Community |
+| OECD health | Body group |
+| OECD life satisfaction | Direction, Mood |
+| Gallup career / social / financial / physical / community | Career / People / Money / Body group / Community |
+| PERMA positive emotion | Mood, Leisure |
+| PERMA engagement | Focus, Leisure |
+| PERMA relationships | People |
+| PERMA meaning | Direction, Community |
+| PERMA accomplishment | Career, Learning, Training |
+| Time use: personal care | Sleep, Looks, Health |
+| Time use: household, purchases | Home |
+| Time use: caring for others | People |
+| Time use: work / education | Career / Learning |
+| Time use: eating and drinking | Food |
+| Time use: socialising, leisure | People, Leisure |
+| Time use: sports and exercise | Training |
+| Time use: religious and spiritual | Direction |
+| Time use: volunteering | Community |
+| Time use: travel | Counted with the area the trip is for |
+
+## 3. What every area gives the engine
+
+An area is not a screen. It is a part of the engine with the same seven faces, so that adding or
+deepening an area never needs a new kind of code.
+
+| Face | Question it answers | Example: Money |
+| --- | --- | --- |
+| **Model** | What does the engine know about the person here? | Income, fixed costs, savings, debts, a goal |
+| **Definition** | What has been decided? (the changeable values, each with bounds) | Savings rate, weekly review day, spending cap |
+| **Time** | What hours does it claim, and when? | 10 minutes on Sunday; one hour a month |
+| **Steps** | What does Today ask for? | "Money check" on the review day |
+| **Signals** | What does the person log, and how cheaply? | One tap: on budget this week? One number a month: savings |
+| **Simulation** | What does the engine project, and what can go wrong? | Months of runway, time to goal; flag when fixed costs exceed income |
+| **Limits** | Where must the engine stop? | No investment advice, no product recommendations |
+
+The time face is what makes the areas one system. The engine keeps a **weekly time budget**: every
+planned block belongs to exactly one area, the total cannot exceed 168 hours, sleep is paid first,
+and what is left over is shown as free time rather than silently filled. Rehearsal fails a definition
+whose areas ask for more hours than the week has.
+
+## 4. The areas, defined
+
+Depth differs on purpose. The eight existing areas are already deep (goals, coaching rules from the
+person's own logs, evidence from the guide). The eight new ones start with the seven faces filled in
+plainly, using the person's own numbers and arithmetic, and no claims the guide does not support.
+
+### Body
+
+**Sleep** ● — *Model:* sleep need, early or late type, fixed wake obligations, actual bed and wake
+times. *Definition:* wake, bed, wind-down, caffeine cut-off. *Time:* the largest block of the week,
+paid first. *Signals:* bed and wake time. *Simulation:* hours achieved against need; knock-on effects
+on energy, mood and training already modelled. *Limits:* persistent insomnia is "see a doctor".
+
+**Training** ● — *Model:* goal, experience, equipment, days available, injuries, lift history.
+*Definition:* split, days, time, program, steps, conditioning. *Time:* sessions plus travel.
+*Signals:* workouts and lifts. *Simulation:* weekly sets per muscle, strength trajectory, recovery
+against sleep. *Limits:* pain and injury are "see a professional"; no training through injury.
+
+**Food** ● — *Model:* body size, activity, eating pattern, foods avoided. *Definition:* calories,
+protein, fat, carbohydrate, water, meal times. *Time:* meals, and cooking where Home plans it.
+*Signals:* protein hit, vegetables, weight. *Simulation:* energy balance and weight trajectory with a
+range. *Limits:* the calorie floor and deficit caps; no deficit for the young or underweight; signs of
+disordered eating stop all cutting suggestions.
+
+**Health** ○ — *Model:* dates of last check-ups (doctor, dentist, eyes), recurring appointments,
+medication routines the person chooses to list, current injuries. *Definition:* which reminders are
+on and how often. *Time:* appointments, a few minutes for routines. *Steps:* a medication or
+physiotherapy routine at its time; "book the dentist" when overdue. *Signals:* done / not done.
+*Simulation:* nothing is projected; overdue items are flags. *Limits:* this area **organises** care
+and never gives it: no diagnosis, no doses, no interpretation of symptoms or results.
+
+**Looks** ● — *Model:* skin checks, routine. *Definition:* morning and evening routine, sunscreen
+rule; grooming cadence (haircut, shave). *Time:* minutes a day. *Signals:* routine done. *Simulation:*
+adherence only. *Limits:* prescription options are "ask a doctor"; photos are never stored.
+
+### Mind
+
+**Focus** ● — *Model:* when the person's energy is high, work pattern, interruptions. *Definition:*
+focus blocks (when, how long), caffeine timing. *Time:* inside work hours, which it shares with
+Career. *Signals:* energy, focus block done. *Simulation:* deep-work hours a week. *Limits:* attention
+problems that persist are "see a doctor".
+
+**Learning** ○ — *Model:* what the person wants to learn, how they like to learn, time available.
+*Definition:* reading minutes a day and when; a study routine using the two techniques the guide
+rates highly (self-testing and spaced practice). *Time:* a daily block. *Steps:* read; a weekly
+recall session. *Signals:* minutes read, pages or chapters, one line on what was learned.
+*Simulation:* arithmetic only: minutes a day → hours and books a year at the person's own pace.
+*Limits:* none beyond honesty about what is arithmetic.
+
+**Mood** ● — *Model:* mood and stress history, what lifts and lowers them in this person's own data.
+*Definition:* daylight, movement and contact rules; a stress routine. *Time:* small, spread through
+the day. *Signals:* mood, stress. *Simulation:* the existing links and outcome ranges. *Limits:* low
+mood for two weeks is "see a GP"; the crisis message stays as it is.
+
+### Work
+
+**Career** ○ — *Model:* what the person does (job, study, business), hours, schedule, a goal for the
+next six to twelve months, how satisfied they are. *Definition:* work hours as fixed blocks; the one
+priority of the week (which the app already has); hours a week on the goal. *Time:* the second
+largest block of the week, and the one everything else is arranged around. *Steps:* start and stop
+work; the focus block on the week's priority; a weekly review question. *Signals:* priority done;
+hours over; satisfaction, monthly. *Simulation:* work hours against everything else (overwork shows
+up as lost sleep or training); weeks of progress on the goal at the planned hours. *Limits:* no
+career advice; the engine protects the time and tracks the goal the person set.
+
+**Money** ○ — *Model:* income, fixed costs, typical spending, savings, debts, one goal, all entered
+by the person. *Definition:* savings rate or amount, a weekly check, a monthly review. *Time:* ten
+minutes a week, an hour a month. *Steps:* the money check that Week already offers. *Signals:* on
+budget this week; savings balance monthly. *Simulation:* arithmetic: months of expenses covered,
+months to the goal at the planned rate; a flag when fixed costs exceed income. *Limits:* no
+investment, tax, debt or product advice of any kind.
+
+**Home** ○ — *Model:* living situation, who shares the chores, recurring tasks. *Definition:* a
+cleaning and laundry rhythm, a shop-and-cook rhythm (which supports Food), an admin slot for
+paperwork and errands. *Time:* fixed weekly blocks. *Steps:* the day's task. *Signals:* done.
+*Simulation:* time budget only. *Limits:* none.
+
+### People
+
+**People** ● — *Model:* the circle (first names and roles only), last contact, what the person's data
+says about contact and mood. *Definition:* who to see and how often. *Time:* evenings and weekends.
+*Signals:* saw, messaged. *Simulation:* contact frequency; its link to mood where the person's data
+shows one. *Limits:* first names and roles only; the engine suggests contact, never what to say
+beyond an opener the person asked for.
+
+**Community** ○ — *Model:* groups the person belongs to or wants to (club, team, faith, volunteering,
+neighbourhood). *Definition:* one recurring commitment. *Time:* a weekly or monthly block.
+*Signals:* attended. *Simulation:* time budget and attendance. *Limits:* none; this area is small on
+purpose and optional.
+
+### Self
+
+**Direction** ○ — *Model:* the identity the person chose, their values in their own words, a small
+number of goals with dates. *Definition:* the who-statement, the rules and won'ts, the season and its
+three priorities (all of which exist today), plus a monthly look-back. *Time:* minutes a week, an
+hour a month. *Signals:* rules kept (already tracked), a monthly rating of "is this the right
+direction". *Simulation:* rules kept, progress of each goal's own area. *Limits:* the engine holds the
+person's direction and reflects it back; it does not supply one.
+
+**Leisure** ○ — *Model:* what the person does for fun and for rest, and what they have stopped doing.
+*Definition:* protected time for at least one hobby and one full rest window a week. *Time:* whatever
+the week has left after the fixed blocks, with a protected minimum. *Signals:* did it; was it
+restoring. *Simulation:* free time left after everything else; a flag when a definition leaves none.
+*Limits:* none.
+
+**Limits** ● — *Model:* drinks, vices, phone use. *Definition:* the drink limit, vice rules, phone-down
+time, daytime phone rules. *Time:* none; it constrains other areas. *Signals:* drinks, phone down,
+vices. *Simulation:* the existing links to sleep, mood and training. *Limits:* dependence is "talk to
+a doctor"; gambling harm points to a help line where the person's country has one.
+
+## 5. How the areas work together
+
+- **Shared time.** Career fixes the frame; Sleep is paid first; Training, Learning, Home, People,
+  Community and Leisure compete for what is left. The rehearsal shows the week as hours per area.
+- **Shared causes.** The links the engine already finds in a person's own days (sleep → energy,
+  drinks → next-day mood) extend to the new signals once they are logged (overwork → sleep, contact →
+  mood, reading → nothing claimed until the data shows it).
+- **One priority at a time.** The person's ranked objectives decide which areas the engine works on
+  first. Areas that are off still occupy their time in the budget; they are just not coached.
+- **Identity cuts across.** "Shredded and intellectual" is not an area: it switches on Food, Training
+  and Learning, and sets their definitions.
+
+## 6. What this is not
+
+The engine organises, schedules, measures and reflects. In Health, Money, Career and Mood it does not
+advise: no diagnosis, no medication, no financial products, no therapy. Where a situation needs a
+professional, the engine says so and stops.
+
+## Sources
+
+- [WHOQOL-BREF: development of the instrument (PubMed)](https://pubmed.ncbi.nlm.nih.gov/9626712/)
+- [WHOQOL-BREF and scoring instructions (University of Washington)](https://depts.washington.edu/seaqol/docs/WHOQOL-BREF%20and%20Scoring%20Instructions.pdf)
+- [OECD Better Life Index](https://www.oecd.org/en/data/tools/oecd-better-life-index.html) and [what the index is](https://oecdbetterlifeindex.org/about/better-life-initiative)
+- [Gallup: the five essential elements of well-being](https://www.gallup.com/workplace/237020/five-essential-elements.aspx)
+- [PERMA theory of well-being (University of Pennsylvania)](https://ppc.sas.upenn.edu/learn-more/perma-theory-well-being-and-perma-workshops)
+- [American Time Use Survey: concepts](https://www.bls.gov/opub/hom/atus/concepts.htm) and [activity lexicon](https://www.bls.gov/tus/lexicons/lexiconnoex2024.pdf)
