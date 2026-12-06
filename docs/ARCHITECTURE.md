@@ -83,7 +83,7 @@ The app uses a `HashRouter`. Routes are declared in `frontend/src/App.jsx`.
 | `/settings` | `Settings.jsx` | `settings` |
 
 Anything else redirects to `/today`. The tab bar (`components/TabBar.jsx`) shows Today, Week,
-Gym, System and Know; area pages count as System, and Settings is reached from the gear in the
+System, Gym and Know, all equal; area pages count as System, and Settings is reached from the gear in the
 page header (`components/Header.jsx`).
 
 The engine was ported from a prototype that named its views with ids, and engine code still

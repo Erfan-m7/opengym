@@ -22,11 +22,11 @@ export default function TabBar() {
   const state = usePeak()
   if (!user && !isGuest) return null
   const cur = tabOf(loc.pathname)
-  // A guided workout in progress (state.gym.active) turns the centre button into "Resume".
+  // A guided workout in progress (state.gym.active) turns the Gym tab into "Resume".
   const running = !!(state.gym && state.gym.active)
 
-  const Tab = ({ k, icon, label }) => (
-    <button className={cur === k ? 'on' : ''} aria-current={cur === k ? 'page' : undefined} onClick={() => navigate('/' + k)}>
+  const Tab = ({ k, icon, label, to = '/' + k, className = '' }) => (
+    <button className={(cur === k ? 'on ' : '') + className} aria-current={cur === k ? 'page' : undefined} onClick={() => navigate(to)}>
       <Icon name={icon} /><span>{label}</span>
     </button>
   )
@@ -35,12 +35,10 @@ export default function TabBar() {
     <nav id="tabbar" aria-label="Sections">
       <Tab k="today" icon="checkCircle" label="Today" />
       <Tab k="week" icon="calendar" label="Week" />
-      <button className={'start' + (cur === 'gym' ? ' on' : '') + (running ? ' rec' : '')} aria-current={cur === 'gym' ? 'page' : undefined}
-        onClick={() => navigate(running ? '/gym/workout' : '/gym')}>
-        <span className="cir"><Icon name={running ? 'play' : 'dumbbell'} /></span>
-        <span>{running ? 'Resume' : 'Gym'}</span>
-      </button>
       <Tab k="system" icon="network" label="System" />
+      {running
+        ? <Tab k="gym" icon="play" label="Resume" to="/gym/workout" className="rec" />
+        : <Tab k="gym" icon="dumbbell" label="Gym" />}
       <Tab k="know" icon="book" label="Know" />
     </nav>
   )
