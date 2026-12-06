@@ -88,3 +88,19 @@ a.ar-row:active{background:var(--surface-2)}
 .ar-pace{max-width:76ch}
 .ar-foot{max-width:76ch;padding:4px 4px 0}
 .ar-foot a,.pk-note a,.sect-f a{color:var(--acc-text)}
+
+/* a section of the playbook that opens: Later, In place */
+.ar-fold{margin-bottom:22px}
+.ar-fold>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 14px;
+  background:var(--surface);border-radius:var(--r-card);cursor:pointer;list-style:none;
+}
+.ar-fold>summary::-webkit-details-marker{display:none}
+.ar-fold>summary .sect-t{margin:0;padding:0;color:var(--label);font-weight:600}
+.ar-fold>summary .pk-tiny{margin-left:auto}
+.ar-fold>summary::after{
+  content:'';width:8px;height:8px;border-right:1.6px solid var(--label-3);border-bottom:1.6px solid var(--label-3);
+  transform:rotate(45deg);margin-top:-4px;flex:none;
+}
+.ar-fold[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.ar-fold[open]>summary{margin-bottom:10px}

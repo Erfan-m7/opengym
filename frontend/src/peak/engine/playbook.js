@@ -317,7 +317,7 @@ function card(e, bucket, live, def, who) {
 
 /** Everything the Playbook page shows.
     → {live, perWeek, pace: sentence, slotsNote: sentence | '',
-       sections: [{id: 'now' | 'next' | 'later' | 'inPlace', t, sub, empty: sentence, cards: [card]}],
+       sections: [{id: 'now' | 'next' | 'later' | 'inPlace', t, sub, empty: sentence, cards: [card], fold?, countTxt}],
        switchOn: [card], count} */
 export function playbookModel({now = new Date()} = {}) {
   const pb = playbook({now}), live = pb.live, def = live ? config() : null, who = person()
@@ -332,12 +332,13 @@ export function playbookModel({now = new Date()} = {}) {
     live, perWeek: n,
     pace: `${NUM_WORD[n] || n} new ${n === 1 ? 'thing' : 'things'} a week${live ? ', from your plan’s pace' : ''}. Starting everything at once rarely holds, so the list is staggered: ${word} now, ${word} next week, the rest later.`,
     slotsNote,
+    // fold: the page shows the section closed, behind its count, so Now and Next stay in view
     sections: [
       {id: 'now', t: 'Now', sub: 'This week', empty: slotsNote || 'Nothing new to start in the areas you are working on.', cards: cards(pb.now, 'now')},
       {id: 'next', t: 'Next', sub: 'Next week', empty: '', cards: cards(pb.next, 'next')},
-      {id: 'later', t: 'Later', sub: 'After that', empty: '', cards: cards(pb.later, 'later')},
-      {id: 'inPlace', t: 'In place', sub: 'Already running', empty: 'Nothing yet. What you start shows here.', cards: cards(pb.inPlace, 'inPlace')},
-    ],
+      {id: 'later', t: 'Later', sub: 'After that', empty: '', cards: cards(pb.later, 'later'), fold: true},
+      {id: 'inPlace', t: 'In place', sub: 'Already running', empty: 'Nothing yet. What you start shows here.', cards: cards(pb.inPlace, 'inPlace'), fold: true},
+    ].map(x => Object.assign(x, {countTxt: `${x.cards.length} ${x.cards.length === 1 ? 'play' : 'plays'}`})),
     switchOn: cards(pb.switchOn, 'switchOn'),
     count: pb.now.length + pb.next.length + pb.later.length + pb.inPlace.length,
   }

@@ -19,13 +19,19 @@ export default function Playbook() {
   useArrive()
   const m = playbookModel()
   const [now, next, later, inPlace] = m.sections
-  const section = s => (
+  const section = s => (s.fold && s.cards.length ? (
+    // a long list that is not for this week: closed until asked for
+    <details className="ar-fold" key={s.id}>
+      <summary><span className="sect-t">{s.t}</span><span className="pk-tiny">{s.sub} · {s.countTxt}</span></summary>
+      <div className="ar-plays">{s.cards.map(c => <PlayCard key={c.id} c={c} showArea />)}</div>
+    </details>
+  ) : (
     <Sec title={s.t} note={s.cards.length ? s.sub : null} key={s.id}>
       {s.cards.length
         ? <div className="ar-plays">{s.cards.map(c => <PlayCard key={c.id} c={c} showArea />)}</div>
         : <p className="pk-note">{s.empty}</p>}
     </Sec>
-  )
+  ))
   return <>
     <Header title="Playbook" subtitle="Cheapest, soonest and longest-lasting first." />
     <SysNav cur="playbook" />

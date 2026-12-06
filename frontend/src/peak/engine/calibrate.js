@@ -165,7 +165,9 @@ const in10 = p => `${Math.round(p * 10)} times in 10`
 export function calibrationModel({now = new Date()} = {}) {
   const m = modelNow(), n = fin(m.n) && m.n ? m.n : loggedDays(key(now))
   if (!(fin(m.n) && m.n >= CALIBRATE.minDays)) {
-    return {n, known: false, at: '', lines: [`The engine has ${n} ${n === 1 ? 'day' : 'days'} of your logs. It starts learning your own rates at ${CALIBRATE.minDays}; until then it uses published averages.`], rows: []}
+    return {n, known: false, at: '', rows: [], lines: [n >= CALIBRATE.minDays
+      ? `The engine has ${n} days of your logs and learns your own rates from them at the next rehearsal or weekly review.`
+      : `The engine has ${n} ${n === 1 ? 'day' : 'days'} of your logs. It starts learning your own rates at ${CALIBRATE.minDays}; until then it uses published averages.`]}
   }
   const lines = [`The engine knows you from ${m.n} days.`], rows = []
   const rates = Object.entries(obj(m.adherence)).filter(([id, p]) => STEP_T[id] && fin(p)).sort((a, b) => a[1] - b[1])

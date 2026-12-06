@@ -33,7 +33,7 @@ import { SPLIT_FOR, SPLITS, PLAN_BOUNDS } from './plan.js'
 import { areaOrder } from './schedule.js'
 import { draftOf, config, person, setDraftSim, goLiveBlock, setChangeSim } from './commands.js'
 import { simulate, changeSim, trainSlot, SIM_RULES, NOTE } from './simulate.js'
-import { observed, modelNow } from './calibrate.js'
+import { observed, modelNow, learn } from './calibrate.js'
 
 export const TUNE_ROUNDS = 8
 export const REMEDIES = ['move', 'shorten', 'drop-day', 'raise-kcal', 'widen-sleep', 'read', 'area-off', 'phase', 'fix']
@@ -162,7 +162,7 @@ export function tune(config, person, model, opts = {}) {
 
 /* ---------- the command ---------- */
 
-/** Rehearse the draft: tune it against the person's own logs and store the simulation, what was
+/** Rehearse the draft: learn from the logs (calibrate.js), tune the draft and store the simulation, what was
     adjusted and the readiness on it (commands.js setDraftSim). The same draft and logs give the
     same result. → {ok: true, readiness, tuning, rounds, flags: n, blocked: [{id, path, text}],
     canStart, why: '' | the sentence that stops it} | {error}
@@ -171,6 +171,7 @@ export function rehearse({weeks = SIM_RULES.weeks, now = new Date(), loadOf} = {
   const d = draftOf()
   if (!d) return {error: 'There is no plan to rehearse. Build one first.'}
   if (d.stale) return {error: 'Your answers changed since this plan was built. Build it again first.'}
+  learn({now})                                         // the person's own rates first, where the logs have them
   const t = tune(d.config, person(), modelNow(), Object.assign({weeks, loadOf}, observed({now})))
   const tuning = d.tuning.concat(t.tuning)
   const r = setDraftSim(t.sim, tuning, t.sim.readiness, t.tuning.length ? {config: t.config} : {})
@@ -204,7 +205,7 @@ export function simulateChange(change, {now = new Date()} = {}) {
 /* ---------- the page ---------- */
 
 // hours as the page writes them: "56 h", "7 h 20", "6 h"
-const hTxt = h => { const m = Math.round(h * 60); return h >= 10 || m % 60 === 0 ? Math.round(h) + ' h' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
+const hTxt = h => { const m = Math.round(h * 60); return m > 0 && m < 60 ? m + ' min' : h >= 10 || m % 60 === 0 ? Math.round(h) + ' h' : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` }
 const CORE_T = {strength: 'Strength', energy: 'Energy', mood: 'Mood', sleep: 'Sleep', weight: 'Body weight'}
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '')
 
