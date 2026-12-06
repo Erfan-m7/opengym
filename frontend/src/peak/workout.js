@@ -513,23 +513,39 @@ export function workoutToLifts(workout, {overwrite = false} = {}) {
   return written
 }
 
-// Peak's next target for each row, read from the lift log as it stands (the rows must be in it)
+// the program lift a slot-less main entry stands for: this session's first, else any session's
+function liftOfEntry(e, session) {
+  const S = sessionOf(session), is = m => !m.slot && m.exId === e.id
+  return (S && S.main.find(m => is(m) && m.id === e.lift)) || program().sessions.flatMap(x => x.main).find(is) || null
+}
+
+/* Peak's next target for each lift just done. Lift-log rows are read from the lift log as it stands
+   (the rows must be in it); the program's lifts without a slot are read from the workout itself
+   (it must be in state.gym.workouts). `key` tells the rows apart in a list. */
 function nextTargets(workout, rows) {
   const nk = key(addDays(fromKey(workout.d), 1))
-  return rows.map(r => {
+  const out = rows.map(r => {
     const m = liftSpec(r.slot, r.ex, workout.session), t = exTarget(m, nk, null)
     return {
-      slot: r.slot, ex: r.ex, id: exIdOf(r.ex), logged: liftTxt(r),
+      key: r.slot, slot: r.slot, ex: r.ex, id: m.exId || exIdOf(r.ex), logged: liftTxt(r),
       target: t, txt: tgtTxt(t), why: whyOf(t, m, r),
     }
   })
+  for (const e of workout.entries || []) {
+    if (e.kind !== 'main' || !e.lift || e.slot || e.timed) continue
+    const m = liftOfEntry(e, workout.session), s = workSet(e.sets)
+    if (!m || !s || !s.sets || out.some(x => x.key === 'x-' + m.id)) continue
+    const r = {ex: m.ex, kg: s.kg, reps: s.reps, sets: s.sets}, t = exTarget(m, nk, null)
+    out.push({key: 'x-' + m.id, lift: m.id, ex: m.ex, id: m.exId, logged: liftTxt(r), target: t, txt: tgtTxt(t), why: whyOf(t, m, r)})
+  }
+  return out
 }
 
 // the finished form of a workout in progress
 function finished(A, end) {
   const entries = A.entries.filter(e => e.sets.some(s => s.done)).map(e => {
     const o = {id: e.id, kind: e.kind}
-    for (const f of ['slot', 'ex', 'label', 'name', 'timed']) if (e[f]) o[f] = e[f]
+    for (const f of ['slot', 'lift', 'ex', 'label', 'name', 'timed']) if (e[f]) o[f] = e[f]
     if (e.target) {
       const t = e.target
       o.target = Object.assign({sets: t.sets, lo: t.lo, hi: t.hi}, t.sec ? {sec: t.sec} : {reps: t.reps}, t.kg ? {kg: t.kg} : null, t.adj ? {adj: t.adj} : null)
@@ -551,13 +567,16 @@ export function finishPreview(now = Date.now()) {
   const A = activeWorkout()
   if (!A) return null
   const w = finished(A, now), rows = liftRows(w), p = workoutProgress(A)
-  // next targets come from the lift log, so the rows go in for the length of this call
-  const had = Object.hasOwn(state.lifts, w.d), old = state.lifts[w.d]
+  // next targets come from the lift log and the workout history, so the rows and the workout go in
+  // for the length of this call
+  const had = Object.hasOwn(state.lifts, w.d), old = state.lifts[w.d], ws = G().workouts
   let next = []
   try {
     state.lifts[w.d] = Object.assign({}, old, Object.fromEntries(rows.map(r => [r.slot, r])))
+    ws.push(w)
     next = nextTargets(w, rows)
   } finally {
+    if (ws[ws.length - 1] === w) ws.pop()
     if (had) state.lifts[w.d] = old
     else delete state.lifts[w.d]
   }
@@ -576,8 +595,13 @@ export function finishWorkout() {
     save()
     return {workout: null, lifts: [], next: [], stats: {sets: 0, exercises: 0, ms: 0}}
   }
+  // what really happened replaces a "Done, as planned" session filed for the day
+  unlogPlanned(w.d, {keepLifts: true})
   g.workouts.push(w)
   const lifts = workoutToLifts(w, {overwrite: true})
+  // a session whose lifts all keep their history in the workout still counts as a lifting day:
+  // the rotation (sessionFor) and "logged today" read the lift log
+  if (!state.lifts[w.d] && w.entries.some(e => e.kind === 'main' && e.lift && (workSet(e.sets) || {}).sets)) state.lifts[w.d] = {}
   const next = nextTargets(w, lifts)
   save()
   return summary(w, lifts, next)

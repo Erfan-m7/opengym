@@ -6,14 +6,15 @@ centre**. The Mentor is no longer the feature. The Engine is.
 
 ## 1. The requirement, restated
 
-> Peak System is an engine whose job is to run one person's life.
+> Peak System is an engine whose job is to run one person's life, and to make that person a high
+> performer: well above average, with the benefits arriving early enough to compound.
 > It holds a model of the person and a definition of how their days, weeks and training should go.
 > Before it guides anyone, it **rehearses** that definition in simulation and corrects it until it holds
 > up. Then it guides the real person, watches what actually happens, and keeps correcting.
 > All capability lives in the engine. The **Mentor** is how a person talks to it: the place to tell
 > it who they are and what they want, and the only way to change how it runs.
 
-Five statements follow from that, and each one is a rule for the code.
+Six statements follow from that, and each one is a rule for the code.
 
 1. **One engine, one definition.** Everything the app does for a person comes from a single
    definition held by the engine: targets, schedule, training program, rules, which screens show
@@ -27,10 +28,14 @@ Five statements follow from that, and each one is a rule for the code.
 4. **The Mentor has no powers of its own.** Whatever the Mentor does, by form, button or
    conversation with Claude, is a command to the engine. If the engine cannot do it, the Mentor
    cannot do it. If Claude is unavailable, the same commands are available as forms and buttons.
-5. **The whole of life, not training.** The engine covers sixteen areas in five groups (Body, Mind,
-   Work, People, Self), defined in `docs/research/life-areas.md`. Training is one of them. Every area
+5. **The whole of life, not training.** The engine covers eighteen areas in six groups (Body, Mind,
+   Edge, Work, People, Self), defined in `docs/research/life-areas.md`. Training is one of them. Every area
    is built the same way, and every hour of the week belongs to exactly one area, so the engine can
    tell when a life as planned does not fit into a week.
+6. **Invest for return, soonest first.** Time, energy, attention and money are capital. Everything the
+   engine can recommend is a *play* with a cost, a benefit, a time to first benefit, a duration and an
+   evidence grade (`docs/research/high-performer.md`). The engine starts what is cheap, fast and
+   compounding first, a few at a time, and never trades sleep or health for output.
 
 ## 2. The engine's life cycle
 
@@ -84,13 +89,14 @@ owning decisions: they read the definition.
 
 ## 4. Areas
 
-Sixteen areas, each a small module in `engine/areas/` with the same seven faces
+Eighteen areas, each a small module in `engine/areas/` with the same eight faces
 (`docs/research/life-areas.md` section 3):
 
 | Group | Areas |
 | --- | --- |
-| Body | Sleep · Training · Food · Health · Looks |
-| Mind | Focus · Learning · Mood |
+| Body | Sleep · Training · Food · Health · Presentation |
+| Mind | Focus · Mood |
+| Edge | Learning · Communication · AI leverage |
 | Work | Career · Money · Home |
 | People | People · Community |
 | Self | Direction · Leisure · Limits |
@@ -106,14 +112,18 @@ area = {
   fields                   → the check-in fields it logs
   simulate(def, ctx)       → {series?, outcomes?, flags}         projections and what can go wrong
   review(def, logs)        → proposals from the person's own data
+  plays                    → [{id, t, cost: {minutes, money, effort}, benefit, first /* days */,
+                               lasts: 'fades' | 'holds' | 'compounds', evidence, start(def) → ops}]
   limits                   → what the engine must not do here, as text shown to the person
 }
 ```
 
 Eight areas exist today as `LIFE` entries with goals, check-in fields, coaching rules and evidence
 (sleep, train, fuel, focus, mood, people, limits, looks). They are wrapped, not rewritten: the area
-module delegates to the existing code and adds the faces it lacks (`blocks`, `simulate`). The eight
-new areas (health, learning, career, money, home, community, direction, leisure) are written against
+module delegates to the existing code and adds the faces it lacks (`blocks`, `simulate`, `plays`);
+Looks widens into Presentation. The ten
+new areas (health, learning, communication, AI leverage, career, money, home, community, direction,
+leisure) are written against
 the interface directly, starting plain: the person's own numbers, arithmetic, and no claims the guide
 does not support.
 
@@ -122,6 +132,12 @@ first, fixed blocks (work, commute, appointments) next, then the rest in the ord
 priorities. The total cannot exceed 168 hours; what is left is reported as free time, and Leisure has
 a protected minimum. A definition that does not fit fails rehearsal with a flag on the area that
 overflows.
+
+**The playbook.** `engine/playbook.js` ranks every area's plays for this person (low cost, large
+benefit, early first benefit, compounding, firm evidence; multipliers such as sleep first) and
+staggers them by the person's pace. The plan a person rehearses is the top of that list turned into
+a definition; the rest is what the engine proposes next. The existing Protocol (habits ranked by
+return) is the playbook's seed.
 
 **Advice stops where a professional starts.** Health organises care and never gives it. Money does
 arithmetic on the person's own numbers and never recommends a product. Career protects time and
@@ -147,8 +163,8 @@ state.mentor = {chat: [{role: 'you' | 'mentor', text, at, changes?: [id]}]}   //
 
 The definition (`config`) is the object `MENTOR_PLAN` §11.2 calls the plan — `food`, `sleep`, `train`,
 `day`, `identity`, `layout`, `why` — plus `areas: {[areaId]: {on, ...that area's values}}` for the
-areas that section did not cover (health, learning, career, money, home, community, direction,
-leisure), and `policy` for the engine settings that are constants in code
+areas that section did not cover (health, learning, communication, AI leverage, career, money, home,
+community, direction, leisure), and `policy` for the engine settings that are constants in code
 today and that the Mentor should be able to change: progression (`deloadPct`, `stallSessions`),
 adherence assumed in simulation, and how many new habits may start in one week.
 
@@ -180,6 +196,10 @@ Deterministic and pure: `simulate(config, person, model, {weeks = 12})` returns
 - **Adherence.** The chance each step is done: the person's own rate once `calibrate` has data, a
   prior by pace and number of new habits before that. Too many new habits at once is a flag whose
   fix is to phase them in.
+- **Return over time.** For anything that accumulates (hours practised, pages read, money saved) the
+  totals at the horizon, and the same totals if the person started a year later. Hours and amounts
+  only; no invented income figures. The first two weeks must contain plays whose first benefit falls
+  inside them, or rehearsal flags the plan as slow to pay.
 - **Outcomes.** Strength, energy, mood, sleep at the horizon with low and high estimates, from the
   curves already in `sim.js`, scaled by expected adherence. Same hedged wording as the current
   simulator: ranges from research, not a promise.
@@ -216,7 +236,7 @@ plain words ("your weight is moving slower than predicted, so the engine now ass
 | --- | --- | --- |
 | **Today** | The engine guiding | The day it laid out, in the layout it chose |
 | **Mentor** | The interface | Conversation, profile, proposals, the week (plan and review) |
-| **System** | The engine itself | Overview (state, readiness, drift, the week as hours per area), **Rehearsal / Simulate** (the rehearsal run, what-if, the AI twin), the sixteen Areas (Gym is Training's workspace, Him is Direction's), Know |
+| **System** | The engine itself | Overview (state, readiness, drift, the week as hours per area), **Rehearsal / Simulate** (the rehearsal run, what-if, the AI twin), the eighteen Areas (Gym is Training's workspace, Him is Direction's), the Playbook, Know |
 
 First run: Today offers "Set up with your Mentor" (and "Quick start" with the defaults). Intake →
 rehearsal page → Go live.
@@ -241,8 +261,9 @@ rehearsal page → Go live.
 2. **Engine core:** move the above into `engine/`, add `config`, the area interface and registry,
    `schedule` with the weekly time budget, `commands`, `project`, the `state.engine` shape, and
    `dayPlan` reading the schedule. Everything existing still passes.
-3. **Areas:** wrap the eight existing areas; write the eight new ones (model, definition, blocks,
-   steps, check-in fields, simulation, review rules, limits) and their pages in System.
+3. **Areas and playbook:** wrap the eight existing areas (Looks widens into Presentation); write the
+   ten new ones (model, definition, blocks, steps, check-in fields, simulation, review rules, plays,
+   limits) and their pages in System; rank the plays into the playbook.
 4. **Simulation:** `simulate`, `tune`, `calibrate`, `review`, and the Rehearsal page in System,
    including the week shown as hours per area.
 5. **Mentor interface:** intake across all areas, home, proposals with before/after, Settings and Him

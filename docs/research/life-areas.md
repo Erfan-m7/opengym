@@ -28,7 +28,9 @@ against the WHOQOL-BREF manual before being quoted anywhere user-facing.
 
 ## 2. The engine's areas
 
-Sixteen areas in five groups. Eight exist in the app today (marked ●); eight are new (○).
+Eighteen areas in six groups. Eight exist in the app today (marked ●); ten are new (○). The
+**Edge** group and the widening of Looks into Presentation come from the engine's aim, set out in
+`high-performer.md`: a person who is well above average, with the benefits arriving early.
 
 | Group | Area | In one line |
 | --- | --- | --- |
@@ -36,10 +38,12 @@ Sixteen areas in five groups. Eight exist in the app today (marked ●); eight a
 | | ● Training | Strength, conditioning, sport and daily movement |
 | | ● Food | Enough energy and protein, mostly real food |
 | | ○ Health | Looking after the body beyond training: check-ups, teeth, eyes, injuries, medication routines |
-| | ● Looks | Skin, grooming, how you present |
+| | ● Presentation | Skin, grooming and outfits: how you are received (today's Looks, widened) |
 | **Mind** | ● Focus | Attention, deep work, energy through the day |
-| | ○ Learning | Reading, study and building skills |
 | | ● Mood | How you feel, stress, and what to do when it dips |
+| **Edge** | ○ Learning | What you study and, above all, how: the techniques that make learning fast |
+| | ○ Communication | Writing, speaking, presenting, persuading, listening |
+| | ○ AI leverage | Using AI well on real work, checking it, and building with it |
 | **Work** | ○ Career | Your job, studies or business: the work itself and where it is going |
 | | ○ Money | Earning, spending, saving, and the safety margin |
 | | ○ Home | Where you live and the admin of a life: chores, cooking, errands, paperwork |
@@ -63,13 +67,13 @@ Every area of every framework lands somewhere:
 | Framework area | Engine area |
 | --- | --- |
 | WHOQOL physical | Sleep, Training, Health, Career (work capacity) |
-| WHOQOL psychological | Mood, Looks (body image), Learning, Direction (beliefs) |
+| WHOQOL psychological | Mood, Presentation (body image), Learning, Direction (beliefs) |
 | WHOQOL social | People |
 | WHOQOL environment | Money, Home, Health (care), Learning (skills), Leisure |
 | OECD housing, environment, safety | Home |
 | OECD income | Money |
 | OECD jobs, work-life balance | Career, Leisure |
-| OECD education | Learning |
+| OECD education | Learning, Communication, AI leverage |
 | OECD community, civic engagement | People, Community |
 | OECD health | Body group |
 | OECD life satisfaction | Direction, Mood |
@@ -78,11 +82,11 @@ Every area of every framework lands somewhere:
 | PERMA engagement | Focus, Leisure |
 | PERMA relationships | People |
 | PERMA meaning | Direction, Community |
-| PERMA accomplishment | Career, Learning, Training |
-| Time use: personal care | Sleep, Looks, Health |
+| PERMA accomplishment | Career, Learning, Communication, AI leverage, Training |
+| Time use: personal care | Sleep, Presentation, Health |
 | Time use: household, purchases | Home |
 | Time use: caring for others | People |
-| Time use: work / education | Career / Learning |
+| Time use: work / education | Career / Learning, Communication, AI leverage |
 | Time use: eating and drinking | Food |
 | Time use: socialising, leisure | People, Leisure |
 | Time use: sports and exercise | Training |
@@ -92,7 +96,7 @@ Every area of every framework lands somewhere:
 
 ## 3. What every area gives the engine
 
-An area is not a screen. It is a part of the engine with the same seven faces, so that adding or
+An area is not a screen. It is a part of the engine with the same eight faces, so that adding or
 deepening an area never needs a new kind of code.
 
 | Face | Question it answers | Example: Money |
@@ -103,6 +107,7 @@ deepening an area never needs a new kind of code.
 | **Steps** | What does Today ask for? | "Money check" on the review day |
 | **Signals** | What does the person log, and how cheaply? | One tap: on budget this week? One number a month: savings |
 | **Simulation** | What does the engine project, and what can go wrong? | Months of runway, time to goal; flag when fixed costs exceed income |
+| **Plays** | What can be done here, ranked by return? (cost, benefit, first benefit, how long it lasts, evidence: see `high-performer.md` §4) | A weekly ten-minute check; a three-month safety margin; a self-investment budget |
 | **Limits** | Where must the engine stop? | No investment advice, no product recommendations |
 
 The time face is what makes the areas one system. The engine keeps a **weekly time budget**: every
@@ -113,7 +118,7 @@ whose areas ask for more hours than the week has.
 ## 4. The areas, defined
 
 Depth differs on purpose. The eight existing areas are already deep (goals, coaching rules from the
-person's own logs, evidence from the guide). The eight new ones start with the seven faces filled in
+person's own logs, evidence from the guide). The ten new ones start with the eight faces filled in
 plainly, using the person's own numbers and arithmetic, and no claims the guide does not support.
 
 ### Body
@@ -141,9 +146,13 @@ physiotherapy routine at its time; "book the dentist" when overdue. *Signals:* d
 *Simulation:* nothing is projected; overdue items are flags. *Limits:* this area **organises** care
 and never gives it: no diagnosis, no doses, no interpretation of symptoms or results.
 
-**Looks** ● — *Model:* skin checks, routine. *Definition:* morning and evening routine, sunscreen
-rule; grooming cadence (haircut, shave). *Time:* minutes a day. *Signals:* routine done. *Simulation:*
-adherence only. *Limits:* prescription options are "ask a doctor"; photos are never stored.
+**Presentation** ● (today's Looks, widened) — *Model:* skin checks, routine; what the person wears
+for work and for going out, and what they think is missing. *Definition:* morning and evening
+routine, sunscreen rule; grooming cadence (haircut, shave); a short wardrobe list (what fits, what to
+replace, what to add) with a budget drawn from Money. *Time:* minutes a day; an hour or two when the
+wardrobe is sorted. *Signals:* routine done; items done. *Simulation:* adherence; the wardrobe as a
+one-off cost. *Limits:* prescription options are "ask a doctor"; photos are never stored; no brands,
+shops or products are recommended.
 
 ### Mind
 
@@ -152,23 +161,47 @@ focus blocks (when, how long), caffeine timing. *Time:* inside work hours, which
 Career. *Signals:* energy, focus block done. *Simulation:* deep-work hours a week. *Limits:* attention
 problems that persist are "see a doctor".
 
-**Learning** ○ — *Model:* what the person wants to learn, how they like to learn, time available.
-*Definition:* reading minutes a day and when; a study routine using the two techniques the guide
-rates highly (self-testing and spaced practice). *Time:* a daily block. *Steps:* read; a weekly
-recall session. *Signals:* minutes read, pages or chapters, one line on what was learned.
-*Simulation:* arithmetic only: minutes a day → hours and books a year at the person's own pace.
-*Limits:* none beyond honesty about what is arithmetic.
-
 **Mood** ● — *Model:* mood and stress history, what lifts and lowers them in this person's own data.
 *Definition:* daylight, movement and contact rules; a stress routine. *Time:* small, spread through
 the day. *Signals:* mood, stress. *Simulation:* the existing links and outcome ranges. *Limits:* low
 mood for two weeks is "see a GP"; the crisis message stays as it is.
 
+### Edge
+
+**Learning** ○ — *Model:* what the person wants to learn and why, how they study now, time
+available. *Definition:* a daily study or reading block and when; the method: recall before
+rereading, sessions spaced out, practice with feedback, an AI tutor used to quiz and explain rather
+than to hand over answers. *Time:* a daily block. *Steps:* study; a short recall of yesterday's
+material; a weekly review of the week's. *Signals:* minutes, what was covered, one line recalled from
+memory. *Simulation:* arithmetic: minutes a day → hours a year, and what starting now adds up to
+against starting in a year. *Plays:* switch rereading for recall; space sessions; one hard problem a
+day. *Limits:* nothing is claimed about results beyond what the techniques' own evidence supports.
+
+**Communication** ○ — *Model:* where the person writes and speaks (work, study, online), what they
+find hard, anything coming up (a talk, an interview, a negotiation). *Definition:* a small daily
+writing habit, a weekly speaking repetition, feedback from a person or an AI on one piece a week.
+*Time:* ten to twenty minutes a day. *Steps:* write; rehearse aloud before anything that matters.
+*Signals:* did it; one thing changed after feedback. *Simulation:* repetitions accumulated; the time
+budget. *Plays:* write one clear paragraph a day; record and replay one explanation a week; ask for
+specific feedback. *Limits:* the engine gives structure and feedback on clarity; it does not write
+the person's messages to other people for them unless they ask.
+
+**AI leverage** ○ — *Model:* which AI tools the person uses and for what, what their work consists
+of, what they would like to hand over. *Definition:* one real task a day done with AI and checked; a
+weekly small build or automation; a list of tasks tried and what worked. *Time:* inside work or study
+hours, plus an hour a week. *Steps:* today's task with AI; verify before using. *Signals:* tried,
+worked, time saved by the person's own estimate. *Simulation:* hours a week freed by the person's own
+estimates, shown as an estimate. *Plays:* use it daily on real work; always check; learn to state
+the task precisely. *Limits:* output is the person's responsibility; confidential or other people's
+personal data stays out of tools that are not approved for it.
+
 ### Work
 
 **Career** ○ — *Model:* what the person does (job, study, business), hours, schedule, a goal for the
-next six to twelve months, how satisfied they are. *Definition:* work hours as fixed blocks; the one
-priority of the week (which the app already has); hours a week on the goal. *Time:* the second
+next six to twelve months, how satisfied they are, any course, degree or certificate they are taking
+or weighing. *Definition:* work hours as fixed blocks; the one priority of the week (which the app
+already has); hours a week on the goal. An education option is laid out as an investment: what it
+costs in money and hours, how long it takes, and what the person says it unlocks. *Time:* the second
 largest block of the week, and the one everything else is arranged around. *Steps:* start and stop
 work; the focus block on the week's priority; a weekly review question. *Signals:* priority done;
 hours over; satisfaction, monthly. *Simulation:* work hours against everything else (overwork shows
@@ -176,7 +209,8 @@ up as lost sleep or training); weeks of progress on the goal at the planned hour
 career advice; the engine protects the time and tracks the goal the person set.
 
 **Money** ○ — *Model:* income, fixed costs, typical spending, savings, debts, one goal, all entered
-by the person. *Definition:* savings rate or amount, a weekly check, a monthly review. *Time:* ten
+by the person. *Definition:* savings rate or amount, a weekly check, a monthly review, and a
+self-investment budget (courses, books, tools, clothes) that Learning, Presentation and Career draw on. *Time:* ten
 minutes a week, an hour a month. *Steps:* the money check that Week already offers. *Signals:* on
 budget this week; savings balance monthly. *Simulation:* arithmetic: months of expenses covered,
 months to the goal at the planned rate; a flag when fixed costs exceed income. *Limits:* no
@@ -231,6 +265,8 @@ a doctor"; gambling harm points to a help line where the person's country has on
   first. Areas that are off still occupy their time in the budget; they are just not coached.
 - **Identity cuts across.** "Shredded and intellectual" is not an area: it switches on Food, Training
   and Learning, and sets their definitions.
+- **Return decides the order.** Within and across areas the engine starts what costs least, pays
+  soonest and keeps paying, and starts only a few things at a time (`high-performer.md` §4).
 
 ## 6. What this is not
 

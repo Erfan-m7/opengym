@@ -59,7 +59,7 @@ const SPLIT_IDS = ['full2', 'full3', 'ul4', 'ulf5', 'ppl6']
 const MAX_SESSIONS = 8, MAX_LIFTS = 8, MAX_ACC = 8, MAX_ORDER = 14
 const EX_ID = /^[A-Za-z0-9_-]{1,16}$/, KEY_ID = /^[A-Za-z0-9_-]{1,12}$/
 // one line of plain text: no control characters, single spaces, at most `max` characters
-const CTRL = /[\u0000-\u001f\u007f  ]+/g
+const CTRL = /[\u0000-\u001f\u007f\u2028\u2029]+/g
 const str = (v, max) => (typeof v === 'string' ? v.replace(CTRL, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '')
 const num = (v, lo, hi, dflt) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt)
 const int = (v, lo, hi, dflt) => Math.round(num(v, lo, hi, dflt))
