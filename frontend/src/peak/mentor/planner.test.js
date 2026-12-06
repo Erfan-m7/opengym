@@ -7,7 +7,8 @@ import {
 import { normProfile, OBJECTIVES, IDENTITIES, PACES, CHRONOTYPES, WORK_KINDS, TRAIN_TIMES, READ_TIMES } from './profile.js'
 import { layoutFor, normLayout, DEFAULT_LAYOUT } from './layout.js'
 import { CM } from '../char.js'
-import { GOALS, EQUIPS, LEVELS } from '../gymrec.js'
+import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION } from '../gymrec.js'
+import { buildProgram, SPLITS as PROGRAM_SPLITS } from './program.js'
 import { AREA_IDS, charDefaults } from '../store.js'
 
 const NOW = new Date(2026, 10, 30, 12, 0, 0)
@@ -453,6 +454,16 @@ describe('buildPlan', () => {
     expect(plan(prof({training: {daysPerWeek: 3, at: '19:30'}})).why['train.at']).toBe('The time you asked for.')
     expect(plan(TEEN).why['sleep.bed']).toMatch(/8 at least under 18/)
   })
+  it('names the splits as the program generator does, and its training section builds a program', () => {
+    expect(Object.keys(SPLITS)).toEqual(Object.keys(PROGRAM_SPLITS))
+    for (const id of Object.keys(SPLITS)) expect(SPLITS[id]).toEqual({t: PROGRAM_SPLITS[id].t, days: PROGRAM_SPLITS[id].days})
+    for (const p of [A, B, SHIFT, FREE, prof({training: {daysPerWeek: 6, equip: 'home', avoid: ['squat']}}), prof({training: {daysPerWeek: 2, equip: 'dumbbells', level: 'regular'}})]) {
+      const t = plan(p).train, g = buildProgram(t)
+      expect(g).toMatchObject({v: 1, split: t.split})
+      expect(g.sessions.length).toBeGreaterThanOrEqual(2)
+      expect(g.order.length).toBeGreaterThanOrEqual(2)
+    }
+  })
   it('2 against 6 training days', () => {
     const two = plan(prof({training: {daysPerWeek: 2}})), six = plan(prof({training: {daysPerWeek: 6}}))
     expect(two.train).toMatchObject({days: [1, 4], split: 'full2'})
@@ -520,7 +531,7 @@ describe('PLAN_PATHS', () => {
     expect(PLAN_PATHS['train.equip'].options()).toEqual(EQUIPS.map(([id, t]) => ({id, t})))
     expect(PLAN_PATHS['train.level'].options()).toEqual(LEVELS.map(([id, t]) => ({id, t})))
     expect(PLAN_PATHS['identity.areas'].options().map(o => o.id)).toEqual(AREA_IDS)
-    expect(PLAN_PATHS['train.avoid'].options().map(o => o.id)).toEqual(['squat', 'hinge', 'push', 'pull', 'press'])
+    expect(PLAN_PATHS['train.avoid'].options().map(o => o.id)).toEqual(['squat', 'hinge', 'push', 'pull', 'press', ...Object.keys(ISOLATION), 'core'])
     expect(PLAN_PATHS['identity.rules'].options().map(o => o.id).sort()).toEqual(Object.keys(CM).sort())
   })
 
@@ -737,13 +748,22 @@ describe('PLAN_PATHS', () => {
     for (const v of [[], 'x', 3, undefined]) expect(bad(c(v))).toMatch(/Cardio is/)
     expect(CARDIO_KINDS.map(k => k.id)).toEqual(['steady', 'interval'])
   })
-  it('train.avoid: lift slots', () => {
+  it('train.avoid: movements, accessories and curated exercises, as the program generator reads them', () => {
     const c = v => chk('train.avoid', v, pa, A)
     expect(c([])).toEqual(ok([]))
     expect(c(['press', 'squat', 'press'])).toEqual(ok(['squat', 'press']))
-    expect(bad(c(['jump']))).toBe('Not a known movement.')
-    expect(bad(c([1]))).toBe('Not a known movement.')
+    // 0043 is the back squat, 0585 the leg extension (gymrec GROUPS and ISOLATION)
+    expect(c(['0585', 'core', '0043', 'press', 'quads', 'squat'])).toEqual(ok(['squat', 'press', 'quads', 'core', '0585', '0043']))
+    expect(PLAN_PATHS['train.avoid'].fmt(['squat', 'quads', 'core', '0043'])).toBe('Squat, Quads, Core, Back squat')
+    expect(bad(c(['jump']))).toBe('Not a known movement or exercise.')
+    expect(bad(c(['99999']))).toBe('Not a known movement or exercise.')
+    expect(bad(c(['toString']))).toBe('Not a known movement or exercise.')
+    expect(bad(c([1]))).toBe('Not a known movement or exercise.')
     expect(bad(c('push'))).toBe('That is not a list.')
+    const many = [...new Set(Object.values(GROUPS).flatMap(g => Object.values(g.ex).flat().map(x => x.id)))].slice(0, 21)
+    expect(many).toHaveLength(21)
+    expect(bad(c(many))).toBe('20 at most.')
+    expect(c(many.slice(0, 20))).toEqual(ok(many.slice(0, 20)))
   })
 
   it('day.focus: up to two blocks of 25 to 120 minutes that do not overlap', () => {

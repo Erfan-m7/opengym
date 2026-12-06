@@ -26,7 +26,7 @@
 import { clock, toMin, pad, key } from '../util.js'
 import { AREA_IDS, CMKEYS_, SLOTS } from '../store.js'
 import { AREA } from '../core.js'
-import { GOALS, EQUIPS, LEVELS } from '../gymrec.js'
+import { GOALS, EQUIPS, LEVELS, GROUPS, ISOLATION, plainName } from '../gymrec.js'
 import { WATER_ML } from '../water.js'
 import { layoutFor, normLayout, TODAY_MODULES, SYSTEM_MODULES, SYSTEM_PAGES } from './layout.js'
 import { normProfile, profileComplete, bmiOf, isTime, cleanText } from './profile.js'
@@ -60,6 +60,7 @@ export const PLAN_BOUNDS = {
   trainDays: {lo: 2, hi: 6},
   minutes: {lo: 30, hi: 120, step: 5},
   bedGap: 120,                                         // training ends at least this long before bed
+  avoidMax: 20,                                        // movements, accessories and exercises left out
   cardio: {perWeek: {lo: 1, hi: 5}, minutes: {lo: 10, hi: 60, step: 5}},
   // sleep
   sleep: {lo: 6, hi: 10, teen: 8, caffeine: 540, phone: 30, wind: 60},
@@ -619,6 +620,16 @@ function layoutList(list, reg) {
     return yes(normLayout({[list]: v})[list])
   }
 }
+// What train.avoid may hold, as program.js buildProgram() reads it: a lift slot (every lift of that
+// movement), an accessory key (that accessory), or a curated exercise id (skipped for the next in its list).
+function avoidKinds() {
+  const ex = new Set()
+  for (const g of Object.values(GROUPS).concat(Object.values(ISOLATION))) {
+    for (const list of Object.values(obj(g.ex))) for (const x of Array.isArray(list) ? list : []) if (x && typeof x.id === 'string') ex.add(x.id)
+  }
+  return {slots: SLOTS.map(s => s[0]), acc: Object.keys(ISOLATION).concat('core'), ex}
+}
+const avoidName = id => (SLOTS.some(s => s[0] === id) ? labelOf(SLOTS, id) : id === 'core' ? 'Core' : Object.hasOwn(ISOLATION, id) ? ISOLATION[id].t : plainName(id) || String(id))
 const regs = () => [TODAY_MODULES, SYSTEM_MODULES, SYSTEM_PAGES]
 const regOf = id => regs().find(r => Object.hasOwn(r, id))
 const names = (v, reg) => (Array.isArray(v) ? v.map(id => (reg(id) || {})[id]?.t || id).join(', ') : '')
@@ -778,12 +789,16 @@ export const PLAN_PATHS = {
       if (!CARDIO_KINDS.some(k => k.id === value.kind)) return no('Not a known kind of cardio.')
       return yes({perWeek: n, minutes: m, kind: value.kind})
     }),
-  'train.avoid': P('Movements left out', 'train', 'any of squat | hinge | push | pull | press',
-    v => (Array.isArray(v) && v.length ? v.map(id => labelOf(SLOTS, id)).join(', ') : 'None'), value => {
+  'train.avoid': P('Movements left out', 'train', 'up to 20 of: a movement (squat | hinge | push | pull | press), an accessory (quads, hams, calves, …, core), or the library id of a curated exercise',
+    v => (Array.isArray(v) && v.length ? v.map(avoidName).join(', ') : 'None'), value => {
       if (!Array.isArray(value)) return no(NOT_LIST)
-      if (value.some(id => typeof id !== 'string' || !SLOTS.some(s => s[0] === id))) return no('Not a known movement.')
-      return yes(SLOTS.map(s => s[0]).filter(id => value.includes(id)))
-    }, () => SLOTS.map(([id, t]) => ({id, t}))),
+      const K = avoidKinds(), kind = id => (K.slots.includes(id) ? 0 : K.acc.includes(id) ? 1 : K.ex.has(id) ? 2 : -1)
+      if (value.some(id => typeof id !== 'string' || kind(id) < 0)) return no('Not a known movement or exercise.')
+      const v = [...new Set(value)]
+      if (v.length > PB.avoidMax) return no(`${PB.avoidMax} at most.`)
+      // movements first, in slot order; then accessories; then single exercises, as given
+      return yes(K.slots.filter(id => v.includes(id)).concat(K.acc.filter(id => v.includes(id)), v.filter(id => kind(id) === 2)))
+    }, () => SLOTS.map(([id, t]) => ({id, t})).concat(Object.keys(ISOLATION).map(id => ({id, t: ISOLATION[id].t})), {id: 'core', t: 'Core'})),
 
   'day.focus': P('Focus blocks', 'day', 'up to 2 blocks of {at HH:MM, minutes 25 to 120}; inside the waking day; not overlapping',
     v => (Array.isArray(v) && v.length ? v.map(b => `${at12(b.at)} (${b.minutes} min)`).join(', ') : 'None'), (value, plan) => {
