@@ -59,7 +59,7 @@ function fastLoss(plan, profile, W) {
   const cap = W.bw * PLAN_BOUNDS.maxLossPctWeek / 100
   if (-W.perWeek <= cap) return null
   const step = KCAL_STEP[profile.pace], k = plan.food.kcal, top = Math.round(plan.food.need / 10) * 10
-  const c = firstOk('food.kcal', [Math.min(k + step, top), top], plan, profile)
+  const c = firstOk('food.kcal', [Math.min(k + step, top)], plan, profile)
   if (!c || c.to <= k) return null
   return {
     title: `Eat ${c.to - k} kcal more`,

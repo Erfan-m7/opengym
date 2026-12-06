@@ -63,7 +63,7 @@ export const SPLITS = {
     sessions: [
       S('A', 'Session A', ['squat', 'push', 'pull'], ['hams', 'side', 'core']),
       S('B', 'Session B', ['hinge', 'press', 'pull:2'], ['quads', 'biceps', 'triceps']),
-      S('C', 'Session C', ['squat:2', 'push:2', '+pull'], ['hams', 'rear', 'calves']),
+      S('C', 'Session C', ['squat:2', 'push:2', 'pull:3'], ['hams', 'rear', 'calves']),
     ],
   },
   // each muscle twice a week: push, pull and press on upper days; squat, hinge and more leg work on lower days
@@ -141,13 +141,13 @@ function ordered(list, {level, goal, avoid}) {
   return l
 }
 
-const liftOf = (id, x, o, role, n) => {
+const liftOf = (id, x, o, role) => {
   // second lifts keep moderate reps under the strength goal, as moves that cannot be loaded heavy do
   const rx = rxFor(role.slot ? x : {kind: 'lift', high: true}, o.goal, o.level)
   return Object.assign(
     {id}, role.slot ? {slot: role.slot} : null,
     {ex: plainName(x.id), exId: x.id, sets: rx.sets, lo: rx.lo, hi: rx.hi}, loadOf(x.id),
-    {rest: restOf(rx), first: !!role.slot, n},
+    {rest: restOf(rx), first: !!role.slot},
   )
 }
 
@@ -157,7 +157,7 @@ function accOf(x, o) {
   return Object.assign(
     {name: plainName(x.id), exIds: [x.id], sets: rx.sets, lo: rx.lo * k, hi: rx.hi * k},
     timed ? {sec: 1} : null, rx.each ? {each: 'each side'} : null,
-    {rest: x.kind === 'interval' ? 60 : x.kind === 'lift' ? restOf(rx) : 30},
+    {rest: SEC[rx.rest] || parseInt(rx.rest, 10) || 30},
   )
 }
 
@@ -230,8 +230,8 @@ export function buildProgram(train) {
   }
   const mainIds = new Set(SLOT.flatMap(p => [...firsts[p]]))
 
-  const sessions = []
-  for (const tpl of T.sessions) {
+  // the lifts first, for every session, so that the accessories know which exercises are lifts
+  const sessions = T.sessions.map(tpl => {
     const used = new Set(), s = {id: tpl.id, t: tpl.t, main: [], acc: []}
     const want = tpl.acc.slice()
     for (const w of tpl.main) {
@@ -245,19 +245,22 @@ export function buildProgram(train) {
         const x = list[(n - 1) % list.length]
         if (used.has(x.id) || s.main.some(m => m.slot === p)) continue
         used.add(x.id)
-        s.main.push(liftOf(p, x, o, {slot: p}, s.main.length))
+        s.main.push(liftOf(p, x, o, {slot: p}))
       } else {
         const free = list.filter(x => !firsts[p].has(x.id) && !used.has(x.id))
         if (!free.length) continue
         const x = free[(n - 1) % free.length]
         used.add(x.id)
         mainIds.add(x.id)
-        s.main.push(liftOf(p + '2', x, o, {}, s.main.length))
+        s.main.push(liftOf(p + '2', x, o, {}))
       }
     }
     const kind = tpl.id.replace(/[AB]$/, '')
     if (o.goal === 'mobility') want.push(...(STRETCH[kind] || ['hips', 'upper']))
     if ((o.goal === 'lean' || o.goal === 'fitness') && !t.cardio) want.push('cond')
+    return {s, used, want}
+  })
+  for (const {s, used, want} of sessions) {
     for (const w of want) {
       const [k, nth] = w.split(':'), G = ISOLATION[k] || GROUPS[k]
       if (!G || out(k)) continue
@@ -271,10 +274,9 @@ export function buildProgram(train) {
       used.add(x.id)
       s.acc.push(accOf(x, o))
     }
-    sessions.push(s)
   }
 
-  for (const s of sessions) {
+  for (const {s} of sessions) {
     // a session needs one lift that progresses (and that moves the rotation on when it is logged):
     // with every movement of the day left out, its first weighted accessory becomes that lift
     if (!s.main.length) {
@@ -288,7 +290,7 @@ export function buildProgram(train) {
     s.sub = subOf(s)
     s.min = Math.max(10, Math.round(minutesOf(s) / 5) * 5)
   }
-  const kept = sessions.filter(s => s.main.length || s.acc.length)
+  const kept = sessions.map(x => x.s).filter(s => s.main.length || s.acc.length)
   return normProgram({v: 1, split, name: T.t, sessions: kept, order: kept.map(s => s.id)})
 }
 
