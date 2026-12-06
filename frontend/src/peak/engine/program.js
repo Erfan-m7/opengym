@@ -1,4 +1,4 @@
-/* The program generator: the plan's training choices → a gym program (docs/MENTOR_PLAN.md, 11.4).
+/* The program generator: the plan's training choices → a gym program (docs/ARCHITECTURE.md).
 
      buildProgram(train)  train = plan.train: {days, split, goal, equip, level, minutes, avoid, cardio}
        → {v: 1, split, name, sessions: [{id, t, sub, min, main: [lift], acc: [acc]}], order}

@@ -96,8 +96,10 @@ describe('areaPageModel: a core area', () => {
     const d = areaPageModel('sleep').decided
     expect(d.which).toBe('live')
     expect(d.rows.map(r => [r.path, r.kind, r.valueTxt, r.can])).toEqual([
-      ['sleep.wake', 'time', '7:30 am', true], ['sleep.bed', 'time', '11:30 pm', true], ['sleep.trade', 'fixed', 'None', false],
+      ['sleep.wake', 'time', '7:30 am', true], ['sleep.bed', 'time', '11:30 pm', true], ['sleep.trade', 'form', 'None', true],
     ])
+    // a sleep trade is filed through its form as a proposal; while none runs the row opens a new one
+    expect(d.rows[2]).toMatchObject({propose: true, set: false, action: {kind: 'open', label: 'Trade sleep for a deadline'}})
     expect(d.rows[0].why.length).toBeGreaterThan(20)
     expect(d.rows[0].hint.length).toBeGreaterThan(5)
     const before = changesModel().history.length
@@ -119,7 +121,9 @@ describe('areaPageModel: a core area', () => {
     expect(said.pop()).toBe('That is what it already is.')
     // values with an editor of their own link to it; a choice carries its options
     const t = areaPageModel('train').decided.rows
-    expect(t.find(x => x.path === 'train.days')).toMatchObject({kind: 'fixed', can: false, link: {v: 'character', t: 'Change it on Him'}})
+    expect(t.find(x => x.path === 'train.days')).toMatchObject({kind: 'days', can: false, link: {v: 'character', t: 'Change it on Him'}})
+    // cardio holds an object: its form edits it here
+    expect(t.find(x => x.path === 'train.cardio')).toMatchObject({kind: 'form', can: true, link: null, action: {kind: 'open', label: 'Change'}})
     expect(t.find(x => x.path === 'train.goal')).toMatchObject({kind: 'choice', can: true, link: null})
     expect(t.find(x => x.path === 'train.goal').options.map(o => o.id)).toContain('lean')
     expect(t.find(x => x.path === 'train.minutes')).toMatchObject({kind: 'number', value: 60, can: true})

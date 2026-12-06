@@ -276,6 +276,11 @@ export function stop() {
   E.status = 'default'
   E.config = null
   E.draft = null
+  // The plan's food and step targets exist only while a plan runs: without them nums() works its
+  // numbers out from body weight again, as the app does with no engine. What the plan wrote into
+  // ordinary settings (bedtime, training days, rules, areas, program, layout) stays as it was last
+  // set: those are now the person's own settings, edited directly again.
+  state.targets = null
   save()
   return {ok: true}
 }
@@ -440,7 +445,8 @@ function handSet(E, cfg) {
   const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b)
   return Object.keys(last).filter(path => last[path].source === 'you' && same(getPath(cfg, path), last[path].to))
 }
-const REPLAN_WHY = 'Worked out again from your answers as they are now. Nothing moves until you accept it.'
+// true before and after it is accepted: an accepted change's why becomes the reason beside each value it set
+const REPLAN_WHY = 'Worked out again from your answers as they are now.'
 // "Food: calories, protein, fat", inside the title's length
 function replanTitle(g, ops) {
   const names = [...new Set(ops.map(o => labelOf(o.path).toLowerCase()))]

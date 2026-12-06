@@ -1,0 +1,62 @@
+/* The ask box on the Mentor page (components/peak/mentor/Ask.jsx): the conversation with the
+   Mentor. Built on the tokens in index.css; the chips are the design system's. */
+
+.ak-none{padding:0 4px;margin:0 0 22px}
+
+.ak-in{display:flex;flex-direction:column;gap:12px;padding:14px}
+.ak-note{margin:0}
+
+/* ------------------------------------------------------------ the turns -- */
+.ak-more{
+  align-self:flex-start;min-height:44px;padding:0 2px;font-size:13px;color:var(--acc-text);
+}
+.ak-log{
+  list-style:none;margin:0;padding:0 2px 2px 0;display:flex;flex-direction:column;gap:14px;
+  max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;
+}
+.ak-log:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:var(--r-sm)}
+.ak-turn{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ak-who{font-size:12px;font-weight:600;line-height:1.3;color:var(--label-2)}
+.ak-txt{font-size:16px;line-height:1.42;letter-spacing:-.009em;color:var(--label);overflow-wrap:anywhere}
+.ak-txt p{margin:0}
+.ak-txt p+p,.ak-txt p+ul,.ak-txt ul+p,.ak-txt ul+ul{margin-top:8px}
+.ak-txt ul{margin:0;padding-left:20px}
+.ak-txt li+li{margin-top:3px}
+/* the person's own words: set apart as a quiet block, the Mentor's read as the page's text */
+.ak-turn.you{align-self:flex-end;max-width:min(88%,560px);align-items:flex-end}
+.ak-turn.you .ak-txt{background:var(--surface-2);border-radius:var(--r);padding:9px 12px;font-size:15px}
+.ak-turn.mentor{max-width:680px}
+
+.ak-src{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;font-size:13px;line-height:1.38;color:var(--label-2)}
+.ak-src a{color:var(--acc-text);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.ak-wait{
+  align-self:flex-start;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;position:relative;
+  border-radius:99px;background:var(--acc-soft);color:var(--acc-text);font-size:13px;font-weight:500;
+}
+.ak-wait::after{content:'';position:absolute;inset:-4px 0}
+.ak-wait:active{transform:scale(.975)}
+
+/* ------------------------------------------------------------- asking -- */
+.ak-presets{display:flex;flex-wrap:wrap;gap:8px}
+/* chips sit on a card here, so they take the nested fill; 40px keeps them tappable */
+.ak-presets .chip{position:relative;display:inline-flex;align-items:center;min-height:40px;background:var(--surface-2);text-align:left}
+.ak-presets .chip::after{content:'';position:absolute;inset:-2px 0}
+.ak-presets .chip:active{background:var(--surface-3)}
+.ak-presets .chip:disabled{opacity:.4;pointer-events:none}
+
+.ak-label{font-size:13px;font-weight:600;line-height:1.3;color:var(--label-2);margin-bottom:-6px}
+.ak-in .field.area{min-height:76px;background:var(--surface-2)}
+.ak-in .pk-tiny{margin:-4px 0 0}
+
+/* the status line keeps its height so nothing below it moves when the Mentor starts or stops */
+.ak-busy{display:flex;align-items:center;gap:8px;min-height:20px;margin:0;color:var(--label-2);font-size:15px;line-height:1.33}
+.ak-spin{
+  flex:none;width:14px;height:14px;border-radius:50%;
+  border:2px solid var(--label-4);border-top-color:var(--acc);animation:ak-spin .8s linear infinite;
+}
+@keyframes ak-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ak-spin{animation-duration:2.4s}}
+
+.ak-acts{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}
+.ak-acts .ak-clear{margin-left:auto;color:var(--label-2)}
+.ak-err{color:var(--red);margin:0}

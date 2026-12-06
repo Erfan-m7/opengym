@@ -168,7 +168,6 @@ export default function MentorProfile() {
 
       <div className="mn-foot" role="region" aria-label={m.footer.label}>
         <div className="mn-foott">
-          {m.missing.length > 0 && <b>{m.missing.length} still needed</b>}
           <span>{m.footer.line}</span>
           {err && <span className="mn-err" role="alert">{err}</span>}
         </div>

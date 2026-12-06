@@ -1,6 +1,6 @@
 /* The gym program as data, and double progression on every main lift.
 
-   A program is a list of sessions done in a rotation (docs/MENTOR_PLAN.md, 11.4):
+   A program is a list of sessions done in a rotation (docs/ARCHITECTURE.md, "state.gym"):
      program  {v: 1, split, name, sessions: [session], order: [sessionId]}
      session  {id, t, sub, min?, main: [lift], acc: [acc]}        min: its estimated length in minutes
      lift     {id, slot?, ex, exId, sets, lo, hi, inc, bw, min?}  id: unique within the session

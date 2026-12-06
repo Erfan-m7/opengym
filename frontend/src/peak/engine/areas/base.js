@@ -32,16 +32,18 @@
  *           Definition: this area's part of a new definition, {on, ...values}. `on` says whether the
  *           engine works on (coaches) the area; for the core eight the planner's identity.areas
  *           decides it and the value here is ignored. Each other key must be a key of `paths`.
- * @property {Object<string, {label: string, hint: string, fmt: Function, check: Function, options?: Function, why?: string | Function}>} paths
+ * @property {Object<string, {label: string, hint: string, fmt: Function, check: Function, options?: Function, why?: string | Function, form?: Form}>} paths
  *           Its changeable values, by key. config.js registers them as `areas.<id>.<key>`;
  *           check(value, config, person) → {ok: true, value} | {ok: false, why}.
  *           options() → [{id, t}] makes the value a choice on the area page. why is the reason a
  *           new definition shows beside the value: one hedged sentence ending in a full stop, or
  *           (value, person) → that sentence; without it a plain default is used.
  *           The area page edits a value by what it holds: boolean → a switch, number → a number
- *           field, 'HH:MM' → a time, a list of strings → lines, other text → a text field; give
- *           `options` for a choice. Anything else (objects, lists of objects) is shown read-only
- *           unless the page has an editor for it.
+ *           field, 'HH:MM' → a time, a list of strings → lines, a list of weekdays under a key
+ *           ending in "days" → day chips, other text → a text field; give `options` for a choice.
+ *           An object or a list of objects needs a `form` (see Form below): the same declared
+ *           form is then its editor on the area page and in the Mentor's "Your plan". Without
+ *           one it is shown read-only.
  * @property {(def: object, dow: number, person?: object, ctx?: {day?: string}) => Block[]} blocks
  *           Time: the hours it claims on weekday dow (0 = Sunday).
  *           Block = {id, kind, at: 'HH:MM' | null, minutes, fixed?, t?}; schedule.js adds `area`.
@@ -119,6 +121,34 @@
  *   {t, kind: 'list',   maxLen? (80 per item), max? (10 items; at most 20), def: []}   short lines of text
  * A value outside its bounds is pulled inside (numbers) or falls back to `def`. A model field id is
  * /^[a-z][a-zA-Z0-9]{0,23}$/. At most 16 per area. Nothing here is ever part of a shared plan.
+ *
+ * Form: how a value that holds an object, or a list of objects, is edited (engine/forms.js reads
+ * it; components/peak/FormEditor.jsx draws it). It only shapes the input: every save still goes
+ * through the path's own check, which stays the single source of validation, so declare exactly
+ * the fields the check reads, with the same bounds.
+ *   {kind: 'record' | 'records',        one object (null allowed when `empty` is null), or a list of them
+ *    fields: [Field],                   in the order shown
+ *    max?: n,                           records: the most the check accepts
+ *    empty?: value,                     what "none" saves: null for an optional record, [] for a list
+ *    add?: 'Add a goal',                records: the add button; record: the button that opens a new one
+ *    none?: 'No admin slot',            record: the button that saves `empty` (left out: no such button)
+ *    noneNote?: string,                 what saving `empty` does, said before it is done
+ *    item?: 'goal',                     what one record is called ("Goal 2")
+ *    propose?: true,                    saving files a proposal (source 'you') instead of an edit
+ *    proposal?: (value) → {title, why}, the proposal's wording, for a `propose` form
+ *    note?: string,                     shown with the form every time (the survivorship line)
+ *    def?: (config, person) → object,   a new record's starting values, over the fields' own `def`
+ *    live?: (value, config, person) → {lines?: [string], records?: [[string]]}
+ *                                       what the engine works out while the form is filled in}
+ *   Field: {id, t, kind, hint?, required?, unit?, min?, max?, step?, maxLen?, options?, def?, fields?, add?, item?}
+ *     kind     'text' | 'long' (several lines) | 'number' | 'money' | 'date' ('YYYY-MM-DD' or '') |
+ *              'time' ('HH:MM'; with `options`, one of those ids instead) | 'choice' (one of
+ *              `options`) | 'bool' | 'days' (weekdays 0–6) | 'strings' (short lines, `max` of them,
+ *              `maxLen` each) | 'records' (a list inside the record: `fields`, `max`, `add`,
+ *              and `item`, what one of them is called)
+ *     required the check refuses the record without it (the form marks it)
+ *     min, max, def, options and hint may be (config, person) → value, worked out when the form opens;
+ *     options are [{id, t, sub?}]. A number left empty is left out of the record.
  *
  * Kpi: one lead measure of an area (high-performer.md section 7; engine/kpi.js reads it).
  *   {id, t, unit, from, target(def) → number | true, atMost?}
@@ -434,6 +464,54 @@ export function cleanKpi(k, areaId) {
 }
 /** Every KPI of every area, in area order. */
 export function allKpis() { return AREAS.flatMap(a => a.kpis) }
+
+/* ---------- forms: the editor of an object value, declared as data ---------- */
+
+export const FORM_KINDS = ['record', 'records']
+export const FIELD_KINDS = ['text', 'long', 'number', 'money', 'date', 'time', 'choice', 'bool', 'days', 'strings', 'records']
+const FORM_ID = /^[a-z][A-Za-z0-9]{0,23}$/
+const fnOr = (v, ok) => (typeof v === 'function' || ok(v) ? v : undefined)
+const posInt = v => Number.isInteger(v) && v > 0
+
+function cleanFormField(f, depth) {
+  if (!isObj(f) || typeof f.id !== 'string' || !FORM_ID.test(f.id) || !FIELD_KINDS.includes(f.kind)) return null
+  const t = text(f.t, 60)
+  if (!t) return null
+  const out = {id: f.id, t, kind: f.kind}
+  if (f.required === true) out.required = true
+  if (text(f.unit, 24)) out.unit = text(f.unit, 24)
+  if (typeof f.hint === 'function' || text(f.hint, 240)) out.hint = typeof f.hint === 'function' ? f.hint : text(f.hint, 240)
+  for (const k of ['min', 'max', 'step']) { const v = fnOr(f[k], x => fin(x) || (typeof x === 'string' && x !== '')); if (v !== undefined) out[k] = v }
+  if (posInt(f.maxLen)) out.maxLen = Math.min(f.maxLen, AREA_BOUNDS.textMax)
+  if (f.options !== undefined) { const o = fnOr(f.options, Array.isArray); if (o !== undefined) out.options = o }
+  if (f.def !== undefined) out.def = f.def
+  if (f.kind === 'records') {
+    if (depth > 0) return null
+    const fields = (Array.isArray(f.fields) ? f.fields : []).map(x => cleanFormField(x, depth + 1)).filter(Boolean)
+    if (!fields.length) return null
+    out.fields = fields
+    if (text(f.add, 40)) out.add = text(f.add, 40)
+    if (text(f.item, 40)) out.item = text(f.item, 40)
+  }
+  return out
+}
+
+/** A Form (see above) made safe, or null when it is not one. Functions are kept as they are:
+    engine/forms.js calls them when the form is opened. */
+export function cleanForm(d) {
+  if (!isObj(d) || !FORM_KINDS.includes(d.kind)) return null
+  const fields = (Array.isArray(d.fields) ? d.fields : []).map(f => cleanFormField(f, 0)).filter(Boolean).slice(0, 16)
+  if (!fields.length || new Set(fields.map(f => f.id)).size !== fields.length) return null
+  const out = {kind: d.kind, fields}
+  if (posInt(d.max)) out.max = d.max
+  if (d.empty !== undefined) out.empty = d.empty
+  for (const k of ['add', 'none', 'item']) if (text(d[k], 40)) out[k] = text(d[k], 40)
+  if (text(d.noneNote, 200)) out.noneNote = text(d.noneNote, 200)
+  if (d.propose === true) out.propose = true
+  if (text(d.note, 400)) out.note = text(d.note, 400)
+  for (const k of ['def', 'live', 'proposal']) if (typeof d[k] === 'function') out[k] = d[k]
+  return out
+}
 
 /* ---------- registration ---------- */
 

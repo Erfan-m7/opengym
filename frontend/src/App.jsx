@@ -19,7 +19,6 @@ import RestTimer from './components/RestTimer.jsx'
 import Login from './views/Login.jsx'
 import Today from './views/Today.jsx'
 import Mentor from './views/Mentor.jsx'
-import MentorProfile from './views/MentorProfile.jsx'
 import Week from './views/Week.jsx'
 import System from './views/System.jsx'
 import Simulate from './views/Simulate.jsx'
@@ -36,7 +35,10 @@ const gymChunk = () => import('./views/gym-chunk.js')
 const Gym = lazy(() => gymChunk().then(m => ({ default: m.Gym })))
 const Workout = lazy(() => gymChunk().then(m => ({ default: m.Workout })))
 
-let voiceAsked = false   // StrictMode runs effects twice in dev; one dictation object is enough
+// The intake (the Mentor's profile page) is long and used a handful of times: it loads when opened.
+const MentorProfile = lazy(() => import('./views/MentorProfile.jsx'))
+
+let voiceAsked = false  // StrictMode runs effects twice in dev; one dictation object is enough
 
 bindUI(useUI)   // lets the shared controls open sheets without importing the store at module scope
 

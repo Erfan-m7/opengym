@@ -238,6 +238,31 @@ const byDef = n => ({t: `Goal ${n}: by when`, kind: 'text', maxLen: 10, def: '',
 /** What is said beside the stretch switch of a goal, wherever one is shown (high-performer.md section 7.4). */
 export const STRETCH_HINT = 'A stretch goal may be far beyond what the plan reaches. The engine shows the gap as arithmetic. It does not refuse the goal or lower it.'
 
+/** The goals form (see the Form shape in base.js): the same three things the intake asks of each
+    goal, with the same limits. A goal's area and measure, when it has them, are kept as they are. */
+export const GOAL_FORM = {
+  kind: 'records', max: B.goals, empty: [], add: 'Add a goal', item: 'Goal', note: STRETCH_HINT,
+  fields: [
+    {id: 't', t: 'Goal', kind: 'text', maxLen: B.goal, required: true, hint: 'In your own words. It may be far beyond what looks reachable now.'},
+    {id: 'by', t: 'By when', kind: 'date', def: '', hint: 'Optional.'},
+    {id: 'stretch', t: 'Stretch goal', kind: 'bool', def: false},
+  ],
+}
+/** The goal-path form: a goal, its milestones with optional dates, and a note. Always shown with
+    SURVIVORSHIP. */
+export const PATH_FORM = {
+  kind: 'records', max: B.paths, empty: [], add: 'Add a path', item: 'Path', note: SURVIVORSHIP,
+  fields: [
+    {id: 'goal', t: 'The goal it is for', kind: 'text', maxLen: B.goal, required: true},
+    {id: 'milestones', t: 'Milestones', kind: 'records', max: B.milestones, add: 'Add a milestone', item: 'Milestone', hint: 'The usual steps of people who got there, in order.',
+      fields: [
+        {id: 't', t: 'Milestone', kind: 'text', maxLen: B.milestone, required: true},
+        {id: 'by', t: 'By when', kind: 'date', def: ''},
+      ]},
+    {id: 'note', t: 'Note', kind: 'long', maxLen: B.note, hint: 'Roughly how long it took others, what they did early.'},
+  ],
+}
+
 registerArea({
   id: 'direction',
   modelDefs: {
@@ -258,6 +283,7 @@ registerArea({
       fmt: v => (Array.isArray(v) && v.length ? v.map(g => `${g.t}${g.by ? ` (by ${niceDate(g.by)})` : ''}${g.stretch ? ', a stretch' : ''}`).join('; ') : 'None'),
       check: v => list(v, B.goals, goalCheck),
       why: 'Yours to set. A stretch goal may be far beyond what the plan reaches; nothing lowers it.',
+      form: GOAL_FORM,
     },
     kpis: {
       label: 'Daily KPIs',
@@ -272,6 +298,7 @@ registerArea({
       hint: `up to ${B.paths} of {goal: the goal it is for; milestones: up to ${B.milestones} of {t, by: YYYY-MM-DD or ""}; note}, as laid out with the Mentor. A map of what is possible, not a guarantee`,
       fmt: v => (Array.isArray(v) && v.length ? v.map(p => `${p.goal}: ${plural((p.milestones || []).length, 'milestone')}`).join('; ') : 'None'),
       check: v => list(v, B.paths, pathCheck),
+      form: PATH_FORM,
     },
     lookDay: {label: 'Look-back day', hint: '0 (Sunday) to 6: the monthly look-back is on the first of them in a month, the weekly look on the others', fmt: v => DAY_NAMES[v], check: v => dow(v), options: dayOptions()},
     lookMinutes: {label: 'Monthly look-back length', hint: 'minutes, to the nearest 15; 15 to 90', fmt: v => `${v} min`, check: v => num(v, B.lookMinutes, 'minutes')},

@@ -2,6 +2,7 @@
 // then last week's rings, the one change suggested and what to do about it.
 // Every button also closes the review for the week (actReviewed).
 import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 import { Button } from '../ui.jsx'
 import { Ring } from './Vis.jsx'
@@ -10,7 +11,9 @@ import { usePeak, nums, reviewCardModel } from '../../peak/core.js'
 import { actReviewed, actRvopen } from '../../peak/week.js'
 import { actAreaOn } from '../../peak/lib.js'
 import { reviewModel, actEngineReview } from '../../peak/engine/review.js'
+import { ROUTES } from '../../lib/nav.js'
 import '../../styles/today.css'
+import '../../styles/mentor.css'
 
 export default function ReviewCard({ n }) {
   usePeak()
@@ -69,7 +72,13 @@ export default function ReviewCard({ n }) {
             <b>{eng.summary}</b>
             {eng.drift.filter(d => d.off).map(d => <span className="pk-tiny" key={d.id}>{d.txt}</span>)}
             {eng.trade.text && <span className="pk-tiny">{eng.trade.text}</span>}
-            <span className="pk-tiny">{eng.proposals.length ? `${eng.proposals.length === 1 ? 'One proposal is' : eng.proposals.length + ' proposals are'} waiting in your Mentor.` : eng.learned.lines[0]}</span>
+            {eng.proposals.length > 0 ? (
+              // what the review filed waits for a decision in the Mentor, each with its before and after
+              <Link className="mn-rvlink" to={ROUTES.mentor}>
+                {eng.proposals.length === 1 ? 'One proposal is' : eng.proposals.length + ' proposals are'} waiting in your Mentor
+                <Icon name="chevronRight" />
+              </Link>
+            ) : <span className="pk-tiny">{eng.learned.lines[0]}</span>}
           </div>
         </div>
       )}

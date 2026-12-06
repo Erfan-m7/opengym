@@ -17,7 +17,6 @@
 // draft that draft() builds (areas/direction.js goalsFrom).
 //
 // Imports the engine; the engine never imports this file. No DOM.
-import { state } from '../store.js'
 import { clock, nice } from '../util.js'
 import {
   normProfile, profileMissing, profileDefaults, PROFILE_REQUIRED, PROFILE_BOUNDS, isTime,
@@ -31,6 +30,9 @@ import { AREAS, known } from '../engine/areas/index.js'
 import { knowsRows } from '../engine/areas/page.js'
 import { DIRECTION_BOUNDS, STRETCH_HINT } from '../engine/areas/direction.js'
 import { readDate } from '../engine/areas/kit.js'
+import { hasHistory } from './home.js'
+
+export { hasHistory }
 
 const B = PROFILE_BOUNDS, DB = DIRECTION_BOUNDS
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
@@ -181,8 +183,6 @@ function areaCards(p) {
 
 /* ---------- the page ---------- */
 
-/** Has the app been used (set up, or anything logged)? Then it knows things an intake can start from. */
-export const hasHistory = () => !!state.setup || Object.keys(obj(state.log)).length > 0 || Object.keys(obj(state.w)).length > 0
 
 /** Everything the intake page shows.
     → {status, live, known: answers were saved before,
@@ -202,10 +202,10 @@ export function intakeModel() {
   const missing = PROFILE_REQUIRED.filter(r => miss.includes(r.id))
   const sections = INTAKE_SECTIONS.map(s => ({id: s.id, t: s.t, sub: s.sub, rows: INTAKE_FIELD_IDS.filter(id => FIELDS[id].sec === s.id).map(id => fieldRow(id, p, miss))}))
   const footer = live
-    ? {kind: 'replan', label: 'Re-plan', can: !missing.length, line: 'Your plan is running. Re-plan works it out again from these answers and files what differs as proposals: nothing changes until you accept one.'}
+    ? {kind: 'replan', label: 'Re-plan', can: !missing.length, line: 'Changed an answer? Re-plan files what differs as proposals. Nothing moves until you accept.'}
     : {
       kind: 'build', label: d ? 'Build it again' : 'Build my plan', can: !missing.length,
-      line: missing.length ? `Still needed: ${missing.map(m => m.t.toLowerCase()).join(', ')}.` : d && !d.stale ? 'A plan is built and waiting in the Rehearsal. Build it again if your answers changed.' : 'Everything a plan needs is here. It is rehearsed before it starts, and nothing changes in the app until you start it.',
+      line: missing.length ? `Still needed: ${missing.map(m => m.t.toLowerCase()).join(', ')}.` : d && !d.stale ? 'A plan is built and waiting in the Rehearsal.' : 'Ready. The plan is rehearsed first; nothing changes until you start it.',
     }
   return {
     status, live, known: !!who,

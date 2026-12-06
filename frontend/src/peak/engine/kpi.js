@@ -170,9 +170,9 @@ export function kpiModel(day) {
 }
 
 /** The last seven days per tracked KPI, and the longest run still going.
-    → {days: [day keys, oldest first], own,
-       rows: [{id, t, areaT, hits, logged, countTxt: '5 of 7 days', cells: [{k, st}], streak, streakTxt}],
-       longest: {id, t, days} | null, line} */
+    → {show: the engine is live and at least one KPI is tracked, days: [day keys, oldest first], own,
+       rows: [{id, t, areaT, hits, logged, countTxt: '5 of 7 days', cells: [{k, st}], streak, streakTxt, aria}],
+       longest: {id, t, days} | null, line, choose: {v, to, label}} */
 export function kpiWeekModel({now = new Date()} = {}) {
   const d = runKey(now), {ids, own} = chosen(), list = kpiList(), cache = new Map()
   const days = Array.from({length: 7}, (_, i) => key(addDays(fromKey(d), i - 6)))
@@ -183,11 +183,13 @@ export function kpiWeekModel({now = new Date()} = {}) {
       id: x.id, t: x.t, areaT: x.areaT, hits, logged, cells, streak,
       countTxt: logged ? `${hits} of ${logged} ${logged === 1 ? 'day' : 'days'}` : 'Nothing logged',
       streakTxt: streak ? `${streak} in a row` : '',
+      aria: logged ? `${x.t}: hit on ${hits} of the ${logged} ${logged === 1 ? 'day' : 'days'} logged this week${streak ? `, ${streak} in a row` : ''}` : `${x.t}: nothing logged this week`,
     }
   })
   const best = rows.filter(r => r.streak > 0).sort((a, b) => b.streak - a.streak)[0] || null
   return {
-    days, own, rows,
+    show: engineLive() && rows.length > 0, days, own, rows,
+    choose: {v: 'direction', to: 'kpis', label: own ? 'Change' : 'Choose yours'},
     longest: best ? {id: best.id, t: best.t, days: best.streak} : null,
     line: !rows.length ? '' : best ? `Longest run going: ${best.t}, ${best.streak} in a row.` : 'No run going yet. One hit starts one.',
   }

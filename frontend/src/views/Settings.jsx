@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePeak, save, exportState, replaceState, resetState } from '../peak/store.js'
 import { actProfile } from '../peak/char.js'
+import { engineHomeModel, stop } from '../peak/engine/commands.js'
 import { useStore } from '../store/useStore.js'
 import { useUI, confirmSheet } from '../store/useUI.js'
 import { ACCENTS, todayISO } from '../lib/format.js'
@@ -102,6 +103,18 @@ export default function Settings() {
     onConfirm: () => { resetState(); save(); toast('Everything was reset'); navigate(ROUTES.today) },
   })
 
+  // the engine: its state in one line, and the way to stop following a plan
+  const eng = engineHomeModel()
+  const doStop = () => confirmSheet({
+    title: eng.status === 'live' ? 'Stop the engine?' : 'Drop the plan being rehearsed?',
+    message: eng.status === 'live'
+      ? 'Today goes back to its fixed day and the plan’s calorie, protein and step targets are dropped. Your bedtime, training days, rules, areas and program stay as the plan last set them, and you edit them directly again. Nothing you logged is lost; your answers and the history of changes stay, and you can build a plan again from the Mentor.'
+      : 'The plan that was built is dropped. Nothing in the app was following it yet, nothing you logged is lost, and your answers stay.',
+    confirmText: eng.status === 'live' ? 'Stop the engine' : 'Drop the plan',
+    danger: true,
+    onConfirm: () => { stop(); toast('The engine is stopped. Your settings are yours to edit directly again') },
+  })
+
   const doSignOut = () => confirmSheet({
     title: 'Sign out?',
     message: 'Your data stays in your profile. The copy on this device is removed.',
@@ -179,6 +192,16 @@ export default function Settings() {
         <Row icon="person" iconTint="var(--blue)" title="Sign in with passkey" accessory="chevron" onClick={signInWithPasskey} />
       </> : (
         <Row icon="info" iconTint="var(--grey)" title="No passkeys in this browser" subtitle="Profiles need a browser that supports them" />
+      )}
+    </Section>
+
+    <Section title="Engine" footer={eng.status === 'live' ? 'While a plan runs, changes to the profile above are recorded in your Mentor’s history.' : 'With no plan running the app behaves as it always has.'}>
+      <Row icon="chartLine" iconTint={eng.status === 'live' ? 'var(--acc)' : 'var(--grey)'} title="Status"
+        subtitle={eng.status === 'live' ? `Following your plan for ${eng.live.days} ${eng.live.days === 1 ? 'day' : 'days'}` : eng.status === 'rehearsal' ? 'A plan is being rehearsed. Nothing follows it yet' : 'No plan. The app runs on its defaults'}
+        value={eng.statusTxt} />
+      <Row icon="sparkles" iconTint="var(--purple)" title="Open your Mentor" subtitle="Your answers, your plan and every change to it" accessory="chevron" onClick={() => navigate(ROUTES.mentor)} />
+      {eng.status !== 'default' && (
+        <Row icon="xmark" iconTint="var(--red)" title="Stop the engine" subtitle={eng.status === 'live' ? 'Back to the defaults. Nothing logged is lost' : 'Drop the plan being rehearsed'} danger onClick={doStop} />
       )}
     </Section>
 

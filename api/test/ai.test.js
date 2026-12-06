@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Anthropic from '@anthropic-ai/sdk';
-import { AI_LIMITS, loadAIConfig, createLimiter, validateRequest, buildParams, shapeResponse, mapUpstreamError } from '../ai.js';
+import { AI_LIMITS, loadAIConfig, createLimiter, validateRequest, buildParams, shapeResponse, mapUpstreamError, CALL_DEADLINE_MS, RESUME_MIN_MS } from '../ai.js';
 import { startApp, stubAnthropic, message } from './helpers.js';
 
 const user = text => ({ role: 'user', content: text });
@@ -547,6 +547,27 @@ test('routes: a search the API paused is continued, a bounded number of times', 
   stub.replies.push(message('{}', { stop_reason: 'pause_turn' }));
   assert.equal((await post(base())).status, 504);
   assert.equal(stub.calls.length, 6);
+});
+
+test('routes: resumed searches stay inside one deadline under the proxy timeout', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const paused = message([{ type: 'text', text: 'Looking. ' }, { ...SEARCH, id: 'srvtoolu_1' }], { stop_reason: 'pause_turn' });
+  // the first attempt takes 300 s: the resume may use only what is left of the call's budget, once
+  const slow = (ms, reply) => () => { t.mock.timers.tick(ms); return reply; };
+  const stub = stubAnthropic([slow(300_000, paused), message([{ ...RESULTS }, { ...CITED }])]);
+  const s = await startApp({ env: { ...AI_ON, AI_WEB_SEARCH: '1' }, anthropic: stub });
+  t.after(s.close);
+  const cookie = s.signIn();
+  const r = await s.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) });
+  assert.equal(r.status, 200);
+  assert.equal(stub.calls.length, 2);
+  assert.deepEqual([stub.calls[1].options.timeout, stub.calls[1].options.maxRetries], [CALL_DEADLINE_MS - 300_000, 0]);
+
+  // with less than a minute of the budget left, a paused search is not continued
+  stub.replies.push(slow(CALL_DEADLINE_MS - RESUME_MIN_MS + 1, paused));
+  const late = await s.request('POST', '/api/ai/messages', { cookie, body: base({ web: true }) });
+  assert.deepEqual([late.status, late.body.code], [504, 'unavailable']);
+  assert.equal(stub.calls.length, 3);
 });
 
 test('routes: without the fallback beta the plain Messages endpoint is used', async t => {

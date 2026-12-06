@@ -160,6 +160,14 @@ registerArea({
       hint: `up to ${B.tasks} of {t: the task, up to ${B.task} characters; worked: "" (not tried) | yes | partly | no; saves: minutes a week it saves by your own estimate, 0 to 600}`,
       fmt: v => (Array.isArray(v) && v.length ? v.map(x => `${x.t} (${(WORKED.find(w => w.id === x.worked) || WORKED[0]).t.toLowerCase()}${x.saves ? `, ${hTxt(x.saves / 60)} a week` : ''})`).join('; ') : 'None'),
       check: v => list(v, B.tasks, taskCheck),
+      form: {
+        kind: 'records', max: B.tasks, empty: [], add: 'Add a task', item: 'Task',
+        fields: [
+          {id: 't', t: 'The task', kind: 'text', maxLen: B.task, required: true, hint: CAUTION},
+          {id: 'worked', t: 'Did it work?', kind: 'choice', options: WORKED, def: ''},
+          {id: 'saves', t: 'Time it saves', kind: 'number', unit: 'min a week', min: B.saves.lo, max: B.saves.hi, step: B.saves.step, def: 0, hint: 'Your own estimate. It is the only figure the engine projects from.'},
+        ],
+      },
     },
   },
   // the daily task an hour into work (it stays work's time); the weekly build as time to find

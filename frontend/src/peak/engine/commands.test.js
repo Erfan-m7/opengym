@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { state, exportState, replaceState, onSave } from '../store.js'
+import { state, exportState, replaceState, onSave, nums } from '../store.js'
 import { seed, threeWeeks, startEngine, PERSON } from '../testing/fixture.js'
 import {
   engineStatus, isLive, person, config, draftOf, setPerson, draft, draftFromApp, setDraftSim, goLiveBlock, goLive, stop,
@@ -182,14 +182,17 @@ describe('draft, rehearsal and goLive', () => {
     expect(revert(c.id)).toEqual({ok: true})
     expect(picture()).toBe(before)
   })
-  it('stop() goes back to default and leaves the projected fields as they are', () => {
+  it('stop() goes back to default, drops the plan targets and keeps the settings the plan wrote', () => {
     startEngine()
     const s = exportState()
+    expect(s.targets).toBeTruthy()
     expect(stop()).toEqual({ok: true})
     expect(engineStatus()).toBe('default')
     expect(state.engine).toMatchObject({config: null, draft: null})
     expect(person()).toEqual(s.engine.person)
-    expect([state.profile, state.char, state.areas, state.targets, state.gym.program]).toEqual([s.profile, s.char, s.areas, s.targets, s.gym.program])
+    expect(state.targets).toBeNull()
+    expect(nums().kcal).toBeUndefined()
+    expect([state.profile, state.char, state.areas, state.gym.program]).toEqual([s.profile, s.char, s.areas, s.gym.program])
     expect(edit('sleep.bed', '23:00').error).toMatch(/^No plan is running/)
   })
   it('draftFromApp seeds the person from the state, keeping answers already given', () => {

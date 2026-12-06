@@ -11,7 +11,7 @@
 import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
-  obj, isObj, plural, part, isOn, turnOn, told, pick, inRange, yes, no, text, num, list, slot, isSlot, slotAt, slotTxt, hard,
+  obj, isObj, plural, part, isOn, turnOn, told, pick, inRange, yes, no, text, num, list, slot, isSlot, slotAt, slotTxt, hard, SLOTS,
   today, dowOf, monthsBetween, readDate, monthYear, past, logOf, ticksOf, ticked, reviewDay, personOf,
 } from './kit.js'
 
@@ -170,6 +170,13 @@ registerArea({
       hint: `up to ${B.routines} of {t: a name up to ${B.routine} characters, never a dose; at: HH:MM, or morning | midday | evening}`,
       fmt: v => (Array.isArray(v) && v.length ? v.map(r => `${r.t} (${slotTxt(r.at)})`).join(', ') : 'None'),
       check: v => list(v, B.routines, routineCheck),
+      form: {
+        kind: 'records', max: B.routines, empty: [], add: 'Add a routine', item: 'Routine',
+        fields: [
+          {id: 't', t: 'Name', kind: 'text', maxLen: B.routine, required: true, hint: 'A name only, never a dose. The engine reminds you; it never holds or gives a dose.'},
+          {id: 'at', t: 'When', kind: 'time', options: SLOTS.map(s => ({id: s.id, t: s.t, sub: s.sub})), def: 'morning'},
+        ],
+      },
     },
   },
   // five minutes for each listed routine: at its clock time, or to find that day when it has a named slot

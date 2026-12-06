@@ -7,7 +7,7 @@ import { registerArea } from './base.js'
 import { FIRST } from './plays8.js'
 import {
   isObj, r1, plural, mTxt, DAY_NAMES, part, isOn, turnOn, told, isDow, inRange, yes, no,
-  text, num, dow, list, shift, afterWake, beforeBed, workOn, dowOf, ticksOf, ticked, reviewDay, busiestDow, lastOn,
+  text, num, dow, dayOptions, list, shift, afterWake, beforeBed, workOn, dowOf, ticksOf, ticked, reviewDay, busiestDow, lastOn,
 } from './kit.js'
 
 export const HOME_BOUNDS = {
@@ -147,8 +147,25 @@ registerArea({
       hint: `up to ${B.tasks} of {t: the task, up to ${B.task} characters; day: 0 (Sunday) to 6; minutes: 5 to 180, to the nearest 5}`,
       fmt: v => (Array.isArray(v) && v.length ? v.map(x => `${x.t} (${DAY_NAMES[x.day].slice(0, 3)}, ${x.minutes} min)`).join(', ') : 'None'),
       check: v => list(v, B.tasks, taskCheck),
+      form: {
+        kind: 'records', max: B.tasks, empty: [], add: 'Add a task', item: 'Task',
+        fields: [
+          {id: 't', t: 'The task', kind: 'text', maxLen: B.task, required: true},
+          {id: 'day', t: 'Day', kind: 'choice', options: dayOptions(), def: 6, required: true},
+          {id: 'minutes', t: 'Minutes', kind: 'number', unit: 'min', min: B.minutes.lo, max: B.minutes.hi, step: B.minutes.step, def: 30, required: true},
+        ],
+      },
     },
-    admin: {label: 'Admin slot', hint: 'null, or {day: 0 (Sunday) to 6; minutes: 10 to 120, to the nearest 5} for paperwork and errands', fmt: v => (v ? `${DAY_NAMES[v.day]}, ${v.minutes} min` : 'None'), check: adminCheck},
+    admin: {
+      label: 'Admin slot', hint: 'null, or {day: 0 (Sunday) to 6; minutes: 10 to 120, to the nearest 5} for paperwork and errands', fmt: v => (v ? `${DAY_NAMES[v.day]}, ${v.minutes} min` : 'None'), check: adminCheck,
+      form: {
+        kind: 'record', empty: null, none: 'No admin slot',
+        fields: [
+          {id: 'day', t: 'Day', kind: 'choice', options: dayOptions(), def: 6, required: true},
+          {id: 'minutes', t: 'Minutes', kind: 'number', unit: 'min', min: B.admin.lo, max: B.admin.hi, step: B.admin.step, def: 30, required: true},
+        ],
+      },
+    },
   },
   // each task and the admin slot as time to find on its day
   blocks(def, dowN) {

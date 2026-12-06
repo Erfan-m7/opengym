@@ -1,6 +1,12 @@
 // The definition's schema: every value that can be changed, its bounds and its check.
 //
-//   PATHS[path] = {label, group, hint, fmt(value) → text, check(value, config, person), options?, area?}
+//   PATHS[path] = {label, group, hint, fmt(value) → text, check(value, config, person), options?, area?, form?}
+//
+// `form` declares the editor of a value that holds an object or a list of objects (the Form shape
+// in areas/base.js: {kind: 'record' | 'records', fields: [{id, t, kind, …}], max?, empty?, add?,
+// none?, propose?, note?, def?, live?}). It only shapes the input; every save still passes `check`.
+// The planner's own forms are at the end of PATHS below (FORMS); an area gives `form` beside its
+// value in `paths`.
 //
 // This is the single safety gate. A manual edit, a planner diff, a tuning step, a review proposal
 // and everything Claude returns all pass through PATHS[path].check before they touch a definition
@@ -28,7 +34,7 @@ import { normLayout, TODAY_MODULES, SYSTEM_MODULES, SYSTEM_PAGES } from './layou
 import { normProfile, isTime, cleanText, POLICY_BOUNDS, policyDefaults, normPolicy, ENGINE_BOUNDS } from './person.js'
 import { PLAN_BOUNDS } from './bounds.js'
 import { SPLITS, CARDIO_KINDS, energy, kcalFloor, noDeficit, activityFactor, geo, trainClash, foodDerived, buildPlan } from './plan.js'
-import { AREAS, area, onArea } from './areas/base.js'
+import { AREAS, area, onArea, cleanForm } from './areas/base.js'
 
 const PB = PLAN_BOUNDS, POL = POLICY_BOUNDS
 
@@ -455,12 +461,69 @@ export const PATHS = {
 // the older name; the same object
 export const PLAN_PATHS = PATHS
 
+/* ---------- the planner's own forms ---------- */
+
+const todayKey = () => key(new Date())
+const daysOn = n => key(addDays(fromKey(todayKey()), n))
+// the trade form's bounds: from the floor up to a quarter hour under the usual night
+const tradeLo = config => floorOf(config).week
+const tradeHi = config => { const h = normalHours(config); return h == null ? PB.sleep.hi : Math.max(tradeLo(config), Math.floor((h - POL.trade.step) / POL.trade.step) * POL.trade.step) }
+// a reading block that ends as the phone goes down: 20 minutes before the last half hour
+function readDef(config) {
+  const s = obj(obj(config).sleep)
+  return {at: isTime(s.bed) ? hhmm(toMin(s.bed) - PB.sleep.phone - 20) : '21:30', minutes: 20}
+}
+
+/** The forms of the planner's values that hold objects (see the Form shape in areas/base.js).
+    Each mirrors its check above: the same fields and bounds. */
+export const FORMS = {
+  'sleep.trade': {
+    kind: 'record', propose: true, empty: null, add: 'Trade sleep for a deadline', none: 'End the trade',
+    noneNote: 'Ending it puts your nights back to their usual length from tonight. It is recorded as your change.',
+    note: 'Filed as a proposal. On the Mentor page you see what it is expected to cost and what would end it early, and nothing changes until you start it there.',
+    fields: [
+      {id: 'hours', t: 'Sleep a night while it runs', kind: 'number', unit: 'hours', step: POL.trade.step, min: tradeLo, max: tradeHi, required: true,
+        def: config => Math.max(tradeLo(config), Math.min(tradeHi(config), (normalHours(config) || 8) - 1)),
+        hint: config => `From the floor of ${hTxt(tradeLo(config))} up to ${hTxt(tradeHi(config))}, to the nearest quarter hour.`},
+      {id: 'until', t: 'Until', kind: 'date', min: () => todayKey(), max: () => daysOn(POL.trade.maxDays), def: () => daysOn(14), required: true,
+        hint: `${POL.trade.maxDays} days at most. Renewing it is a new proposal.`},
+      {id: 'play', t: 'What the hours are for', kind: 'text', maxLen: POL.trade.play, required: true, hint: 'One named thing: a deadline, an exam, a launch.'},
+      {id: 'why', t: 'Why now', kind: 'long', maxLen: POL.trade.why},
+    ],
+    proposal: v => ({title: `Sleep trade: ${hTxt(v.hours)} a night until ${v.until}`, why: [`For ${v.play}.`, v.why].filter(Boolean).join(' ')}),
+  },
+  'train.cardio': {
+    kind: 'record', empty: null, none: 'No cardio',
+    fields: [
+      {id: 'perWeek', t: 'Sessions a week', kind: 'number', min: PB.cardio.perWeek.lo, max: PB.cardio.perWeek.hi, step: 1, def: 2, required: true},
+      {id: 'minutes', t: 'Minutes a session', kind: 'number', unit: 'min', min: PB.cardio.minutes.lo, max: PB.cardio.minutes.hi, step: PB.cardio.minutes.step, def: 30, required: true},
+      {id: 'kind', t: 'Kind', kind: 'choice', options: () => CARDIO_KINDS.map(k => ({id: k.id, t: k.id === 'interval' ? 'Intervals' : 'Steady'})), def: 'steady', required: true},
+    ],
+  },
+  'day.focus': {
+    kind: 'records', max: PB.focus.max, empty: [], add: 'Add a focus block', item: 'Focus block',
+    fields: [
+      {id: 'at', t: 'Starts at', kind: 'time', def: '09:00', required: true, hint: 'Inside your waking day; two blocks do not overlap.'},
+      {id: 'minutes', t: 'Minutes', kind: 'number', unit: 'min', min: PB.focus.lo, max: PB.focus.hi, step: PB.focus.step, def: 90, required: true},
+    ],
+  },
+  'day.read': {
+    kind: 'record', empty: null, none: 'No reading block',
+    def: readDef,
+    fields: [
+      {id: 'at', t: 'Starts at', kind: 'time', required: true, hint: 'It ends before the phone goes down, 30 minutes before bed.'},
+      {id: 'minutes', t: 'Minutes', kind: 'number', unit: 'min', min: PB.read.lo, max: PB.read.hi, step: PB.read.step, def: 20, required: true},
+    ],
+  },
+}
+for (const [path, form] of Object.entries(FORMS)) PATHS[path].form = cleanForm(form)
+
 /* ---------- areas in the schema ---------- */
 
 const AREA_KEY = /^[a-z][A-Za-z0-9]{0,23}$/
 
 /** Add an area's own changeable values to the schema. paths = {[key]: {label, hint, fmt, check,
-    options?, why?}}; each is registered as `areas.<areaId>.<key>` in the group 'areas', and its check
+    options?, why?, form?}}; each is registered as `areas.<areaId>.<key>` in the group 'areas', and its check
     gets the same wrapping as every other (a copy of the value, never throws). 'on' is the engine's
     own key and cannot be registered. Registering a key again replaces it.
     → the full paths registered. Area modules normally do not call this: listing the values in the
@@ -476,6 +539,7 @@ export function registerPaths(areaId, paths) {
       {area: a.id},
       // the reason a new definition gives for this value: the area's own sentence or (value, person) → sentence
       typeof d.why === 'string' || typeof d.why === 'function' ? {why: d.why} : null,
+      cleanForm(d.form) ? {form: cleanForm(d.form)} : null,
     )
     out.push(path)
   }

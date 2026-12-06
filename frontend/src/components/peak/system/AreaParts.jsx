@@ -8,7 +8,9 @@ import Icon from '../../Icon.jsx'
 import { Button, NumberField, TextField, TextArea, Switch, Row, SelectRow, Segmented, Check } from '../../ui.jsx'
 import { CiRow } from '../Shared.jsx'
 import { Sec } from './Parts.jsx'
-import { useUI } from '../../../store/useUI.js'
+import { useUI, confirmSheet } from '../../../store/useUI.js'
+import { openForm, DaysSheet } from '../FormEditor.jsx'
+import { actFormClear } from '../../../peak/engine/forms.js'
 import { actAreaSwitch, actKnow, actDecide, actWardrobeAdd, actWardrobeDone, actWardrobeDel } from '../../../peak/engine/areas/page.js'
 import { actStartPlay, stopPlay } from '../../../peak/engine/playbook.js'
 import { actKpiToggle } from '../../../peak/engine/kpi.js'
@@ -119,6 +121,10 @@ export function ValueRow({ title, sub, r, save, clearable }) {
   if (r.kind === 'choice') {
     return <SelectRow title={title} value={r.value} options={(r.options || []).map(o => ({ value: o.id, label: o.t, subtitle: o.sub }))} onChange={v => save(v)} />
   }
+  if (r.kind === 'days') {
+    const open = () => sheet(close => <DaysSheet title={title} hint={r.hint} value={r.value} save={save} close={close} />)
+    return <Row title={title} subtitle={sub} value={r.wide ? null : r.valueTxt} accessory="chevron" onClick={open} />
+  }
   const open = () => sheet(close => (r.kind === 'list' && r.options
     ? <PickSheet title={title} options={r.options} value={r.value} save={save} close={close} />
     : <EditSheet title={title} hint={r.hint} kind={r.kind} value={r.value} unit={r.unit} maxLen={r.maxLen} clearable={clearable} save={save} close={close} />))
@@ -189,6 +195,28 @@ function Knows({ m }) {
   )
 }
 
+// A value edited by its declared form. A proposal's form (a sleep trade) has a button that opens a
+// new one, or, while one runs, the button that ends it; any other opens the form on the value.
+function FormRow({ r }) {
+  if (!r.can) return <Row title={r.label} subtitle={r.wide ? r.valueTxt : r.why} value={r.wide ? null : r.valueTxt} />
+  if (r.propose) {
+    const act = r.action.kind === 'clear'
+      ? () => confirmSheet({ title: `${r.action.label}?`, message: r.action.note, confirmText: r.action.label, onConfirm: () => { actFormClear(r.path) } })
+      : () => openForm(r.path)
+    return (
+      <div className="lrow fm-prow">
+        <span className="lrow-m">
+          <span className="lrow-t">{r.label}</span>
+          <span className="lrow-s">{r.set ? r.valueTxt : r.why}</span>
+        </span>
+        <Button variant={r.set ? 'plain' : 'tinted'} size="sm" type="button" onClick={act}>{r.action.label}</Button>
+      </div>
+    )
+  }
+  const sub = r.wide || (r.count !== null && r.count > 0) ? r.valueTxt : r.why
+  return <Row title={r.label} subtitle={sub} value={r.count !== null ? (r.count ? `${r.count} of ${r.max}` : 'None') : r.wide ? null : r.valueTxt} accessory="chevron" onClick={() => openForm(r.path)} />
+}
+
 function Decided({ m }) {
   const d = m.decided
   if (!m.built) return null
@@ -198,6 +226,8 @@ function Decided({ m }) {
         <div className="sect-b">
           {d.rows.map(r => (r.link ? (
             <Row key={r.path} title={r.label} subtitle={r.wide ? r.valueTxt : r.link.t} value={r.wide ? null : r.valueTxt} accessory="chevron" onClick={() => go(r.link.v)} />
+          ) : r.kind === 'form' ? (
+            <FormRow key={r.path} r={r} />
           ) : (
             <ValueRow key={r.path} title={r.label} sub={r.wide ? r.valueTxt : r.why} r={r} save={v => actDecide(r.path, v)} />
           )))}

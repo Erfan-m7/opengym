@@ -9,6 +9,7 @@ import MentorNav from '../components/peak/mentor/MentorNav.jsx'
 import Ask from '../components/peak/mentor/Ask.jsx'
 import Proposal from '../components/peak/mentor/Proposal.jsx'
 import PlanList from '../components/peak/mentor/PlanList.jsx'
+import { openForm } from '../components/peak/FormEditor.jsx'
 import { useArrive } from '../components/peak/Shared.jsx'
 import { Button, Row } from '../components/ui.jsx'
 import { usePeak } from '../peak/store.js'
@@ -62,6 +63,22 @@ function Top({ m }) {
   )
 }
 
+// What the conversation can file, as forms: they work the same with Claude or without it.
+function Forms({ list }) {
+  if (!list.length) return null
+  return (
+    <section className="sect" id="forms" aria-labelledby="mn-forms-h">
+      <h2 className="mn-h" id="mn-forms-h">Plan it yourself</h2>
+      <div className="sect-b">
+        {list.map(f => (f.can
+          ? <Row key={f.path} icon={f.area} title={f.t} subtitle={f.sub} accessory="chevron" onClick={() => openForm(f.path, { adding: f.adding })} />
+          : <Row key={f.path} icon={f.area} title={f.t} subtitle={f.sub} />))}
+      </div>
+      <p className="sect-f">The same things the conversation can file, as forms. Each is checked by the engine the same way.</p>
+    </section>
+  )
+}
+
 function History({ h }) {
   if (!h.rows.length) return null
   const row = c => (
@@ -71,7 +88,7 @@ function History({ h }) {
   )
   return (
     <section className="sect" id="history" aria-labelledby="mn-hist-h">
-      <h2 className="sect-t" id="mn-hist-h">History</h2>
+      <h2 className="mn-h" id="mn-hist-h">History</h2>
       <div className="sect-b">{h.first.map(row)}</div>
       {h.rest.length > 0 && (
         <details className="mn-more">
@@ -97,9 +114,12 @@ export default function Mentor() {
 
       <Ask />
 
+      <Forms list={m.forms} />
+
       {(m.open.length > 0 || m.live) && (
         <section className="sect" id="waiting" aria-labelledby="mn-wait-h">
-          <h2 className="sect-t" id="mn-wait-h">Waiting for you{m.open.length ? ` (${m.open.length})` : ''}</h2>
+          <h2 className="mn-h" id="mn-wait-h">Waiting for you{m.open.length ? ` (${m.open.length})` : ''}</h2>
+          {m.open.length > 0 && <p className="mn-hsub">Nothing here has changed your plan. Each one moves only when you accept it, and an accepted one can be reverted.</p>}
           {m.open.length > 0
             ? <div className="mn-props">{m.open.map(c => <Proposal key={c.id} c={c} />)}</div>
             : <p className="pk-note">{m.openNote}</p>}

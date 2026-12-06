@@ -789,12 +789,24 @@ describe('importing a plan while a definition is live', () => {
     bundle.definition.train.minutes = 500
     bundle.plan.day.bed = '03:30'                                         // 3 hours before their wake time
     startEngine()
-    mergePlan(bundle, {replace: true})
+    const out = mergePlan(bundle, {replace: true})
     expect(config().policy.deloadPct).toBe(10)
     expect(config().train.minutes).toBe(60)
     expect(config().sleep.bed).not.toBe('03:30')
     expect(config().train.steps).toBe(12000)
     expect(config().sleep.wake).toBe('06:30')
+    // and what was left out is said, each with the reason the schema gave
+    expect(out.engine.refused.map(r => [r.path, r.label])).toEqual(expect.arrayContaining([
+      ['policy.deloadPct', 'Deload size'], ['train.minutes', 'Session length'], ['sleep.bed', 'Bed'],
+    ]))
+    expect(out.engine.refused.find(r => r.path === 'train.minutes').why).toBe('Between 30 and 120 minutes.')
+    expect(out.engine.refusedTxt).toMatch(/^\d+ values were not applied, because your own limits refuse them: /)
+    expect(out.engine.refusedTxt).toContain('session length (Between 30 and 120 minutes)')
+  })
+  it('an import that the schema takes whole says nothing was refused', () => {
+    const bundle = theirs()
+    startEngine()
+    expect(mergePlan(bundle).engine).toMatchObject({refused: [], refusedTxt: ''})
   })
   it('the printed page follows the live plan: planned meals without their grams, the reading step, no body numbers', () => {
     startEngine()

@@ -1,8 +1,11 @@
-# The Engine — requirement and build plan
+# The Engine — requirement and design
 
-This supersedes the framing of `docs/MENTOR_PLAN.md`. That document's product detail (profile
-fields, planner rules, guardrails) still stands and is being built; what changes is **what sits at the
-centre**. The Mentor is no longer the feature. The Engine is.
+Status: built. This document is the requirement and the design reasoning behind the engine (the
+"why"). The engine as it exists is documented in [ARCHITECTURE.md](ARCHITECTURE.md), which is the
+reference; where the two differ, the code and ARCHITECTURE.md are right. Notes marked **As built**
+record where the build deliberately differs from what is written here. Section 10 is kept as
+history. An earlier plan that put the Mentor at the centre was folded into this document and
+ARCHITECTURE.md and removed; here the Mentor is the interface and the engine is the centre.
 
 ## 1. The requirement, restated
 
@@ -77,24 +80,29 @@ is simply the engine's built-in starting point.
 `frontend/src/peak/engine/` becomes the heart of the code. Existing modules stay, but they stop
 owning decisions: they read the definition.
 
-| Module | Capability | Built from |
-| --- | --- | --- |
-| `person.js` | The person model: body, objectives, identity, schedule, constraints, pace. Validation | `mentor/profile.js` (being written now) |
-| `config.js` | The definition's schema: every value that can be changed, its bounds and its check. The single safety gate | `mentor/planner.js` `PLAN_PATHS` |
-| `plan.js` | Person → draft definition (energy, food, sleep, day shape, training, identity, layout) | `mentor/planner.js` `buildPlan` |
-| `program.js` | Training goal, days and equipment → the gym program | `mentor/program.js` (being written now) |
-| `schedule.js` | **New.** Definition → the blocks of any weekday (sleep, work, commute, training, meals, focus, reading). Pure. Used by both simulation and the real day | — |
-| `simulate.js` | **New.** Runs a definition forward: feasibility, load, energy balance, adherence, outcomes; returns flags, projections and a readiness score. Pure | reuses the outcome curves in `sim.js` |
-| `tune.js` | **New.** Rehearsal loop: simulate → find what blocks → adjust within bounds → repeat; records what it changed and why | — |
-| `calibrate.js` | **New.** Learns personal parameters from the logs | `adapt.js` `stepRate`, `weightTrend`, sleep stats |
-| `commands.js` | **New.** The only door: set person, plan, rehearse, go live, propose, accept, decline, revert, review. Keeps the change history | `MENTOR_PLAN` §11.5 "apply" |
-| `project.js` | **New.** Writes the live definition onto the fields older modules still read, so nothing is configured in two places | `MENTOR_PLAN` §11.5 `applyPlan` |
-| `review.js` | Weekly review: drift between simulated and actual, rule-based proposals | `mentor/weekly.js` (being written now) |
-| `tools.js` | **New.** The command set described for Claude: the Mentor's conversation is tool calls into `commands.js` | `MENTOR_PLAN` §11.6 |
-| `index.js` | The facade views and the Mentor import | — |
+| Module | Capability |
+| --- | --- |
+| `person.js` | The person model: body, objectives, identity, schedule, constraints, pace. Validation |
+| `config.js` | The definition's schema: every value that can be changed, its bounds and its check. The single safety gate |
+| `plan.js` | Person → draft definition (energy, food, sleep, day shape, training, identity, layout) |
+| `program.js` | Training goal, days and equipment → the gym program |
+| `schedule.js` | Definition → the blocks of any weekday (sleep, work, commute, training, meals, focus, reading). Pure. Used by both simulation and the real day |
+| `simulate.js` | Runs a definition forward: feasibility, load, energy balance, adherence, outcomes; returns flags, projections and a readiness score. Pure. Reuses the outcome curves in `sim.js` |
+| `tune.js` | Rehearsal loop: simulate → find what blocks → adjust within bounds → repeat; records what it changed and why |
+| `calibrate.js` | Learns personal parameters from the logs (building on `adapt.js` `stepRate`, the weight trend, sleep stats) |
+| `commands.js` | The only door: set person, plan, rehearse, go live, propose, accept, decline, revert, review. Keeps the change history |
+| `project.js` | Writes the live definition onto the fields older modules still read, so nothing is configured in two places |
+| `review.js` | Weekly review: drift between simulated and actual, rule-based proposals |
+| `tools.js` | The command set described for Claude: the Mentor's conversation is tool calls into `commands.js` |
+| `index.js` | The facade views and the Mentor import |
 
-`frontend/src/peak/mentor/` shrinks to the interface: the intake form models and the conversation
-(prompt, turn handling, fallbacks). It imports the engine; the engine never imports it.
+**As built:** the engine also has `bounds.js` (the limits, importing nothing), `clock.js` (clock
+arithmetic on a definition's day), `layout.js`, `playbook.js`, `kpi.js` and `todaycard.js`.
+`rehearse()` lives in `tune.js` and `review()` in `review.js`; they are commands in the sense
+used here, but not in `commands.js`. ARCHITECTURE.md has the module map.
+
+`frontend/src/peak/mentor/` shrinks to the interface: the intake form models, the Mentor home's model
+and the conversation (prompt, turn handling, fallbacks). It imports the engine; the engine never imports it.
 
 ## 4. Areas
 
@@ -136,17 +144,28 @@ leisure) are written against
 the interface directly, starting plain: the person's own numbers, arithmetic, and no claims the guide
 does not support.
 
+**As built:** the interface has more faces than the eight above, all declared on the area and
+picked up by the app without further wiring: `defaults(person)` (the area's part of a new
+definition), `modelDefs` (the questions it asks, stored in `person.areas`), `fieldDefs` and
+`fieldEvery` (new check-in fields, and how often they are asked), `done` (which check-in field
+ticking a step writes), `kpis` (below) and `playsFor` (plays that depend on the definition, such
+as a course being weighed). Presentation keeps the id `looks`. The ten newer areas run only on a
+live definition, and a new definition starts each of them off.
+
 **The week is a budget.** `schedule.js` lays out every area's blocks for each weekday. Sleep is
 budgeted first, fixed blocks (work, commute, appointments) next, then the rest in the order of the person's
 priorities. The total cannot exceed 168 hours; what is left is reported as free time, and Leisure has
 a protected minimum. A definition that does not fit fails rehearsal with a flag on the area that
-overflows.
+overflows. **As built:** overlaps between blocks are reported as clashes, not resolved; Leisure's
+minimum (10 hours a week to start, a value the person can move) is a warning while Leisure is on.
 
 **KPIs.** An area's `kpis` face lists its lead measures: `[{id, t, unit, from: {field} | {step},
 target(def) → number | bool}]`, each a number the person controls today. `areas.direction.kpis`
 holds the chosen ids (up to five). `engine/kpi.js` gives `kpiModel(day)` (each KPI's value against
 target, and the last 14 days as a run) for the tracker card on Today (module id `kpi`) and
-`kpiWeekModel()` for the Week page and the weekly review.
+`kpiWeekModel()` for the Week page and the weekly review. **As built:** the tracker is daily: each
+KPI reads as hit, missed or not logged for a day, and the week view counts days and the run still
+going.
 
 **Goals and shots.** `areas.direction.mission` and `areas.direction.goals` (`[{t, by, stretch,
 area?, measure?}]`). No remedy in `tune.js` may change either. Where a goal names a measure an area
@@ -157,7 +176,10 @@ is a weekly number; the `shots` signal is a stepper; a "no" is logged like any o
 benefit, early first benefit, compounding, firm evidence; multipliers such as sleep first) and
 staggers them by the person's pace. The plan a person rehearses is the top of that list turned into
 a definition; the rest is what the engine proposes next. The existing Protocol (habits ranked by
-return) is the playbook's seed.
+return) is the playbook's seed. **As built:** the draft a person rehearses comes from the planner
+(`plan.js`) and each area's `defaults`, not from the playbook. The playbook is a separate ranking,
+staggered by `policy.newPerWeek`; starting a play files a proposal (or, for a habit that changes
+nothing in the definition, records it as started).
 
 **Advice stops where a professional starts.** Health organises care and never gives it. Money does
 arithmetic on the person's own numbers and never recommends a financial product. Mood keeps its
@@ -183,17 +205,25 @@ state.engine = {
 state.mentor = {chat: [{role: 'you' | 'mentor', text, at, changes?: [id]}]}   // last 30
 ```
 
-The definition (`config`) is the object `MENTOR_PLAN` §11.2 calls the plan — `food`, `sleep`, `train`,
-`day`, `identity`, `layout`, `why` — plus `areas: {[areaId]: {on, ...that area's values}}` for the
-areas that section did not cover (health, learning, communication, AI leverage, career, money, home,
-community, direction, leisure), and `policy` for the engine settings that are constants in code
-today and that the Mentor should be able to change: progression (`deloadPct`, `stallSessions`),
-adherence assumed in simulation, and how many new habits may start in one week.
+**As built:** the stored shape also has `draft.stale` (the person's answers changed since it was
+built), `model.short` (energy and mood the day after a short night), `before[].why` on a change
+(the reason a value had, restored on revert), `state.engine.plays` (plays started from the
+playbook that change nothing in the definition) and `cites` on a Mentor turn (pages a web lookup
+returned). ARCHITECTURE.md has the exact shape.
+
+The definition (`config`) is the planner's plan — `food`, `sleep`, `train`, `day`, `identity`,
+`layout`, `why` — plus `areas: {[areaId]: {on, ...that area's values}}` for all eighteen areas, and
+`policy` for the engine settings that were constants in code and that the Mentor should be able to
+change: progression (`deloadPct`, `stallSessions`), adherence assumed in simulation, how many new
+habits may start in one week, and the sleep floor (`sleepFloor`).
 
 `state.targets`, `state.layout`, `state.gym.program`, `state.profile`, `state.char`, `state.areas` and
 `state.season` remain, as **projections** of the live definition written only by `project.js`. Direct
 edits the app already allows (Settings, the Him page, arrange-this-page) become engine commands with
-source `you`, so there is still one history and one way in.
+source `you`, so there is still one history and one way in. **As built:** `stop()` returns the
+engine to its default state and leaves the projected fields with the values they had. A shared plan
+file carries the live definition without its food section, a sleep trade or any area's own values:
+for the areas it says only which are on.
 
 ## 6. Simulation, concretely
 
@@ -214,10 +244,15 @@ Deterministic and pure: `simulate(config, person, model, {weeks = 12})` returns
 - **Load and recovery.** Weekly hard sets per muscle from the program, sessions against sleep hours
   and the capacity rules the app already uses.
 - **Energy.** Calories against need → weekly weight change with a range, time to a target weight when
-  there is one. Guardrails from `MENTOR_PLAN` §8 are flags of level `block`.
+  there is one. The planner's guardrails (calorie floor, no deficit under 18 or at a low weight for
+  height, capped loss rate) are flags of level `block`. **As built:** there is no time to a target
+  weight, because the person model has no target weight; the simulation gives the weekly change
+  and its range.
 - **Adherence.** The chance each step is done: the person's own rate once `calibrate` has data, a
   prior by pace and number of new habits before that. Too many new habits at once is a flag whose
-  fix is to phase them in.
+  fix is to phase them in. **As built:** phasing is by area, not by habit: the prior falls with
+  each area started beyond the three a plan begins with and the pace's allowance, and the fix
+  starts the lowest-priority of those areas later (switched off for now).
 - **Return over time.** For anything that accumulates (hours practised, pages read, money saved) the
   totals at the horizon, and the same totals if the person started a year later. Hours and amounts
   only; no invented income figures. The first two weeks must contain plays whose first benefit falls
@@ -238,13 +273,19 @@ it unlocks, cost, hoursPerWeek, weeks, firstBenefit, alternatives, verify: [...]
 Mentor's conversation with Claude, passes the worth-it test in `high-performer.md` §6, and must fit
 the rehearsed week and the self-investment budget. With `AI_WEB_SEARCH` enabled on the server, Claude
 checks price, dates and accreditation on the web and cites where; without it, those items stay in
-`verify` for the person.
+`verify` for the person. **As built:** courses are stored in `areas.career.courses`, always filed
+as "weighing", and Career turns them into plays (`playsFor`). Accepting a priced course needs the
+person to confirm they checked the price, dates and recognition themselves.
 
 **Rehearsal** (`tune.js`): simulate; for each `block` or `warn` with a known fix, apply the fix
 inside the config's bounds (move the session, shorten it, drop a training day and re-split, raise
 calories toward need, widen the sleep window, shorten the reading block, phase habits); simulate
 again; stop when nothing blocks or after eight rounds. Every adjustment is recorded with its reason
-and shown to the person. A definition with a remaining `block` cannot go live.
+and shown to the person. A definition with a remaining `block` cannot go live. **As built:** a
+remedy is kept only when the next simulation is strictly better (fewer blocks, or as many and a
+higher readiness). Two remedies were added: switching off the lowest-priority optional area that
+holds time, and any fix a flag carries itself. No remedy whose ops touch a goal (the mission,
+goals, KPIs, goal paths, the number of shots) is tried, and Direction is never switched off.
 
 **Changes** are simulated before and after (four weeks is enough) so each proposal shows what it
 would move.
@@ -253,15 +294,25 @@ would move.
 against target, training sessions done against planned, and an adjustment to estimated energy need
 from the weight trend when the person is on a planned deficit or surplus. Bounded, and reported in
 plain words ("your weight is moving slower than predicted, so the engine now assumes you need about
-150 kcal less than the formula says").
+150 kcal less than the formula says"). **As built:** bedtime is the median minutes late over five
+nights or more, the need adjustment stays within ±300 kcal, and calibration also compares energy and
+mood the day after a short night with the rest, where the person's own days show a link.
 
 ## 7. The Mentor, concretely
 
-- **Input.** The intake (the profile of `MENTOR_PLAN` §3) writes the person model.
+- **Input.** The intake (body, objectives, identity, work schedule, training, food, sleep, reading,
+  pace, and each area's own questions) writes the person model.
 - **Control.** A conversation box and a set of controls. With Claude: the person writes, Claude
   answers by calling engine tools (`get_person`, `get_config`, `get_logs`, `simulate_change`,
   `propose_change`, `explain`, `list_options`). Without Claude: the same things as forms and buttons
   (edit a value → it becomes a proposal with its simulation).
+  **As built:** fourteen tools: `get_person`, `get_definition`, `get_status`, `get_logs`,
+  `get_playbook`, `get_kpis`, `list_options`, `lookup_guide`, `get_area`, `simulate_change`,
+  `propose_change`, `propose_sleep_trade`, `propose_course`, `save_goal_path`. None can accept,
+  decline or revert. A value the person edits on the Mentor page is applied at once as their own
+  change (source `you`) and can be reverted, rather than filed as a proposal. Filing a sleep trade,
+  a course to weigh or a goal path has no form: those come only from the conversation; without
+  Claude a running trade can still be ended by hand.
 - **Approval.** Every change is a proposal the person accepts; accepted changes can be reverted.
 - The Mentor shows the engine's state (default / rehearsing / live, readiness, what it has learned)
   and links to the rehearsal.
@@ -274,24 +325,34 @@ plain words ("your weight is moving slower than predicted, so the engine now ass
 | **Mentor** | The interface | Conversation, profile, proposals, the week (plan and review) |
 | **System** | The engine itself | Overview (state, readiness, drift, the week as hours per area), **Rehearsal / Simulate** (the rehearsal run, what-if, the AI twin), the eighteen Areas (Gym is Training's workspace, Him is Direction's), the Playbook, Know |
 
+**As built:** System's pages are Overview, Gym, Areas, Playbook, Rehearsal, Him and Know. The
+engine's state and readiness are on the Mentor home; readiness, drift and the week as hours per
+area are on the Rehearsal page; the Overview keeps its earlier sections. Settings has an Engine section with the status
+and Stop.
+
 First run: Today offers "Set up with your Mentor" (and "Quick start" with the defaults). Intake →
 rehearsal page → Go live.
 
 ## 9. What changes in the code already written
 
 - **Nothing built so far is discarded.** The planner, profile, weekly rules, program generator,
-  layout registry and three-tab navigation being written now become engine modules as mapped in
+  layout registry and three-tab navigation written before the engine became engine modules as mapped in
   section 3. Moving them is a rename plus the `state.engine` shape.
 - **`dayPlan`** stops hard-coding the day's offsets where the definition says otherwise: it takes its
   blocks from `schedule.js` (work, training, focus, reading), keeping today's output exactly when the
-  engine is in its default state.
+  engine is in its default state. **As built:** it takes the bedtime (a traded one included), the
+  meals, the focus blocks and the reading block from the schedule; training time and days come
+  through the projected `state.char`.
 - **`sim.js` and `twin.js`** stay as the what-if tools and move under the engine's Rehearsal page;
   `simulate.js` reuses the outcome curves rather than duplicating them.
 - **`adapt.js`, `cap.js`, `exp.js`, `links.js`** are engine capabilities already; they are listed in
   the engine facade and read the definition where they used constants.
 - **Settings, Him, arrange-this-page** issue engine commands instead of writing fields.
 
-## 10. Build order from here
+## 10. Build order (history)
+
+The order the engine was built in, kept as a record. Every step is done.
+
 
 1. *(running)* Planner and person model · program generator · navigation and layout.
 2. **Engine core:** move the above into `engine/`, add `config`, the area interface and registry,
@@ -305,8 +366,8 @@ rehearsal page → Go live.
 5. **Mentor interface:** intake across all areas, home, proposals with before/after, Settings and Him
    as commands.
 6. **Claude:** tools, conversation, tailoring and the weekly review through commands.
-7. **Finish:** docs (this file and `MENTOR_PLAN.md` fold into `ARCHITECTURE.md`), browser checks of
-   every flow, CI.
+7. **Finish:** docs (this file and the earlier Mentor plan fold into `ARCHITECTURE.md`), browser
+   checks of every flow, CI.
 
 ## 11. How I have read two phrases, so they can be corrected
 

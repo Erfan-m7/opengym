@@ -11,6 +11,7 @@ import CalRow from '../components/peak/CalRow.jsx'
 import Scorecard from '../components/peak/week/Scorecard.jsx'
 import { WeekPlan, Proposals } from '../components/peak/week/WeekPlan.jsx'
 import MentorNav from '../components/peak/mentor/MentorNav.jsx'
+import KpiWeek from '../components/peak/mentor/KpiWeek.jsx'
 import { usePeak } from '../peak/store.js'
 import { vWeekModel, actMoney } from '../peak/week.js'
 import '../styles/week.css'
@@ -30,6 +31,9 @@ export default function Week() {
       </span>
     </Header>
     <MentorNav cur="week" />
+
+    {/* with a plan running: the tracked lead measures for the week, above the scorecard */}
+    <KpiWeek />
 
     {/* two columns from 1000px up, one below; either way the reading order is the page order */}
     <div className="cols">

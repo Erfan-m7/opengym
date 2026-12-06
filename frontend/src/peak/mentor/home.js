@@ -9,6 +9,7 @@
 //   amend + accept                                a priced course, once the person has ticked
 //                                                 that they checked the price themselves
 //   edit (through areas/page.js actDecide)        a value of "Your plan"
+//   actForm / propose (engine/forms.js)           a value with a form; a sleep trade filed by you
 //   draftFromApp + rehearse                       "Start from what the app already knows"
 //
 // Imports the engine; the engine never imports this file. No DOM.
@@ -28,9 +29,9 @@ import { calibrationModel, modelNow, observed } from '../engine/calibrate.js'
 import { TRADE_REVIEW } from '../engine/review.js'
 import { weekBudget } from '../engine/schedule.js'
 import { area, known } from '../engine/areas/index.js'
-import { editKind, actDecide } from '../engine/areas/page.js'
-import { worthIt, COURSE_STATUS } from '../engine/areas/courses.js'
-import { hasHistory } from './intake.js'
+import { editKind, actDecide, formRow } from '../engine/areas/page.js'
+import { worthIt, COURSE_STATUS, COURSE_CONFIRM } from '../engine/areas/courses.js'
+import { formActions } from '../engine/forms.js'
 
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {})
 const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -54,9 +55,10 @@ function whenTxt(at, now) {
 
 // one op: "label: from → to". Lists of lines (rules, won'ts) are shown as what is added and what goes.
 function opView(o) {
-  const out = {path: o.path, label: o.label, fromTxt: filled(o.fromTxt) || 'Not set', toTxt: filled(o.toTxt) || 'Not set'}
-  if (LINES.includes(o.path) && Array.isArray(o.to)) {
-    const from = (Array.isArray(o.from) ? o.from : []).map(r => r.t), to = o.to.map(r => r.t)
+  // known: what it replaced (or would replace) is on record; a declined change never had a "before"
+  const out = {path: o.path, label: o.label, fromTxt: filled(o.fromTxt) || 'Not set', toTxt: filled(o.toTxt) || 'Not set', known: o.fromTxt !== ''}
+  if (LINES.includes(o.path) && Array.isArray(o.to) && Array.isArray(o.from)) {
+    const from = o.from.map(r => r.t), to = o.to.map(r => r.t)
     out.added = to.filter(t => !from.includes(t)).map(filled)
     out.removed = from.filter(t => !to.includes(t)).map(filled)
     out.lines = true
@@ -175,8 +177,8 @@ function courseView(c, cfg) {
     items, removed: C.removed,
     confirm: need ? {
       need: true,
-      label: 'I have checked these myself, with the provider, today.',
-      why: 'What the Mentor knows about prices, dates and syllabuses can be out of date. The engine does its arithmetic on the numbers you confirm.',
+      label: COURSE_CONFIRM.label,
+      why: COURSE_CONFIRM.why,
     } : null,
     limits: (area('career') || {}).limits || '',
     promise: 'The engine takes no commission and has no preferred providers. It promises nothing about what a course leads to.',
@@ -211,7 +213,8 @@ function limitsFor(ops, trade, course) {
 
 const STATUS_WORD = {accepted: 'Accepted', declined: 'Declined', reverted: 'Reverted'}
 function historyRow(c, now) {
-  const ops = c.ops.map(opView), first = ops.slice(0, 2).map(o => (o.lines ? `${o.label}: ${plural(o.added.length, 'line')} added, ${o.removed.length} removed` : `${o.label}: ${o.fromTxt === 'Not set' && c.status === 'declined' ? '' : o.fromTxt + ' → '}${o.toTxt}`))
+  const short = t => (t.length > 90 ? t.slice(0, 88).replace(/\s+\S*$/, '') + '…' : t)
+  const ops = c.ops.map(opView), first = ops.slice(0, 2).map(o => (o.lines ? `${o.label}: ${plural(o.added.length, 'line')} added, ${o.removed.length} removed` : `${o.label}: ${o.known ? short(o.fromTxt) + ' → ' : ''}${short(o.toTxt)}`))
   return {
     id: c.id, title: c.title, sourceTxt: c.sourceTxt, status: c.status, statusTxt: STATUS_WORD[c.status] || c.status,
     whenTxt: whenTxt(c.at, now), summary: first.join('; ') + (ops.length > 2 ? `; and ${ops.length - 2} more` : ''),
@@ -229,22 +232,17 @@ export const POLICY_T = {
   'policy.newPerWeek': 'How many new habits may start in one week. The playbook holds the rest back.',
   'policy.sleepFloor': 'The least sleep the engine will plan. No sleep trade goes under it.',
 }
-// values edited on another page: path → {v: view id, to?: element id, t: the page's name}
+// values edited on another page: path → {v: view id, to?: element id, t: the page's name}.
+// A value whose path declares a form (engine/forms.js) is edited right here with it.
 const OWNER = {
   'train.program': {v: 'gym', to: 'program', t: 'Gym'},
-  'train.cardio': {v: 'train', t: 'Training'},
   'identity.rules': {v: 'character', to: 'c-rule', t: 'Him'},
   'identity.wont': {v: 'character', to: 'c-wont', t: 'Him'},
   'identity.season': {v: 'system', t: 'Overview'},
-  'day.focus': {v: 'focus', t: 'Focus'},
-  'day.read': {v: 'focus', t: 'Focus'},
-  'areas.direction.goals': {v: 'profile', to: 'goals', t: 'Profile'},
   'areas.direction.kpis': {v: 'direction', to: 'kpis', t: 'Direction'},
-  'areas.direction.paths': {v: 'direction', t: 'Direction'},
 }
 const ARRANGE = {'layout.today': ['today'], 'layout.system': ['system', 'nav'], 'layout.nav': ['system', 'nav'], 'layout.hidden': ['today', 'system', 'nav']}
 const LONG = ['identity.who', 'areas.direction.mission']
-const isDays = (path, v) => /days$/i.test(path) && Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 0 && d <= 6)
 const pct = v => Math.round(v * 100) + '%'
 
 function planRow(r, live) {
@@ -258,7 +256,8 @@ function planRow(r, live) {
     kind = 'choice'
     const A = POLICY_BOUNDS.adherence
     out.options = Array.from({length: Math.round((A.hi - A.lo) / A.step) + 1}, (_, i) => Math.round((A.lo + i * A.step) * 100) / 100).map(x => ({id: x, t: pct(x)}))
-  } else if (isDays(r.path, v)) kind = 'days'
+  } else if (kind === 'form') Object.assign(out, formRow(r.path, v))
+  else if (kind === 'days') { /* weekdays: the day chips */ }
   else if (Object.hasOwn(ARRANGE, r.path)) { kind = 'arrange'; arrange = ARRANGE[r.path] }
   else if (Object.hasOwn(OWNER, r.path)) { kind = 'link'; link = OWNER[r.path] }
   // no editor here: an object, a list of objects, or an empty list whose lines may not be plain text
@@ -269,6 +268,7 @@ function planRow(r, live) {
   if (kind === 'trade') {
     out.running = isObj(v)
     out.tradeNote = out.running ? 'Ending it puts your nights back to their usual length from tonight.' : 'A trade starts as a proposal: what the hours are for, what it is expected to cost, and when it ends.'
+    Object.assign(out, formRow(TRADE, v))
   }
   if (kind === 'floor') {
     const F = POLICY_BOUNDS.sleepFloor
@@ -276,7 +276,7 @@ function planRow(r, live) {
   }
   out.kind = kind
   // only the running plan can be edited; a draft is read, and changed by building it again
-  out.can = live && !['fixed', 'link', 'arrange'].includes(kind) && !(kind === 'trade' && !out.running)
+  out.can = live && !['fixed', 'link', 'arrange'].includes(kind)
   out.link = link ? Object.assign({}, link, {label: out.can ? '' : `Change it on ${link.t}`}) : null
   out.arrange = live ? arrange : null
   if (kind === 'arrange') out.linkLabel = live ? 'Arrange' : ''
@@ -315,6 +315,9 @@ const SECTION_NOTE = {
 
 /* ---------- the page ---------- */
 
+/** Has the app been used (set up, or anything logged)? Then it knows things an intake can start from. */
+export const hasHistory = () => !!state.setup || Object.keys(obj(state.log)).length > 0 || Object.keys(obj(state.w)).length > 0
+
 /** Everything the Mentor's home shows.
     → {status, statusTxt, live,
        mission: {text, set, prompt, where: 'plan' | 'answers'},
@@ -323,6 +326,7 @@ const SECTION_NOTE = {
        first: {lead: [two sentences], seed: bool, gives: sentence} | null      status 'default' only
        open: [card], openNote,
        plan: {which, live, built, note, sections: [{id, t, note, rows: [row], groups: [{id, t, on, line, onRow, rows}] | null}]} | null,
+       forms: [{path, t, sub, adding, can}]   what the conversation can file, as forms (engine/forms.js formActions)
        history: {rows: [row], first: [row], rest: [row]},
        links: [{v, t, sub}]}
     card = {id, kind: 'change' | 'trade' | 'course', title, why, source, sourceTxt, whenTxt,
@@ -331,7 +335,8 @@ const SECTION_NOTE = {
             trade: {play, why, hoursTxt, usualTxt, runsTxt, boughtTxt, cost, own, costNote, ends, floorTxt, limits} | null,
             course: {items: [{name, provider, unlocks, statusT, takes, facts: [{t, v, c}], notes, verify, confirmed, needsConfirm, effect}], removed, confirm, limits, promise} | null,
             confirm: {need, label, why} | null, acceptLabel, declineLabel, limits}
-    plan row = {path, label, value, valueTxt, wide, why, hint, explain, kind, can, options?, link?, arrange?, …} */
+    plan row = {path, label, value, valueTxt, wide, why, hint, explain, kind, can, options?, link?, arrange?, …}
+               kind 'form' (and 'trade') also carry areas/page.js formRow(): {propose, set, action, count, max} */
 export function mentorHomeModel({now = new Date()} = {}) {
   const E = engineHomeModel({now}), status = E.status, live = status === 'live', cfg = config()
   const who = person(), ch = changesModel()
@@ -369,6 +374,7 @@ export function mentorHomeModel({now = new Date()} = {}) {
     open: ch.open.map(c => card(c, cfg, now)),
     openNote: live ? 'Nothing is waiting. Proposals from the weekly review, your mentor, the playbook and a re-plan land here.' : '',
     plan: status === 'default' ? null : planModel(live),
+    forms: formActions(),
     history: {rows, first: rows.slice(0, 5), rest: rows.slice(5)},
     links: [
       {v: 'playbook', t: 'Playbook', sub: 'What to do first across every area, and why'},

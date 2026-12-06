@@ -45,8 +45,11 @@ storage), consider reporting it to [openGym](https://github.com/DuarteSantos8/op
   budgets, choosing the model or any API parameter the relay is meant to fix, making it execute
   something on the server, or making it log or return another user's content.
 - **The frontend**: XSS, including through a crafted backup, shared-plan or import file, through
-  text typed into the app, or through a reply from Claude; anything that lets a page on another
-  origin read or change a signed-in user's data.
+  text typed into the app, or through a reply from Claude or a web page it looked up; anything
+  that lets a page on another origin read or change a signed-in user's data.
+- **The engine's gate**: any way for the Mentor's conversation (a prompt, a stored value, a guide
+  entry or a web page) to change the running plan without the person accepting the change, or
+  for any change, shared-plan import included, to set a value outside the schema's checks.
 - **The shipped deployment config**: `docker-compose.yml`, `web/nginx.conf` and the two
   Dockerfiles exposing something a self-hoster would not expect.
 
@@ -104,7 +107,8 @@ Read this before hosting Peak System for anyone other than yourself.
 - **Nothing in `./data` is encrypted.** It holds `db.json` (profile names and passkey public
   keys), one `state-<uid>.json` per profile with everything that person has logged (sleep,
   mood, weight, alcohol and other substance use, notes, the names of people in their circle,
-  skin-check results, their AI twin profile), and `secret`. Anyone who can read the folder or its
+  skin-check results, their AI twin profile, their answers to the Mentor, which can include
+  income, savings and debts, and their conversation with it), and `secret`. Anyone who can read the folder or its
   backups can read all of it, and with `secret` can mint a session for any profile. People you
   host are trusting you as much as any server operator.
 - **No admin role.** Nobody can list, disable or delete profiles from the app. Removing a
@@ -143,25 +147,38 @@ The AI features are off unless the operator sets `ANTHROPIC_API_KEY`.
   never sent to the browser. Browsers talk to `/api/ai/messages`; the server talks to Anthropic.
 - **Signed-in users only.** Guests and signed-out visitors get a 401.
 - **It is a constrained relay, not a proxy.** The browser sends a tier (`fast` or `complex`), an
-  optional system prompt, messages, custom tool schemas and an optional output schema. The
+  optional system prompt, messages, custom tool schemas, an optional output schema and an
+  optional `web` flag. The
   server rebuilds the request from an allowlist and chooses the model, the output limit, the
   effort and the beta flags itself. Any other field is rejected. Requests must end with a user
   turn. Sizes are capped (text, number of messages and tools, number and size of images).
+- **One hosted tool, off by default.** With `AI_WEB_SEARCH=1` a request may carry `web: true`,
+  and the server then adds Anthropic's web search tool with its own definition (three searches
+  at most, called directly). A tool definition from the browser that names a hosted tool is
+  rejected whether the switch is on or off. Search results come back as blocks only Anthropic
+  can read plus a list of https page addresses, and the app shows a link only for a page the
+  search returned.
 - **Tools never run on the server.** Tool calls are executed in the user's browser against
   their own local data and the results are sent back as the next request.
 - **Budgets.** A per-user and an instance-wide daily call budget and a limit of two concurrent
   calls per user. They are held in memory and reset at 00:00 UTC and on restart. They count
   calls, not tokens, so they bound the bill only loosely; set a spending limit with Anthropic.
 - **No prompt logging.** For each call the server logs the user id, tier, model, stop reason,
-  token counts and duration. For a failed call it logs the error class and status and, when
+  token counts, duration and, with web lookup, the number of searches. For a failed call it logs the error class and status and, when
   Anthropic rejected the request, the first 200 characters of Anthropic's error message. Request
   and response bodies are never logged or stored on the server.
 - **What the relay does not restrict.** Within those limits a signed-in user can send any
   prompt, not only the app's own. Everyone with a profile can spend the operator's key up to the
   budget. That is the reason to enable `INVITE_ONLY` whenever AI is on.
 - **Model output is treated as data.** The prompts mark user-typed text as data, and replies
-  are parsed as JSON and clamped before use. The tools the app gives Claude only read (guide
-  entries, summaries of the user's own logs); none of them changes state.
+  are parsed as JSON and clamped before use; the Mentor's replies are rendered as plain text. The tools the app gives Claude
+  read (guide entries, the user's own plan and logs). The Mentor's tools can also file a proposed
+  change, which passes the same schema checks as a change made by hand and waits for the user.
+  The Mentor can only propose: no tool can accept, decline or revert a change, start or stop a
+  plan, or write the logs, and `frontend/src/peak/engine/tools.js` imports no command that could
+  (its test pins the tool names and the imports). At most three proposals are filed per reply.
+  So nothing a prompt, a stored value or a web page says can change what the app runs on without
+  the user pressing Accept.
 - **Not verified against the live service.** The relay has only been tested with a stubbed
   Anthropic client.
 
@@ -171,12 +188,16 @@ The AI features are off unless the operator sets `ANTHROPIC_API_KEY`.
 | --- | --- | --- |
 | The whole state | Your server (`/api/data`) | Signed in; after every change |
 | Prompts for the AI features | Your server's relay, then Anthropic | Only when the user uses an AI feature on a server with a key |
+| The Mentor's conversation: the message, the last eight turns, and what Claude reads through its tools: the person model (every intake and area answer, including free text and any money amounts entered), the plan, the engine's status, up to 28 days of logs as numbers and ids, the playbook and KPIs, guide entries, first names and roles in People; never photos, day notes, surnames or other features' conversations | Your server's relay, then Anthropic | Only when the user writes to the Mentor or presses one of its prepared questions, on a server with a key |
+| Web searches for a course question (Claude's own queries) | Anthropic, which runs the search | Only with `AI_WEB_SEARCH=1` on the server, in a Mentor course conversation |
 | Speech audio | Whatever the browser's speech recognition uses | Only while dictating; this is the browser's Web Speech API, and some browsers process speech on their vendor's servers |
 | Requests for exercise images | Your server, or the CDN a custom build points at | Gym pages |
 
-In guest mode none of the first two rows applies. What each AI feature puts in its prompt is
+In guest mode none of the first four rows applies. What each AI feature puts in its prompt is
 listed in the [README](README.md#what-is-sent-to-claude): in short, summaries of the user's logs
-rather than the logs themselves, first names and roles for people, the text or screenshots the
+rather than the logs themselves (the Mentor's conversation is the exception: it can read up to 28
+days of logged numbers and ids, and the user's answers to the intake), first names and roles for
+people, the text or screenshots the
 user chooses to give the twin, and skin-check photos, which are sent for analysis and saved
 neither in the browser nor on the server. Photos are redrawn in the browser before upload where
 the browser supports it, which drops embedded metadata such as location. What Anthropic does

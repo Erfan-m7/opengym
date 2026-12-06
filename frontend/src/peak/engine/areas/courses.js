@@ -27,6 +27,12 @@ export const COURSE_BOUNDS = {
   alternatives: 4, verify: 6, verifyText: 120,
 }
 export const COURSE_STATUS = [{id: 'weighing', t: 'Weighing it'}, {id: 'accepted', t: 'Taking it'}, {id: 'done', t: 'Finished'}]
+/** The confirmation a priced course needs before it is taken, in the same words wherever it is
+    asked (a proposal's card on the Mentor page, the course form). */
+export const COURSE_CONFIRM = {
+  label: 'I have checked these myself, with the provider, today.',
+  why: 'What the Mentor knows about prices, dates and syllabuses can be out of date. The engine does its arithmetic on the numbers you confirm.',
+}
 const CB = COURSE_BOUNDS
 const STATUS_IDS = COURSE_STATUS.map(s => s.id)
 

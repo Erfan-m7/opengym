@@ -78,7 +78,8 @@ describe('the Mentor’s home, by status', () => {
     const kinds = path => [rows[path].kind, rows[path].can]
     expect(kinds('food.kcal')).toEqual(['number', true])
     expect(kinds('sleep.bed')).toEqual(['time', true])
-    expect(kinds('sleep.trade')).toEqual(['trade', false])
+    expect(kinds('sleep.trade')).toEqual(['trade', true])                    // no trade: the button that opens the trade form
+    expect(rows['sleep.trade'].action).toEqual({kind: 'open', label: 'Trade sleep for a deadline'})
     expect(kinds('train.split')).toEqual(['choice', true])
     expect(kinds('train.days')).toEqual(['days', true])
     expect(kinds('train.avoid')).toEqual(['list', true])
@@ -90,14 +91,18 @@ describe('the Mentor’s home, by status', () => {
     expect(rows['policy.sleepFloor'].floor).toEqual({week: 6, night: 5, weekMin: 5, weekMax: 8, nightMin: 4, step: .25})
     expect(rows['policy.adherence']).toMatchObject({kind: 'choice', valueTxt: '80%', can: true})
     expect(rows['policy.adherence'].options.map(o => o.t)).toEqual(['50%', '55%', '60%', '65%', '70%', '75%', '80%', '85%', '90%', '95%', '100%'])
-    // objects and lists with no editor here are read-only, with the page that owns them
+    // objects and lists with an editor on another page link to it
     expect(rows['train.program']).toMatchObject({kind: 'link', can: false, link: {v: 'gym', t: 'Gym', label: 'Change it on Gym'}})
     expect(rows['identity.rules'].link).toMatchObject({v: 'character', to: 'c-rule'})
     expect(rows['identity.season'].link).toMatchObject({v: 'system', t: 'Overview'})
-    expect(rows['day.focus'].link).toMatchObject({v: 'focus'})
-    expect(rows['areas.direction.goals'].link).toMatchObject({v: 'profile', to: 'goals'})
-    expect(rows['areas.career.courses'].link).toMatchObject({v: 'career', t: 'Career'})
-    expect(rows['areas.ai.tasks']).toMatchObject({kind: 'link', can: false})
+    // and the ones whose path declares a form are edited here, with it
+    for (const path of ['train.cardio', 'day.focus', 'day.read', 'areas.direction.goals', 'areas.direction.paths', 'areas.career.courses', 'areas.ai.tasks', 'areas.health.routines', 'areas.home.tasks', 'areas.home.admin', 'areas.comms.rehearse']) {
+      expect(rows[path], path).toMatchObject({kind: 'form', can: true, link: null})
+    }
+    expect(rows['areas.career.courses']).toMatchObject({count: 0, max: 5, action: {kind: 'open', label: 'Add a course'}})
+    expect(kinds('areas.career.goalDays')).toEqual(['days', true])
+    // nothing that holds objects is left without an editor
+    expect(Object.values(rows).filter(r => r.kind === 'fixed').map(r => r.path)).toEqual([])
     expect(rows['layout.today']).toMatchObject({kind: 'arrange', can: false, arrange: ['today']})
     // rules and won'ts are shown with their placeholders filled in
     expect(rows['identity.wont'].valueTxt).toMatch(/No caffeine after \d/)
@@ -121,7 +126,7 @@ describe('proposals', () => {
     const id = propose({source: 'review', title: 'Eat a little more', why: 'Your weight is falling faster than planned.', ops: [{path: 'food.kcal', to: 2100}, {path: 'identity.rules', to: rules}]})
     let c = mentorHomeModel().open[0]
     expect(c).toMatchObject({id, kind: 'change', title: 'Eat a little more', why: 'Your weight is falling faster than planned.', source: 'review', sourceTxt: 'Weekly review', whenTxt: 'Today', sim: null, canSimulate: true, trade: null, course: null, confirm: null, acceptLabel: 'Accept'})
-    expect(c.ops[0]).toEqual({path: 'food.kcal', label: 'Calories', fromTxt: '2,030 kcal', toTxt: '2,100 kcal', wide: false})
+    expect(c.ops[0]).toEqual({path: 'food.kcal', label: 'Calories', fromTxt: '2,030 kcal', toTxt: '2,100 kcal', known: true, wide: false})
     expect(c.ops[1]).toMatchObject({label: 'Rules', lines: true, removed: ['Steps target every day.']})
     expect(c.ops[1].added).toEqual([expect.stringMatching(/^No caffeine after \d+:\d\d [ap]m\.$/)])
     expect(c.limits).toMatch(/^Never below the calorie floor/)
@@ -169,7 +174,7 @@ describe('proposals', () => {
     expect(row()).toMatchObject({kind: 'trade', running: true, can: true})
     expect(actEndTrade()).toEqual({ok: true})
     expect(config().sleep.trade).toBeNull()
-    expect(row()).toMatchObject({running: false, can: false})
+    expect(row()).toMatchObject({running: false, can: true, action: {kind: 'open'}})
   })
   it('a course: the worth-it facts, what to check before paying, and no accepting a priced one unconfirmed', () => {
     startEngine()
@@ -199,7 +204,8 @@ describe('proposals', () => {
     expect(t).toMatchObject({id: take, kind: 'course', confirm: null, acceptLabel: 'Take it'})
     expect(t.course.items[0]).toMatchObject({takes: true, needsConfirm: false, effect: 'Accepting starts it: 4 h a week go into your week.'})
     expect(actDecline(take)).toEqual({ok: true})
-    expect(mentorHomeModel().history.rows[0]).toMatchObject({id: take, statusTxt: 'Declined', canRevert: false})
+    // a declined change never replaced anything: its row says what it would have set, with no "from"
+    expect(mentorHomeModel().history.rows[0]).toMatchObject({id: take, statusTxt: 'Declined', canRevert: false, summary: 'Courses and qualifications: Statistics (taking it)'})
   })
   it('a free course needs no tick; the engine itself refuses to file "take it" for a priced one that is unconfirmed', () => {
     startEngine()

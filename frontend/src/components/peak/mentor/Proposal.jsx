@@ -89,16 +89,22 @@ function Trade({ t }) {
         { t: 'How long it runs', v: t.runsTxt },
         { t: 'What it buys', v: t.boughtTxt || 'Worked out when it is simulated' },
       ]} />
-      <h4>What it may cost</h4>
-      <ul className="mn-notes">
-        {t.cost.map(x => <li key={x}>{x}</li>)}
-        {t.own.map(x => <li key={x}>{x}</li>)}
-      </ul>
-      <p className="pk-tiny">{t.costNote}</p>
-      <h4>What would end it early</h4>
-      <ul className="mn-notes">
-        {t.ends.map(x => <li key={x}>{x}</li>)}
-      </ul>
+      <div className="mn-two">
+        <div>
+          <h4>What it may cost</h4>
+          <ul className="mn-notes">
+            {t.cost.map(x => <li key={x}>{x}</li>)}
+            {t.own.map(x => <li key={x}>{x}</li>)}
+          </ul>
+          <p className="pk-tiny">{t.costNote}</p>
+        </div>
+        <div>
+          <h4>What would end it early</h4>
+          <ul className="mn-notes">
+            {t.ends.map(x => <li key={x}>{x}</li>)}
+          </ul>
+        </div>
+      </div>
       <p className="mn-limits"><b>Where the engine stops.</b> {t.floorTxt} {t.limits}</p>
     </div>
   )
@@ -117,18 +123,25 @@ function Course({ x }) {
           {c.provider && <p className="pk-tiny">{c.provider}</p>}
           <p className="mn-unlocks"><b>What it unlocks, as stated.</b> {c.unlocks}</p>
           <Facts rows={c.facts} />
-          <ul className="mn-notes">
-            {c.notes.map(n => <li key={n}>{n}</li>)}
-          </ul>
-          {c.verify.length > 0 && (
-            <>
-              <h4>Check before paying{c.confirmed ? ' (you confirmed these)' : ''}</h4>
-              <ul className="mn-verify">
-                {c.verify.map(v => <li key={v}>{v}</li>)}
+          <div className="mn-two">
+            <div>
+              <h4>The arithmetic</h4>
+              <ul className="mn-notes">
+                {c.notes.map(n => <li key={n}>{n}</li>)}
               </ul>
-            </>
-          )}
-          <p className="pk-tiny">{c.effect}</p>
+            </div>
+            <div>
+              {c.verify.length > 0 && (
+                <>
+                  <h4>Check before paying{c.confirmed ? ' (you confirmed these)' : ''}</h4>
+                  <ul className="mn-verify">
+                    {c.verify.map(v => <li key={v}>{v}</li>)}
+                  </ul>
+                </>
+              )}
+              <p className="pk-tiny">{c.effect}</p>
+            </div>
+          </div>
         </div>
       ))}
       {x.removed.length > 0 && <p className="small">Takes off your list: {x.removed.join(', ')}.</p>}

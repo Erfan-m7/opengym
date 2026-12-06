@@ -1,12 +1,15 @@
 // First-run setup (legacy vSetup + the "setup" form handler). Today shows it until state.setup is
 // true; Week, System and Simulate render it when their model says the profile is not set up yet.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Header from '../Header.jsx'
 import Icon from '../Icon.jsx'
 import { Button, NumberField } from '../ui.jsx'
 import { usePeak, LIFE } from '../../peak/core.js'
 import { actSetup, SETUP_MAX_MSG } from '../../peak/char.js'
+import { ROUTES } from '../../lib/nav.js'
 import '../../styles/today.css'
+import '../../styles/mentor.css'
 
 export default function Setup() {
   const state = usePeak()
@@ -42,6 +45,13 @@ export default function Setup() {
   return (
     <>
       <Header title="Set up Peak System" />
+      {/* the longer way in: the Mentor's intake. The quick form below works exactly as it always has. */}
+      <section className="card mn-setup" aria-labelledby="mn-setup-h">
+        <b id="mn-setup-h">Set up with your Mentor</b>
+        <p>Tell it who you are and what you want. It builds a plan for your whole week and rehearses it before it starts.</p>
+        <Link className="btn tinted" to={ROUTES.profile}><span>Start the set-up</span></Link>
+      </section>
+      <h2 className="mn-quick">Quick start</h2>
       <p className="muted td-setup-lead">Pick what to work on first. Each area gets a goal, a check-in and a coach.</p>
       <form className="td-setup" onSubmit={submit} noValidate>
         <fieldset className="sect td-fs">

@@ -60,6 +60,11 @@ const WEB_ERRORS = ['invalid_tool_input', 'unavailable', 'max_uses_exceeded', 't
 // One upstream attempt may run this long; with one retry a call can take about twice that,
 // which is what the nginx proxy_read_timeout in web/nginx.conf is sized for.
 const UPSTREAM_TIMEOUT_MS = 280_000;
+// The whole relay call, resumed searches included, ends inside the proxy's 600 s. A paused search is
+// only continued while enough of this budget is left for one more attempt, and that attempt gets
+// what remains, without a retry.
+const CALL_DEADLINE_MS = 560_000;
+const RESUME_MIN_MS = 60_000;
 
 const NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const MODEL_RE = /^[\w.:@-]{1,100}$/;
@@ -421,6 +426,7 @@ function describeUpstreamError(err) {
 /* ---------- routes ---------- */
 /** `client` is an Anthropic SDK client (or a stub with the same `messages.create` /
  *  `beta.messages.create` surface, which is how the tests run without a network). */
+export { CALL_DEADLINE_MS, RESUME_MIN_MS };
 export function createAI({ config, requireUser, client, log = console, now = Date.now }) {
   const enabled = config.enabled;
   if (enabled && !client) client = new Anthropic({ apiKey: config.apiKey, timeout: UPSTREAM_TIMEOUT_MS, maxRetries: 1 });
@@ -471,11 +477,12 @@ export function createAI({ config, requireUser, client, log = console, now = Dat
         // A turn that searches runs a loop on Anthropic's side, which can stop with `pause_turn`.
         // It is continued by sending the paused reply back unchanged as an assistant turn.
         const parts = [message];
-        for (let i = 0; web && message.stop_reason === 'pause_turn' && i < AI_LIMITS.web.maxResumes; i++) {
+        const left = () => CALL_DEADLINE_MS - (now() - started);
+        for (let i = 0; web && message.stop_reason === 'pause_turn' && i < AI_LIMITS.web.maxResumes && left() >= RESUME_MIN_MS; i++) {
           const next = { ...params, messages: [...params.messages, ...parts.map(m => ({ role: 'assistant', content: m.content }))] };
           const container = parts.map(m => m.container?.id).filter(Boolean).pop();
           if (container) next.container = container;
-          message = await api.create(next, { signal: abort.signal });
+          message = await api.create(next, { signal: abort.signal, timeout: Math.min(UPSTREAM_TIMEOUT_MS, left()), maxRetries: 0 });
           parts.push(message);
         }
         const used = k => parts.reduce((n, m) => n + (m.usage?.[k] ?? 0), 0);

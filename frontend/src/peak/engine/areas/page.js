@@ -199,7 +199,7 @@ const PLAN_PATHS_OF = {
   direction: ['identity.who', 'identity.rules', 'identity.wont', 'identity.season'],
 }
 // values with an editor of their own elsewhere: path → the view id go() opens
-const EDIT_AT = {
+export const EDIT_AT = {
   'train.days': 'character', 'train.at': 'character', 'train.program': 'gym', 'train.split': 'gym',
   'identity.who': 'character', 'identity.rules': 'character', 'identity.wont': 'character', 'identity.season': 'system',
 }
@@ -207,11 +207,17 @@ const EDIT_AT_T = {character: 'Him', gym: 'Gym', system: 'Overview'}
 // values the page edits in a section of their own
 const OWN_EDITOR = ['areas.direction.mission', 'areas.direction.kpis']
 
+/** A list of weekdays under a key that ends in "days" (train.days, areas.career.goalDays). */
+export const isDays = (path, v) => typeof path === 'string' && /days$/i.test(path) && Array.isArray(v) && v.every(d => Number.isInteger(d) && d >= 0 && d <= 6)
+
 /** How a page edits a value of the definition, by what it holds (documented on `paths` in base.js):
-    'choice' | 'bool' | 'number' | 'time' | 'text' | 'list' | 'wardrobe' | 'fixed' (no editor). */
+    'form' (its path declares one: engine/forms.js) | 'choice' | 'bool' | 'number' | 'time' |
+    'text' | 'days' | 'list' | 'wardrobe' | 'fixed' (no editor). */
 export function editKind(row) {
   const v = row.value
   if (row.path === 'areas.looks.wardrobe') return 'wardrobe'
+  if (typeof row.path === 'string' && Object.hasOwn(PATHS, row.path) && PATHS[row.path].form) return 'form'
+  if (isDays(row.path, v)) return 'days'
   if (Array.isArray(row.options) && row.options.length && (typeof v === 'string' || fin(v) || v === null)) return 'choice'
   if (typeof v === 'boolean') return 'bool'
   if (fin(v)) return 'number'
@@ -233,13 +239,27 @@ function decidedRows(id, which) {
   rows.sort((x, y) => (own.includes(x.path) ? own.indexOf(x.path) : 99) - (own.includes(y.path) ? own.indexOf(y.path) : 99))
   return rows.map(r => {
     const kind = editKind(r), at = Object.hasOwn(EDIT_AT, r.path) ? EDIT_AT[r.path] : null
-    return {
+    const out = {
       path: r.path, label: r.label, hint: r.hint, value: r.value, valueTxt: r.valueTxt || 'Not set', wide: r.wide, why: r.why,
       kind, options: r.options,
       can: which === 'live' && kind !== 'fixed' && kind !== 'wardrobe' && !at,
       link: at ? {v: at, t: `Change it on ${EDIT_AT_T[at]}`} : null,
     }
+    if (kind === 'form') Object.assign(out, formRow(r.path, r.value))
+    return out
   })
+}
+
+/** What a value with a form shows beside its row (the area page and the Mentor's "Your plan"):
+    {propose, set, action: {kind: 'open' | 'clear', label, note?}, count: records held | null, max}.
+    Tapping opens the form; a proposal's form (a sleep trade) opens a new one, or ends the one running. */
+export function formRow(path, value) {
+  const f = PATHS[path].form, set = Array.isArray(value) ? value.length > 0 : value !== null && value !== undefined
+  return {
+    propose: !!f.propose, set,
+    action: f.propose ? (set ? {kind: 'clear', label: f.none || 'Clear', note: f.noneNote || ''} : {kind: 'open', label: f.add || 'Change'}) : {kind: 'open', label: set ? 'Change' : f.add || 'Change'},
+    count: Array.isArray(value) ? value.length : null, max: f.kind === 'records' && f.max ? f.max : null,
+  }
 }
 
 /** Change one decided value on the live definition: edit(), so it is recorded as your own change.

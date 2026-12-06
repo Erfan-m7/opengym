@@ -11,7 +11,8 @@
 //   at         'HH:MM' freezes the clock at that local time today
 //   dayOffset  shift "today" by this many days (with `at`)
 //   signedIn   true stubs the API as a signed-in profile on a server with Claude
-//   aiReply    object, or (requestBody, n) => object: what the stubbed Claude answers (as JSON text)
+//   aiReply    object, or (requestBody, n) => object: what the stubbed Claude answers (as JSON text);
+//              {__tool: [{name, input}]} answers with tool calls instead
 //   width, height  viewport (default 390 × 844)
 import { createRequire } from 'node:module'
 import { threeWeeks } from '../src/peak/testing/fixture.js'
@@ -53,7 +54,7 @@ export async function open(o = {}) {
     if (path === '/api/data') return json(route, req.method() === 'GET' ? { state: null } : { ok: true })
     if (path === '/api/ai/limits') {
       return json(route, {
-        tools: true, maxTools: 8, maxPromptBytes: 262144,
+        tools: true, maxTools: 16, maxPromptBytes: 262144, web: false,
         images: { mediaTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxInputBytes: 2097152, maxCount: 6 },
         tiers: ['fast', 'complex'], daily: { limit: 200, used: 0 },
       })
@@ -61,6 +62,11 @@ export async function open(o = {}) {
     if (path === '/api/ai/messages') {
       const body = req.postDataJSON()
       const reply = typeof o.aiReply === 'function' ? o.aiReply(body, aiCalls++) : (o.aiReply || {})
+      // { __tool: [{name, input}] } answers with tool calls, as Claude does mid-conversation
+      if (reply && Array.isArray(reply.__tool)) {
+        const content = reply.__tool.map((t, i) => ({ type: 'tool_use', id: `toolu_${aiCalls}_${i}`, name: t.name, input: t.input || {} }))
+        return json(route, { content, stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } })
+      }
       return json(route, { content: [{ type: 'text', text: JSON.stringify(reply) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } })
     }
     return json(route, { ok: true })

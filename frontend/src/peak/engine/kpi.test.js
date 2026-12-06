@@ -234,10 +234,22 @@ describe('kpiWeekModel', () => {
       ['sleep-bed', 4, 6, '4 of 6 days', 0, ''],   // the two weekend nights were late
     ])
     expect(w.rows[0].cells).toHaveLength(7)
+    // what the Week page needs to show it: whether to, and a spoken line per row
+    expect(w.show).toBe(true)
+    expect(w.rows.map(r => r.aria)).toEqual([
+      'Session done: hit on 2 of the 2 days logged this week, 9 in a row',
+      `${w.rows[1].t}: hit on 2 of the 6 days logged this week`,
+      `${w.rows[2].t}: hit on 4 of the 6 days logged this week`,
+    ])
+    expect(w.choose).toEqual({v: 'direction', to: 'kpis', label: 'Change'})
     expect(w.longest).toEqual({id: 'train-session', t: 'Session done', days: 9})
     expect(w.line).toBe('Longest run going: Session done, 9 in a row.')
     actKpis(['fuel-protein'])
     expect(kpiWeekModel({now: NOW})).toMatchObject({longest: null, line: 'No run going yet. One hit starts one.'})
+  })
+  it('is not shown without a running plan', () => {
+    seed(threeWeeks())
+    expect(kpiWeekModel({now: NOW}).show).toBe(false)
   })
 })
 

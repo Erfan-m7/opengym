@@ -286,6 +286,23 @@ function extraOps(def) {
   return checkChanges(want, cfg, enginePerson()).changes.filter(o => !same(getPath(cfg, o.path), o.to))
 }
 
+// What of an import the schema refuses for this person, with its reason: the other values of a
+// shared definition (when replacing), and the ops the import comes to. [{path, label, why}], a path once.
+function refusedBy(ops, def, replace) {
+  const cfg = liveConfig(), who = enginePerson(), out = []
+  if (!cfg) return out
+  const add = list => { for (const d of list) if (Object.hasOwn(PATHS, d.path) && !out.some(x => x.path === d.path)) out.push({path: d.path, label: PATHS[d.path].label, why: d.why}) }
+  if (replace && def) add(checkChanges(Object.keys(PATHS).filter(p => !NOT_EXTRA.test(p)).map(p => ({path: p, to: getPath(def, p)})).filter(o => o.to !== undefined), cfg, who).dropped)
+  if (ops.length) add(checkChanges(ops, cfg, who).dropped)
+  return out
+}
+// one line for the person: what was not applied, and why
+function refusedTxt(list) {
+  if (!list.length) return ''
+  const n = list.length, shown = list.slice(0, 4).map(x => `${x.label.toLowerCase()} (${String(x.why).replace(/[.\s]+$/, '')})`)
+  return `${n === 1 ? 'One value was' : n + ' values were'} not applied, because your own limits refuse ${n === 1 ? 'it' : 'them'}: ${shown.join('; ')}${n > shown.length ? `; and ${n - shown.length} more` : ''}.`
+}
+
 /* ---------- build ---------- */
 
 const weekKey = () => key(monday(fromKey(runKey())))
@@ -490,10 +507,13 @@ export function mergePlan(bundle, {replace = false, nameOf} = {}) {
   // projection then writes those fields, so the direct writes below skip them
   const live = engineLive()
   if (live) {
-    const ops = engineOps(out, cur, next, cleanDefinition(bundle && bundle.definition), replace)
+    const def = cleanDefinition(bundle && bundle.definition), ops = engineOps(out, cur, next, def, replace)
+    // what the schema refuses is never applied; it is listed with its reason, for the person to read
+    const refused = refusedBy(ops, def, replace)
     const id = ops.length ? propose({source: 'you', title: 'A shared plan, imported', why: replace ? 'It replaced your plan wherever its values pass your own limits.' : 'Merged into your plan. Nothing you already had was changed.', ops}) : null
     const done = id ? accept(id) : null
-    out.engine = {id: done && done.ok ? id : null, refused: done && done.dropped ? done.dropped : []}
+    for (const d of done && done.dropped ? done.dropped : []) if (!refused.some(x => x.path === d.path)) refused.push({path: d.path, label: Object.hasOwn(PATHS, d.path) ? PATHS[d.path].label : d.path, why: d.why})
+    out.engine = {id: done && done.ok ? id : null, refused, refusedTxt: refusedTxt(refused)}
   }
   const changed = k => out.rows.some(r => r.k === k) && !(live && OWNED.includes(k))
 

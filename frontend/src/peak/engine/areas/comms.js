@@ -168,7 +168,16 @@ registerArea({
     speakDay: {label: 'Speaking day', hint: '0 (Sunday) to 6, or null for none: record one explanation and play it back', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
     speakMinutes: {label: 'Speaking length', hint: 'minutes, to the nearest 5; 5 to 30', fmt: v => `${v} min`, check: v => num(v, B.speakMinutes, 'minutes')},
     feedbackDay: {label: 'Feedback day', hint: '0 (Sunday) to 6, or null for none: ask for feedback on one piece', fmt: v => (v === null ? 'None' : DAY_NAMES[v]), check: v => dow(v, {none: true}), options: dayOptions({none: true})},
-    rehearse: {label: 'Coming up', hint: `null, or {t: what it is, up to ${B.rehearse} characters; on: its date, YYYY-MM-DD}; a rehearsal aloud is planned on the ${B.rehearseDays} days before it`, fmt: v => (v ? `${v.t}, ${niceDate(v.on)}` : 'Nothing'), check: rehearseCheck},
+    rehearse: {
+      label: 'Coming up', hint: `null, or {t: what it is, up to ${B.rehearse} characters; on: its date, YYYY-MM-DD}; a rehearsal aloud is planned on the ${B.rehearseDays} days before it`, fmt: v => (v ? `${v.t}, ${niceDate(v.on)}` : 'Nothing'), check: rehearseCheck,
+      form: {
+        kind: 'record', empty: null, none: 'Nothing coming up',
+        fields: [
+          {id: 't', t: 'What is coming up', kind: 'text', maxLen: B.rehearse, required: true, hint: 'A talk, an interview, a negotiation.'},
+          {id: 'on', t: 'Its date', kind: 'date', required: true, hint: `A rehearsal aloud is planned on the ${B.rehearseDays} days before it.`},
+        ],
+      },
+    },
   },
   // the paragraph at its clock time (a named slot is time to find); the spoken repetition, the
   // feedback and a rehearsal as time to find

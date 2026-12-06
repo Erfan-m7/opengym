@@ -47,7 +47,7 @@ describe('replan', () => {
       ['planner', 'Training: split, training days'],
       ['planner', 'Identity: rules'],
     ])
-    expect(rows.every(c => c.why === 'Worked out again from your answers as they are now. Nothing moves until you accept it.')).toBe(true)
+    expect(rows.every(c => c.why === 'Worked out again from your answers as they are now.')).toBe(true)
     const train = rows[1]
     expect(train.ops.map(o => [o.path, o.fromTxt, o.toTxt])).toEqual([
       ['train.split', 'Full body, 3 days', 'Upper / lower plus a fifth day'],

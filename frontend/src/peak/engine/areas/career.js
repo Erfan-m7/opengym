@@ -23,7 +23,7 @@ import {
   bool, num, dow, dows, dayOptions, times, shift, afterWake, beforeBed, workOn, shareOn, today, dowOf, nthOf, daysBetween, readDate, niceDate,
   past, logOf, ticksOf, used, ticked, reviewDay, WEEKS_PER_MONTH,
 } from './kit.js'
-import { coursesCheck, coursesOf, acceptedCourses, courseMinutes, worthIt, coursePlays, COURSE_BOUNDS } from './courses.js'
+import { coursesCheck, coursesOf, acceptedCourses, courseMinutes, worthIt, coursePlays, COURSE_BOUNDS, COURSE_STATUS, COURSE_CONFIRM } from './courses.js'
 
 export const CAREER_BOUNDS = {
   goalHours: {lo: 0, hi: 40, step: .5},     // hours a week on the goal
@@ -165,6 +165,55 @@ function simulate(def, ctx) {
   return out
 }
 
+/** The worth-it arithmetic (courses.js worthIt) for each course of a list being written, against a
+    definition: the free hours are the week's with that list in place of the courses it holds,
+    less the course itself when it is being taken; the budget is Money's self-investment budget less
+    what the other courses being taken use a month. Works on half-filled courses (a number not given
+    reads as 0). → [{fitsTime, fitsMoney, totalHours, totalCost, months, notes}], one per entry. */
+export function coursesWorth(list, def, person) {
+  const all = (Array.isArray(list) ? list : []).map(x => obj(x)), p = personOf(person)
+  const self = part(def, 'money').selfInvest, hasSelf = fin(self) && self >= 0
+  const n = v => (fin(v) && v > 0 ? v : 0)
+  const share = x => (n(x.cost) > 0 ? n(x.cost) / Math.max(1, Math.ceil(n(x.weeks) / WEEKS_PER_MONTH)) : 0)
+  // the week as it would be with the courses being taken from the list (their hours held), each well formed
+  const taking = all.filter(x => x.status === 'accepted' && n(x.hoursPerWeek) > 0 && fin(x.weeks))
+  let base
+  try { base = weekBudget(withCourses(def, taking), p) } catch { base = null }
+  return all.map(x => {
+    const is = taking.includes(x), others = all.filter(y => y !== x && y.status === 'accepted').reduce((a, y) => a + share(y), 0)
+    const free = base && fin(base.free) ? base.free + (is ? n(x.hoursPerWeek) : 0) : undefined
+    return worthIt(x, {budget: hasSelf ? Math.max(0, r2(self - others)) : undefined, freeHoursPerWeek: free})
+  })
+}
+const CB = COURSE_BOUNDS
+/** The course form (see the Form shape in base.js): every field courseCheck reads, with its bounds. */
+export const COURSE_FORM = {
+  kind: 'records', max: CB.max, empty: [], add: 'Add a course', item: 'Course',
+  note: 'The engine takes no commission and has no preferred providers. It does the arithmetic on the numbers you give and promises nothing about what a course leads to.',
+  fields: [
+    {id: 'name', t: 'Name', kind: 'text', maxLen: CB.name, required: true, hint: 'What it is, in your words.'},
+    {id: 'provider', t: 'Who runs it', kind: 'text', maxLen: CB.provider},
+    {id: 'unlocks', t: 'What it unlocks', kind: 'long', maxLen: CB.unlocks, required: true, hint: 'A skill your goal needs, or a credential the role you want asks for.'},
+    {id: 'cost', t: 'Price in all', kind: 'money', def: 0, required: true, hint: '0 when it is free.'},
+    {id: 'hoursPerWeek', t: 'Hours a week', kind: 'number', unit: 'h', min: CB.hoursPerWeek.lo, max: CB.hoursPerWeek.hi, step: CB.hoursPerWeek.step, def: 3, required: true},
+    {id: 'weeks', t: 'Weeks', kind: 'number', min: CB.weeks.lo, max: CB.weeks.hi, step: 1, def: 8, required: true},
+    {id: 'firstBenefit', t: 'Weeks to the first use', kind: 'number', min: CB.firstBenefit.lo, max: CB.firstBenefit.hi, step: 1, hint: 'Your estimate of when you could first use it. Empty: when it ends.'},
+    {id: 'alternatives', t: 'Other ways to the same thing', kind: 'records', max: CB.alternatives, add: 'Add an alternative', item: 'Alternative', hint: 'Compare at least one, a free one included. If the free one is as good, it is the one to take.',
+      fields: [
+        {id: 'name', t: 'Name', kind: 'text', maxLen: CB.name, required: true},
+        {id: 'cost', t: 'Price in all', kind: 'money', def: 0},
+        {id: 'hoursPerWeek', t: 'Hours a week', kind: 'number', unit: 'h', min: 0, max: CB.hoursPerWeek.hi, step: CB.hoursPerWeek.step, def: 0},
+        {id: 'weeks', t: 'Weeks', kind: 'number', min: 0, max: CB.weeks.hi, step: 1, def: 0},
+      ]},
+    {id: 'verify', t: 'What to check before paying', kind: 'strings', max: CB.verify, maxLen: CB.verifyText, def: ['Current price', 'Start dates', 'Whether it is recognised where I want to use it'],
+      hint: `Needed when it has a price. One a line, ${CB.verify} at most.`},
+    {id: 'status', t: 'Where it stands', kind: 'choice', options: COURSE_STATUS, def: 'weighing', hint: 'Taking one with a price needs the box below ticked first.'},
+    {id: 'confirmed', t: COURSE_CONFIRM.label, kind: 'bool', def: false, hint: COURSE_CONFIRM.why},
+    {id: 'days', t: 'Days its hours fall on', kind: 'days', def: [], hint: 'None picked: spread over all seven.'},
+  ],
+  live: (value, def, person) => ({records: coursesWorth(value, def, person).map(w => w.notes)}),
+}
+
 // goal hours against what was done: at most one proposal
 function goalRule(def, mine, logs, e) {
   if (mine.goalHours <= 0) return null
@@ -290,6 +339,7 @@ registerArea({
       hint: `up to ${COURSE_BOUNDS.max} of {name, provider, unlocks, cost (0 when free), hoursPerWeek 0.5 to 40, weeks 1 to 520, firstBenefit (weeks), alternatives: up to 4 of {name, cost, hoursPerWeek, weeks}, verify: up to 6 lines, required when it has a price, confirmed: true once you have checked them, status: weighing | accepted | done, days}; taking one with a price needs confirmed`,
       fmt: v => (Array.isArray(v) && v.length ? v.map(c => `${c.name} (${c.status === 'accepted' ? 'taking it' : c.status === 'done' ? 'finished' : 'weighing it'})`).join(', ') : 'None'),
       check: coursesCheck,
+      form: COURSE_FORM,
     },
   },
   // work and both commutes on a work day (fixed unless the hours are flexible); the goal hours and

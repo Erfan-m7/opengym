@@ -1,11 +1,14 @@
 // "Your plan": the definition by section, each row "label · value · why", tappable to change it.
 // The rows come from mentorHomeModel().plan (peak/mentor/home.js), which says how each value is
 // edited; every edit is edit(path, value) through actPlanEdit, so it is checked by the schema and
-// recorded as the person's own change. Values with no editor here open the page that owns them.
+// recorded as the person's own change. A value that holds objects is edited with the form its path
+// declares (FormEditor, the same one the area pages use). Values with no editor here open the page
+// that owns them.
 import { useState } from 'react'
 import Icon from '../../Icon.jsx'
 import { Button, NumberField, Switch } from '../../ui.jsx'
 import { EditSheet, PickSheet } from '../system/AreaParts.jsx'
+import { openForm, DaysSheet } from '../FormEditor.jsx'
 import { openArrange } from './Arrange.jsx'
 import { useUI, confirmSheet } from '../../../store/useUI.js'
 import { actPlanEdit, actEndTrade, actFloor } from '../../../peak/mentor/home.js'
@@ -14,7 +17,6 @@ import '../../../styles/areas.css'
 import '../../../styles/mentor.css'
 
 const sheet = render => useUI.getState().openSheet(render)
-const DAYS = [[1, 'Mon', 'Monday'], [2, 'Tue', 'Tuesday'], [3, 'Wed', 'Wednesday'], [4, 'Thu', 'Thursday'], [5, 'Fri', 'Friday'], [6, 'Sat', 'Saturday'], [0, 'Sun', 'Sunday']]
 
 // one of a set: the option list, with the reason the value has now
 function ChoiceSheet({ r, close }) {
@@ -31,27 +33,6 @@ function ChoiceSheet({ r, close }) {
         ))}
       </div>
       <div className="ar-sheetf"><Button type="button" onClick={close}>Cancel</Button></div>
-    </div>
-  )
-}
-
-// days of the week
-function DaysSheet({ r, close }) {
-  const [v, setV] = useState(Array.isArray(r.value) ? r.value : [])
-  return (
-    <div className="ar-sheet">
-      <h3>{r.label}</h3>
-      {r.hint && <p className="small muted ar-hint">{r.hint}</p>}
-      <div className="mn-days" role="group" aria-label={r.label}>
-        {DAYS.map(([d, t, long]) => {
-          const on = v.includes(d)
-          return <button key={d} type="button" className="mn-day" aria-pressed={on} aria-label={long} onClick={() => setV(on ? v.filter(x => x !== d) : v.concat(d))}>{t}</button>
-        })}
-      </div>
-      <div className="ar-sheetf">
-        <Button type="button" onClick={close}>Cancel</Button>
-        <Button variant="primary" type="button" onClick={() => { if (!actPlanEdit(r.path, v).error) close() }}>Save</Button>
-      </div>
     </div>
   )
 }
@@ -94,11 +75,13 @@ function opener(r) {
   if (r.kind === 'arrange' && r.arrange) return () => openArrange(r.arrange)
   if (!r.can) return null
   if (r.kind === 'choice') return () => sheet(close => <ChoiceSheet r={r} close={close} />)
-  if (r.kind === 'days') return () => sheet(close => <DaysSheet r={r} close={close} />)
+  if (r.kind === 'days') return () => sheet(close => <DaysSheet title={r.label} hint={r.hint} value={r.value} save={v => actPlanEdit(r.path, v)} close={close} />)
+  if (r.kind === 'form') return () => openForm(r.path)
   if (r.kind === 'floor') return () => sheet(close => <FloorSheet r={r} close={close} />)
   if (r.kind === 'list' && r.options) return () => sheet(close => <PickSheet title={r.label} options={r.options} value={r.value} save={v => actPlanEdit(r.path, v)} close={close} />)
   if (r.kind === 'trade') {
-    return () => confirmSheet({ title: 'End the sleep trade?', message: r.tradeNote, confirmText: 'End the trade', onConfirm: () => { actEndTrade() } })
+    if (!r.running) return () => openForm(r.path)
+    return () => confirmSheet({ title: 'End the sleep trade?', message: r.tradeNote, confirmText: r.action.label, onConfirm: () => { actEndTrade() } })
   }
   if (['number', 'time', 'text', 'long', 'list'].includes(r.kind)) {
     return () => sheet(close => <EditSheet title={r.label} hint={[r.why, r.hint && `Allowed: ${r.hint}.`].filter(Boolean).join(' ')} kind={r.kind} value={r.value} maxLen={r.maxLen} save={v => actPlanEdit(r.path, v)} close={close} />)
@@ -108,7 +91,7 @@ function opener(r) {
 
 function PlanRow({ r }) {
   const sub = r.explain || r.why
-  const note = r.kind === 'trade' ? r.tradeNote : r.link && r.link.label ? r.link.label : r.kind === 'arrange' && r.arrange ? 'Arrange the cards' : ''
+  const note = r.kind === 'trade' ? (r.can ? `${r.action.label}. ${r.tradeNote}` : r.tradeNote) : r.link && r.link.label ? r.link.label : r.kind === 'arrange' && r.arrange ? 'Arrange the cards' : ''
   const main = (
     <span className="lrow-m">
       <span className="lrow-t">{r.label}</span>
