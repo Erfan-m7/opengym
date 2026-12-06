@@ -261,7 +261,8 @@ function planRow(r, live) {
   } else if (isDays(r.path, v)) kind = 'days'
   else if (Object.hasOwn(ARRANGE, r.path)) { kind = 'arrange'; arrange = ARRANGE[r.path] }
   else if (Object.hasOwn(OWNER, r.path)) { kind = 'link'; link = OWNER[r.path] }
-  else if (kind === 'fixed' || kind === 'wardrobe') { kind = r.area ? 'link' : 'fixed'; link = r.area ? {v: r.area, t: r.areaT} : null }
+  // no editor here: an object, a list of objects, or an empty list whose lines may not be plain text
+  else if (kind === 'fixed' || kind === 'wardrobe' || (kind === 'list' && !r.options && !(Array.isArray(v) && v.length))) { kind = r.area ? 'link' : 'fixed'; link = r.area ? {v: r.area, t: r.areaT} : null }
   else if (kind === 'text' && LONG.includes(r.path)) kind = 'long'
   if (r.options && !out.options && (kind === 'choice' || kind === 'list')) out.options = r.options
   if (kind === 'text' || kind === 'long') out.maxLen = r.path === 'areas.direction.mission' ? 200 : kind === 'long' ? 160 : 200
@@ -294,7 +295,8 @@ function planModel(live) {
       const mine = rows.filter((_, i) => s.rows[i].area === id), on = mine.find(r => r.path === `areas.${id}.on`)
       const rest = mine.filter(r => r !== on)
       return {id, t: (area(id) || {t: id}).t, on: !!(on && on.value), onRow: on || null, rows: rest, line: `${on && on.value ? 'On' : 'Off'} · ${plural(rest.length, 'value')}`}
-    }).sort((a, b) => (a.on === b.on ? 0 : a.on ? -1 : 1))
+    // a core area has no values of its own here: "Areas to work on" (Identity) switches it
+    }).filter(g => g.rows.length).sort((a, b) => (a.on === b.on ? 0 : a.on ? -1 : 1))
     return {id: s.id, t: s.t, rows: [], groups, note: SECTION_NOTE.areas}
   })
   return {
