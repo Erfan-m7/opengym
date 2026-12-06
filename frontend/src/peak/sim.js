@@ -53,65 +53,77 @@ export function simBase() {
   }
 }
 
+/* The curves themselves, as a pure function: the projected change at day t for the scenarios in
+   `sel` (a Set of SIMS ids), from baselines B (the shape simBase() returns).
+     opts.personal(lever, outcome) → a link from the person's own days (links.js) or null
+     opts.k(id) → a multiplier on that scenario's effect: 1 is the model's own 80% follow-through.
+                  The engine's simulation (engine/simulate.js) passes expected follow-through ÷ 0.8.
+   → {strength, kg, sleep, energy, mood}, each [lo, hi]. Reads no state. */
+export const SIM_FOLLOW = .8
+// what simBase() assumes for a baseline nobody has logged yet
+export const SIM_ASSUMED = { sleep: 7, energy: 3, mood: 3.3, drinksWk: 0, lateCaf: .2, kg: 70 }
+export function simAt(sel, B, t, { personal = () => null, k = () => 1 } = {}) {
+  const r = { strength: [0, 0], kg: [0, 0], sleep: [0, 0], energy: [0, 0], mood: [0, 0] }
+  const a = (id, m, lo, hi) => { const f = k(id); r[m][0] += lo * f; r[m][1] += hi * f }
+  const training = sel.has('train3') || sel.has('train30'), already = B.sessions >= 2.5
+  const tid = sel.has('train3') ? 'train3' : 'train30'
+  if (training) {
+    const G = B.novice ? (already ? [.25, .45] : [.35, .6]) : already ? [.03, .08] : [.2, .4]
+    a(tid, 'strength', G[0] * sat(t, 120), G[1] * sat(t, 120))
+    a(tid, 'kg', (B.novice ? .2 : .05) * t / 30, (B.novice ? .6 : .3) * t / 30)
+    a(tid, 'mood', .15 * sat(t, 21), .5 * sat(t, 21))
+    a(tid, 'energy', .1 * sat(t, 21), .4 * sat(t, 21))
+  }
+  if (sel.has('train30')) {
+    a('train30', 'mood', .05 * sat(t, 14), .2 * sat(t, 14))
+  }
+  if (sel.has('creatine')) {
+    a('creatine', 'kg', 1 * sat(t, 10), 2 * sat(t, 10))
+    if (training) a('creatine', 'strength', .04 * sat(t, 60), .1 * sat(t, 60))
+    else a('creatine', 'strength', 0, .02 * sat(t, 60))
+  }
+  if (sel.has('protein') && training) {
+    a('protein', 'strength', .01 * sat(t, 90), .03 * sat(t, 90))
+    a('protein', 'kg', .1 * t / 90, .4 * t / 90)
+  }
+  if (sel.has('sleep8')) {
+    const gap = Math.max(0, 8 - B.sleep) * SIM_FOLLOW
+    a('sleep8', 'sleep', gap * .5 * sat(t, 10), gap * sat(t, 10))
+    const p = personal('sleep', 'energy')
+    if (p) a('sleep8', 'energy', p.diff * .5 * sat(t, 10), p.diff * .9 * sat(t, 10))
+    else if (B.sleep < 7.2) {
+      a('sleep8', 'energy', .2 * sat(t, 10), .7 * sat(t, 10))
+    }
+    a('sleep8', 'mood', .1 * sat(t, 14), .4 * sat(t, 14))
+    if (training) a('sleep8', 'strength', 0, .03 * sat(t, 60))
+  }
+  if (sel.has('nodrink') && B.drinksWk > 0) {
+    const f = Math.min(1, B.drinksWk / 10)
+    a('nodrink', 'sleep', .05 * f * sat(t, 7), .3 * f * sat(t, 7))
+    const p = personal('dry', 'energy')
+    a('nodrink', 'energy', (p ? p.diff * .3 : .1) * f * sat(t, 7), (p ? p.diff * .7 : .5) * f * sat(t, 7))
+    a('nodrink', 'kg', -B.drinksWk * 100 * t / 7 / 7700 * .9, -B.drinksWk * 100 * t / 7 / 7700 * .4)
+  }
+  if (sel.has('cafnoon') && B.lateCaf > 0) {
+    a('cafnoon', 'sleep', .1 * B.lateCaf * 4 * sat(t, 7) / 4, .75 * B.lateCaf * sat(t, 7))
+  }
+  if (sel.has('light')) {
+    a('light', 'energy', 0, .3 * sat(t, 14))
+    a('light', 'sleep', 0, .25 * sat(t, 21))
+  }
+  if (sel.has('steps')) {
+    a('steps', 'mood', .05 * sat(t, 21), .3 * sat(t, 21))
+    a('steps', 'energy', .05 * sat(t, 21), .3 * sat(t, 21))
+    a('steps', 'kg', -.4 * t / 30, 0)
+  }
+  return r
+}
+
 // projected change at day t: {metric: [lo, hi]} plus the plain-language lines
 export function simRun(sel, T) {
   const B = simBase(), d = { strength: [0, 0], kg: [0, 0], sleep: [0, 0], energy: [0, 0], mood: [0, 0] }, lines = []
   const L0 = linkStats(runKey()), personal = (lv, oc) => L0.shown.find(x => x.lv === lv && x.oc === oc)
-  const at = t => {
-    const r = { strength: [0, 0], kg: [0, 0], sleep: [0, 0], energy: [0, 0], mood: [0, 0] }
-    const a = (m, lo, hi) => { r[m][0] += lo; r[m][1] += hi }
-    const training = sel.has('train3') || sel.has('train30'), already = B.sessions >= 2.5
-    if (training) {
-      const G = B.novice ? (already ? [.25, .45] : [.35, .6]) : already ? [.03, .08] : [.2, .4]
-      a('strength', G[0] * sat(t, 120), G[1] * sat(t, 120))
-      a('kg', (B.novice ? .2 : .05) * t / 30, (B.novice ? .6 : .3) * t / 30)
-      a('mood', .15 * sat(t, 21), .5 * sat(t, 21))
-      a('energy', .1 * sat(t, 21), .4 * sat(t, 21))
-    }
-    if (sel.has('train30')) {
-      a('mood', .05 * sat(t, 14), .2 * sat(t, 14))
-    }
-    if (sel.has('creatine')) {
-      a('kg', 1 * sat(t, 10), 2 * sat(t, 10))
-      if (training) a('strength', .04 * sat(t, 60), .1 * sat(t, 60))
-      else a('strength', 0, .02 * sat(t, 60))
-    }
-    if (sel.has('protein') && training) {
-      a('strength', .01 * sat(t, 90), .03 * sat(t, 90))
-      a('kg', .1 * t / 90, .4 * t / 90)
-    }
-    if (sel.has('sleep8')) {
-      const gap = Math.max(0, 8 - B.sleep) * .8
-      a('sleep', gap * .5 * sat(t, 10), gap * sat(t, 10))
-      const p = personal('sleep', 'energy')
-      if (p) a('energy', p.diff * .5 * sat(t, 10), p.diff * .9 * sat(t, 10))
-      else if (B.sleep < 7.2) {
-        a('energy', .2 * sat(t, 10), .7 * sat(t, 10))
-      }
-      a('mood', .1 * sat(t, 14), .4 * sat(t, 14))
-      if (training) a('strength', 0, .03 * sat(t, 60))
-    }
-    if (sel.has('nodrink') && B.drinksWk > 0) {
-      const f = Math.min(1, B.drinksWk / 10)
-      a('sleep', .05 * f * sat(t, 7), .3 * f * sat(t, 7))
-      const p = personal('dry', 'energy')
-      a('energy', (p ? p.diff * .3 : .1) * f * sat(t, 7), (p ? p.diff * .7 : .5) * f * sat(t, 7))
-      a('kg', -B.drinksWk * 100 * t / 7 / 7700 * .9, -B.drinksWk * 100 * t / 7 / 7700 * .4)
-    }
-    if (sel.has('cafnoon') && B.lateCaf > 0) {
-      a('sleep', .1 * B.lateCaf * 4 * sat(t, 7) / 4, .75 * B.lateCaf * sat(t, 7))
-    }
-    if (sel.has('light')) {
-      a('energy', 0, .3 * sat(t, 14))
-      a('sleep', 0, .25 * sat(t, 21))
-    }
-    if (sel.has('steps')) {
-      a('mood', .05 * sat(t, 21), .3 * sat(t, 21))
-      a('energy', .05 * sat(t, 21), .3 * sat(t, 21))
-      a('kg', -.4 * t / 30, 0)
-    }
-    return r
-  }
+  const at = t => simAt(sel, B, t, { personal })
   const end = at(T)
   for (const m of Object.keys(end)) d[m] = end[m]
   // what each choice does, in words

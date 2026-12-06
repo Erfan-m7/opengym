@@ -419,6 +419,36 @@ export function registerArea(def) {
   return a
 }
 
+/* ---------- plays ---------- */
+
+/** Every play of every area, in area order. */
+export function allPlays() { return AREAS.flatMap(a => a.plays) }
+/** One play by id (the first area that has it), or null. */
+export function playById(id) { return allPlays().find(p => p.id === id) || null }
+
+/* ---------- presentation: what is shown under another area than the one that stores it ---------- */
+
+/** The phone rule belongs to Limits (life-areas.md section 2): its step and its check-in field are
+    shown there, on the area pages and in the colour of the step on Today. Nothing stored changes:
+    the step id, the field id and every log keep the names they have, and the Sleep entry of LIFE
+    still lists the field, so older data and the default day read exactly as before. */
+export const SHOWN_IN = {step: {phone: 'limits'}, field: {phone: 'limits'}}
+/** The area a step is shown under: SHOWN_IN's, else the one given. */
+export function stepArea(stepId, areaId) { return SHOWN_IN.step[stepId] || areaId }
+/** The check-in fields shown under an area: its own, without the ones shown elsewhere, plus the ones moved here. */
+export function shownFields(areaId) {
+  const a = area(areaId)
+  if (!a) return []
+  const own = a.fields.filter(f => !SHOWN_IN.field[f] || SHOWN_IN.field[f] === areaId)
+  return own.concat(Object.keys(SHOWN_IN.field).filter(f => SHOWN_IN.field[f] === areaId && !own.includes(f)))
+}
+
+/** The non-core areas a definition works on: built, and switched on in `config.areas`. */
+export function areasOnIn(config) {
+  const on = isObj(config) && isObj(config.areas) ? config.areas : {}
+  return AREAS.filter(a => !a.core && a.built && isObj(on[a.id]) && on[a.id].on === true)
+}
+
 /** fn(area) now for every area registered so far, and again for each later registration.
     config.js uses it to put each area's `paths` into the schema. */
 export function onArea(fn) {
